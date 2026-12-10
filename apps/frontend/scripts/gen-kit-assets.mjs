@@ -18,9 +18,11 @@ const variantValue = (name, key) =>
     .find((s) => s.startsWith(key + '='))
     ?.slice(key.length + 1);
 
-// Icons
-const icons = kit['Icon'];
-if (!icons) throw new Error('No "Icon" set in the export.');
+// Icons: one "Icon" set (Legacy) or one set per semantic group ("Icon/Action", "Icon/People", …)
+const isIconSet = (setName) => setName === 'Icon' || setName.startsWith('Icon/');
+const iconSets = Object.entries(kit).filter(([setName]) => isIconSet(setName));
+if (!iconSets.length) throw new Error('No "Icon" or "Icon/…" set in the export.');
+const icons = Object.assign({}, ...iconSets.map(([, variants]) => variants));
 const entries = Object.entries(icons)
   .map(([variant, svg]) => {
     const name = variantValue(variant, 'Type');
@@ -56,7 +58,7 @@ const brandDir = path.join(root, 'brand');
 fs.mkdirSync(brandDir, { recursive: true });
 const brandIndex = {};
 for (const [setName, variants] of Object.entries(kit)) {
-  if (setName === 'Icon') continue;
+  if (isIconSet(setName)) continue;
   const base = setName.replace('/', '-').toLowerCase();
   for (const [variant, svg] of Object.entries(variants)) {
     const style = variantValue(variant, 'Style').toLowerCase();
