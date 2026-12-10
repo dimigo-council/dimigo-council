@@ -4,7 +4,7 @@ import type { ProbablyAuthenticatedRequest } from './auth/session.guard.ts';
 import { DatabaseService } from './db/database.service.ts';
 import { requests } from './db/schema/index.ts';
 
-function safeLogValue(value: string): string {
+function noNewLine(value: string): string {
   return value.replace(/[\r\n]/g, ' ');
 }
 
@@ -12,40 +12,40 @@ export function configureRequestLogging(app: INestApplication): void {
   const logger = new Logger('CustomLoggerMiddleware');
   const database = app.get(DatabaseService);
 
-  app.use((request: Request, response: Response, next: NextFunction) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     const startedAt = Date.now();
-    const ip = safeLogValue(
+    const ip = noNewLine(
       String(
-        request.headers['cf-connecting-ip'] ??
-          request.socket.remoteAddress ??
+        req.headers['cf-connecting-ip'] ??
+          req.socket.remoteAddress ??
           'unknown',
       ),
     );
-    const forwardedForHeader = request.headers['x-forwarded-for'];
+    const forwardedForHeader = req.headers['x-forwarded-for'];
     const forwardedFor = forwardedForHeader
-      ? safeLogValue(
+      ? noNewLine(
           Array.isArray(forwardedForHeader)
             ? forwardedForHeader.join(' > ')
             : forwardedForHeader.replace(/,/g, ' > '),
         )
       : undefined;
-    const userAgent = request.headers['user-agent']
-      ? safeLogValue(request.headers['user-agent'])
+    const userAgent = req.headers['user-agent']
+      ? noNewLine(req.headers['user-agent'])
       : null;
-    const originURL = request.path;
-    const httpVersion = `HTTP/${request.httpVersion}`;
+    const originURL = req.path;
+    const httpVersion = `HTTP/${req.httpVersion}`;
 
-    response.once('finish', () => {
+    res.once('finish', () => {
       const durationMs = Date.now() - startedAt;
-      const session = (request as ProbablyAuthenticatedRequest).authSession;
+      const session = (req as ProbablyAuthenticatedRequest).authSession;
       const authorization = session
-        ? `${session.user.id}(${safeLogValue(session.user.name ?? 'unknown')})`
-        : request.headers.authorization
+        ? `${session.user.id}(${noNewLine(session.user.name ?? 'unknown')})`
+        : req.headers.authorization
           ? 'failed'
           : 'unknown';
 
       logger.log(
-        `From ${forwardedFor ? `${forwardedFor} through ${ip}` : ip} (${userAgent ?? 'undefined'}) - Requested "${request.method} ${originURL} ${httpVersion}" | Responded with HTTP ${response.statusCode} by uid{${authorization}} +${durationMs}ms`,
+        `From ${forwardedFor ? `${forwardedFor} through ${ip}` : ip} (${userAgent ?? 'undefined'}) - Requested "${req.method} ${originURL} ${httpVersion}" | Responded with HTTP ${res.statusCode} by uid{${authorization}} +${durationMs}ms`,
       );
 
       void database.db
@@ -53,10 +53,10 @@ export function configureRequestLogging(app: INestApplication): void {
         .values({
           ip,
           userAgent,
-          reqMethod: request.method,
+          reqMethod: req.method,
           originURL,
           httpVersion,
-          statusCode: response.statusCode,
+          statusCode: res.statusCode,
           authorization,
           durationMs,
         })
