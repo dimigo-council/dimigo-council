@@ -13,7 +13,7 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 - Exception: stroke weight stays a typed number (1 or 2, see §2). The kit has no stroke-weight token.
 
 **Spacing scale** (kit `Spacing/*`; 4 = `Spacing/100`): `2 · 4 · 6 · 8 · 12 · 16 · 20 · 24 · 28 · 32 · 36 · 40 · 48 · 64 · 72 · 80`
-**Radius scale:** `4 · 6 · 8 · 12 · 14` (10 is a placeholder, don't use it)
+**Radius scale** (kit `Radius/*`): `0 · 2 · 4 · 6 · 8 · 10 · 12 · 14 · 16 · 1000` (None, 2XS, XS, S, M, L, XL, 2XL, 3XL, Circle; default `Radius/M` = 8)
 
 ---
 
