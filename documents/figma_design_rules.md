@@ -174,7 +174,10 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on Input and TextArea) and turn off unused `Leading Area`/`Trailing Area` slots.
 - Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
 - Detaching an instance is not allowed. If you have to, the component is missing something. Fix the kit.
-- Icons: **16** inline with small text, **20** in buttons and rows, **24** standalone/nav. Icons take their label's color.
+- Icons: **12** in small badges, **16** inline with small text (large badge, chip, small button), **20** in medium buttons and rows, **24** in large buttons, inputs, standalone and nav. Icons take their label's color.
+  - Exception: the clear (`close`) icon in Input and unselected neutral Chips is fainter than the label.
+- Build labeled fields with `InputField`, not a title and an input placed by hand. Use `Type = TextArea` for long answers, `Required = true` for the `*`, and `State = Error` with the reason in the `Sub-Label`.
+- Disabled components are the normal component at `Components/Disabled/Opacity` (30%). Don't pick separate disabled colors.
 - If a shared element changes, edit the **master**, never the instances one by one.
 
 ---
