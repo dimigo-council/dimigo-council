@@ -39,9 +39,9 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 
 ### Color
 
-- `line` = dividers and quiet borders (cards, table rows, sections).
-- `outline` = interactive borders (inputs, outlined buttons, chips).
-- State colors (`neg`, `accent`, …) only when the border communicates a state.
+- `Core/Line` = dividers and quiet borders (cards, table rows, sections).
+- `Core/Outline` = interactive borders (inputs, outlined buttons, chips).
+- State colors (`Core/Status/Negative`, `Core/Status/Accent`, …) only when the border communicates a state.
 
 ### Dividers
 
@@ -135,8 +135,10 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 
 - Nested corners: **inner radius = outer radius − padding** (min 4). If the padding is larger than the outer radius, the inner element takes its own size-based radius.
 - By element size:
-  - Badge, small chip, checkbox: **4–6**
-  - Button, input, chip: **8**
+  - Badge: **2** (`Radius/2XS`)
+  - Checkbox, medium icon button: **4** (`Radius/XS`)
+  - Chip, switch, small button, large icon button: **6** (`Radius/S`)
+  - Medium and large button, input, text area: **8** (`Radius/M`)
   - Card, panel, dropdown menu: **12**
   - Modal, large surface: **14**
 - Full pill shapes only where the kit component already uses one.
@@ -149,25 +151,28 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Only kit text styles (`Display`, `Title`, `Headline`, `Body`, `Callout`, `Footnote`, `Caption`, `Paragraph`). Never set font size or weight by hand.
 - One `Title` per screen (the page title). `Headline` for section headings. `Body` for content. `Footnote`/`Caption` for meta (dates, counts, helper text).
 - Hierarchy comes from **Strong / Regular / Weak**, not from extra sizes or colors.
-- Text color: `g1` primary, `g2` secondary, `g3` tertiary/disabled. Don't use the accent color for plain text.
-  - Exception: the newest date on 활동/업무 timelines may use `accent`.
-  - Required-field asterisks (`*`) use `neg`.
+- Text color: `Core/Glyph/Primary` for main text, `Core/Glyph/Secondary` for supporting text, placeholders and helper text. `Core/Glyph/Tertiary` and `Core/Glyph/Quaternary` are too faint for text in light mode. Keep them for icons. Don't use the accent color for plain text.
+  - Exception: the newest date on 활동/업무 timelines may use `Core/OnTranslucent/Accent`.
+  - Required-field asterisks (`*`) use `Core/OnTranslucent/Negative`.
 - Long text uses `Paragraph/*`, not `Body/*`.
 
 ---
 
 ## 8. Color
 
-- Surfaces: `bg` page, `bg2`/`bg3` for raised or grouped areas. Use `fill1–3` for subtle component fills, not new grays.
+- Surfaces: `Background/Primary` for the page, `Background/Secondary` and `Background/Tertiary` for raised or grouped areas. Use `Components/Fill/Primary`, `Secondary` and `Tertiary` for subtle component fills, not new grays.
 - One accent action per view. Everything else is neutral.
-- State colors (`pos`, `warn`, `neg`, `info`) only for state, never as decoration. Text on a tinted background uses the matching `*T` token.
+- State colors (`Core/Status/Positive`, `Warning`, `Negative`, `Info`) only for state, never as decoration. Tinted backgrounds use `Core/Status/Translucent/*`, and text and icons on them use the matching `Core/OnTranslucent/*`.
+- Text needs a contrast of at least **4.5:1** in both modes. Disabled text is exempt.
+  - Exception: white text on `Core/Status/Accent` (primary accent button, selected accent chip) is 3.9:1, to keep the brand color.
 
 ---
 
 ## 9. Components and icons
 
 - Use a kit component before making a local one. If you need a variant the kit doesn't have, add it to the kit.
-- Set variants explicitly when inserting (`Disabled = false`, etc.) and turn off unused `Leading`/`Trailing` slots.
+- Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on Input and TextArea) and turn off unused `Leading Area`/`Trailing Area` slots.
+- Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
 - Detaching an instance is not allowed. If you have to, the component is missing something. Fix the kit.
 - Icons: **16** inline with small text, **20** in buttons and rows, **24** standalone/nav. Icons take their label's color.
 - If a shared element changes, edit the **master**, never the instances one by one.
@@ -187,7 +192,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 Before calling a screen done:
 
 - [ ] Every value bound to a token. No raw numbers in the inspector.
-- [ ] All frame strokes **Inside**, 1px, `line` or `outline`.
+- [ ] All frame strokes **Inside**, 1px, `Core/Line` or `Core/Outline`.
 - [ ] No double borders. Last row has no divider.
 - [ ] Screen is in the right Section, row-aligned, 120 from its neighbors.
 - [ ] Gaps follow the relationship table. Related items are nested.
