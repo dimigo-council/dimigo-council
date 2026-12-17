@@ -138,7 +138,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
   - Badge: **2** (`Radius/2XS`)
   - Checkbox, medium icon button: **4** (`Radius/XS`)
   - Chip, switch, small button, large icon button: **6** (`Radius/S`)
-  - Medium and large button, input, text area: **8** (`Radius/M`)
+  - Medium and large button, TextInput, TextArea, Dropdown, DateTimeInput: **8** (`Radius/M`)
   - Card, panel, dropdown menu: **12**
   - Modal, large surface: **14**
 - Full pill shapes only where the kit component already uses one.
@@ -171,12 +171,18 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 ## 9. Components and icons
 
 - Use a kit component before making a local one. If you need a variant the kit doesn't have, add it to the kit.
-- Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on Input and TextArea) and turn off unused `Leading Area`/`Trailing Area` slots.
+- Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on input components) and turn off unused `Leading Area`/`Trailing Area` slots.
 - Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
+- Kit components that are only used inside other components start with `_` (e.g. `_Interaction`, `_MenuItem`, `_CalendarDay`, `_ClockDial`, `_Header`). They are not published. Don't place them in screens; use the parent component. Their documentation boards keep the plain name.
 - Detaching an instance is not allowed. If you have to, the component is missing something. Fix the kit.
 - Icons: **12** in small badges, **16** inline with small text (large badge, chip, small button), **20** in medium buttons and rows, **24** in large buttons, inputs, standalone and nav. Icons take their label's color.
-  - Exception: the clear (`close`) icon in Input and unselected neutral Chips is fainter than the label.
-- Build labeled fields with `InputField`, not a title and an input placed by hand. Use `Type = TextArea` for long answers, `Required = true` for the `*`, and `State = Error` with the reason in the `Sub-Label`.
+  - Exception: the clear (`close`) icon in TextInput and unselected neutral Chips is fainter than the label.
+- Build labeled fields with `InputField`, not a title and an input placed by hand. Pick the input with `Type`, use `Required = true` for the `*`, and use `State = Error` with the reason in the `Sub-Label`.
+  - `TextInput` for one line, `TextArea` for long answers, `Dropdown` for one of a fixed list, `DateTimeInput` for dates and times (`Type = Date`, `Time`, `DateTime`, or `DateRange` for a start and end date such as a survey period), `Slider` for a rough value in a range.
+  - Show an open list or calendar with `State = Open` on `Dropdown` or `DateTimeInput`. The `Menu`, `Calendar` or `TimePicker` floats over the content below, so never push content down for it. Hide the `MenuItem` layers you don't need, and turn on `Week 6` for months that span six weeks.
+  - `Calendar`: `Type = Day` for one date, `Range` for a start and end, `Month` and `Year` for jumping from the title. Turn on `Headline` and `Actions` when it opens as a dialog instead of under an input.
+  - `TimePicker`: `Type = Dial` to pick on the clock, `Input` to type. Write times in 24 hours (`Format = 24h`) to match `14:00`.
+  - For two inputs in a row, place two `InputField`s side by side so each has its own title and error.
 - Disabled components are the normal component at `Components/Disabled/Opacity` (30%). Don't pick separate disabled colors.
 - If a shared element changes, edit the **master**, never the instances one by one.
 
