@@ -13,7 +13,7 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 - Exception: stroke weight stays a typed number (1 or 2, see §2). The kit has no stroke-weight token.
 
 **Spacing scale** (kit `Spacing/*`; 4 = `Spacing/100`): `2 · 4 · 6 · 8 · 12 · 16 · 20 · 24 · 28 · 32 · 36 · 40 · 48 · 64 · 72 · 80`
-**Radius scale** (kit `Radius/*`): `0 · 2 · 4 · 6 · 8 · 10 · 12 · 14 · 16 · 1000` (None, 2XS, XS, S, M, L, XL, 2XL, 3XL, Circle; default `Radius/M` = 8)
+**Radius scale** (kit `Radius/*`): `0 · 2 · 4 · 6 · 8 · 10 · 12 · 14 · 1000` (None, XS, S, M, L, XL, 2XL, 3XL, Circle; default `Radius/M` = 6)
 
 ---
 
@@ -23,9 +23,9 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 
 | Alignment | Use for | Why |
 |---|---|---|
-| **Inside** (default) | Every frame, card, input, button, table, row, panel, anything with auto layout | The box stays exactly its layout size, so a 1px border never changes width or alignment or gets clipped by a parent with *Clip content* |
+| **Inside** (default) | Every frame, card, input, button, table, row, panel, anything with auto layout, including focus and selection borders (2px) | The box stays exactly its layout size, so a 1px border never changes width or alignment or gets clipped by a parent with *Clip content* |
 | **Center** | Vector paths only: icons, open lines, arrows, chart lines | Open paths can only take center strokes, and icon strokes stay symmetric on the pixel grid |
-| **Outside** | Things *around* an element that must not shrink it: focus rings, selection outlines, the separator ring on overlapping avatars | The element's content keeps its size. The ring sits around it |
+| **Outside** | Things *around* an element that must not shrink it: the separator ring on overlapping avatars | The element's content keeps its size. The ring sits around it |
 
 - If you're not sure, use **Inside**.
 - Never use an outside stroke on an element inside a frame that clips content. The stroke gets cut off.
@@ -39,13 +39,14 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 
 ### Color
 
-- `Core/Line` = dividers and quiet borders (cards, table rows, sections).
-- `Core/Outline` = interactive borders (inputs, outlined buttons, chips).
+- `Core/Line` = dividers, table rows and section lines.
+- `Core/Outline` = borders of components and cards (inputs, chips, cards, menus, avatars). It is lighter than `Core/Line`.
+- `Core/Glyph/Tertiary` = the 1px outline of an unchecked Radio or Checkbox, which must reach 3:1.
 - State colors (`Core/Status/Negative`, `Core/Status/Accent`, …) only when the border communicates a state.
 
 ### Dividers
 
-- To separate rows, put a **single-side Inside stroke** on the row (bottom only, using per-side weights) or use the kit Divider. Don't draw separate rectangles or lines.
+- To separate rows, put a **single-side Inside stroke** on the row (bottom only, using per-side weights) or use the kit Divider (`XSmall`, 1px). `Small`, `Medium` and `Large` (2, 4, 8px) separate bigger areas. Don't draw separate rectangles or lines.
   - Exception: timeline rails and stepper connectors may be rectangles. They connect items, they don't separate them.
 - Never stack two borders: two bordered cards with gap 0 produce a 2px seam. Use one container border plus internal dividers instead.
 - The last row in a bordered container has no bottom divider. The container border already closes it.
@@ -80,7 +81,7 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 ### Screen frames
 
 - PC screen width **1440**. Height **hugs content** with a min height of **900** (one viewport).
-- Every screen is `TopNav` + `Body` + `Footer`. Every `Body` has the same settings:
+- Every PC screen is `TopNav` + `Body` + `Footer`. Use the kit's `TopNav` and `Footer`; on mobile the top bar is `NavigationBar`. Every `Body` has the same settings:
 
   | Property | Value |
   |---|---|
@@ -133,15 +134,16 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 
 ## 6. Radius
 
-- Nested corners: **inner radius = outer radius − padding** (min 4). If the padding is larger than the outer radius, the inner element takes its own size-based radius.
+- Nested corners: **inner radius = outer radius − padding** (min 2). If the padding is larger than the outer radius, the inner element takes its own size-based radius.
+  - The same works outward: a layer that sticks out of its parent, such as `_Interaction` around a filled icon button or checkbox, gets **parent radius + how far it sticks out** (4 + 2 = 6).
 - By element size:
-  - Badge: **2** (`Radius/2XS`)
-  - Checkbox, medium icon button: **4** (`Radius/XS`)
-  - Chip, switch, small button, large icon button: **6** (`Radius/S`)
-  - Medium and large button, TextInput, TextArea, Dropdown, DateTimeInput: **8** (`Radius/M`)
-  - Card, panel, dropdown menu: **12**
-  - Avatar: people are round; classrooms are **4 / 8 / 12** at 24 / 36 / 48
-  - Modal, large surface: **14**
+  - Badge, and parts nested inside a 4 or 6 corner (switch knob, segment): **2** (`Radius/XS`)
+  - Small controls, 24 to 36 high (checkbox, switch, chip, small button, icon button): **4** (`Radius/S`)
+  - Everything else by default (medium and large button, inputs, `SegmentedControl`, `OptionPicker`, `ValueItem`, `Toast`): **6** (`Radius/M`)
+  - Panels that open over the content (`Menu`, `Calendar`, `TimePicker`) and cards that hold other components: **10** (`Radius/XL`)
+  - Modal, large surface: **12** (`Radius/2XL`)
+  - Avatar: people are round; classrooms are **4 / 6 / 8** at 24 / 36 / 48
+- Don't go above `Radius/M` for a component just because it is wide. Use a larger step only for the panels, cards and modals above.
 - Full pill shapes only where the kit component already uses one.
 - Screens, sections and full-width bars have radius **0**.
 
@@ -164,8 +166,9 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Surfaces: `Background/Primary` for the page, `Background/Secondary` and `Background/Tertiary` for raised or grouped areas. Use `Components/Fill/Primary`, `Secondary` and `Tertiary` for subtle component fills, not new grays.
 - One accent action per view. Everything else is neutral.
 - State colors (`Core/Status/Positive`, `Warning`, `Negative`, `Info`) only for state, never as decoration. Tinted backgrounds use `Core/Status/Translucent/*`, and text and icons on them use the matching `Core/OnTranslucent/*`.
+- The checked star in `IconToggle` uses `Core/Status/Warning`, which is faint on white. That is allowed because the filled shape also shows the state.
 - Text needs a contrast of at least **4.5:1** in both modes. Disabled text is exempt.
-  - Exception: white text on `Core/Status/Accent` (primary accent button, selected accent chip, selected date, month, year or clock number) is 3.9:1, to keep the brand color. Keep that text at **14 or larger**.
+  - Exception: white text on `Core/Status/Accent` (large and medium primary accent button, selected date, month, year or clock number) is 3.9:1, to keep the brand color. Keep that text at **14 or larger**. Smaller white text uses the darker `Components/Fill/Accent` (small primary accent button, selected accent chip).
 
 ---
 
@@ -174,18 +177,40 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Use a kit component before making a local one. If you need a variant the kit doesn't have, add it to the kit.
 - Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on input components) and turn off unused `Leading Area`/`Trailing Area` slots.
 - Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
+  - Exception: the current page in `TopNav` is a TextButton with `Theme = Accent`.
 - Kit components that are only used inside other components start with `_` (e.g. `_Interaction`, `_MenuItem`, `_CalendarDay`, `_ClockDial`, `_Header`). They are not published. Don't place them in screens; use the parent component. On the kit page, their boards stack below the parent's board, so the top row shows only published components, and their board header uses `_Header` with `Type = Internal` (smaller logo and grey title).
 - Kit pages group components into sections by purpose. Put a new component in the section that fits:
-  - `Action` (Button, TextButton, IconButton), `Input` (text, dropdown, date, time and slider inputs, plus the `Menu`, `Calendar` and `TimePicker` they open), `Selection` (Checkbox, Radio, Switch, IconToggle, Chip), `Display` (Badge, Avatar, Divider).
-- `SegmentedControl`: pick one of 2 to 4 short, related choices, or one of 7 very short ones such as weekdays. Set `Selected = true` on exactly one segment. It is **328 × 48** by default, the same as inputs.
+  - `Action` (Button, TextButton, IconButton, ButtonGroup), `Input` (text, dropdown, date, time and slider inputs, plus the `Menu`, `Calendar` and `TimePicker` they open, and InputField), `Selection` (Checkbox, Radio, Switch, IconToggle, Chip, SegmentedControl, OptionPicker), `Display` (Badge, Avatar, Divider, and list rows and headers), `Feedback` (Toast, Modal), `Navigation` (NavigationBar, TopNav, Footer).
+- `SegmentedControl`: pick one of 2 to 4 short, related choices, or one of 7 very short ones such as weekdays. Set `Selected = true` on exactly one segment. It is **328 × 48** by default, the same as an input inside `InputField`. A long label is cut with `…`, except when `Leading Area` is on, so use the icon only with 2 or 3 segments and short labels.
 - `OptionPicker`: pick one of 2, 3, 4 or 6 choices that need more room or a short explanation (`Sub-Label`). Set `Selected = true` on exactly one option. For short, related choices use `SegmentedControl`; for long lists use `Dropdown`.
+- `ButtonGroup`: 1 or 2 buttons as one block (up to 3 for `Neutral`), **328** wide by default. `Type = Action` is the screen's main action (large accent buttons, primary first); `Neutral` is for actions of similar weight. Use `Vertical` when two labels don't fit side by side.
+- `Toast`: a short result message that goes away by itself. Pick `Theme` by meaning (`Info`, `Positive`, `Negative`, `Warning`). `Device = PC` adds a close button and a timer bar. Its bottom corners are square so the timer bar runs edge to edge. The bar starts full and shrinks from right to left (the left end stays fixed); the toast closes when the bar is gone. Don't use it for errors the user must fix; show those on the field. It floats, so it is narrower than other components: **280** on mobile, **300** on PC.
+- `ListItem`: one row of a list, **360** wide with 16 side padding so its content lines up with 328-wide components. Pick what sits at each end with `Leading` (`Icon`, `Avatar`, `Checkbox`) and `Trailing` (`Icon`, `Switch`), and turn off the areas you don't need. Show an arrow only when the row opens something.
+- `ValueItem`: a name and its value in a card. Use `Layout = Vertical` when the value is longer than a few words.
+- `NavigationBar`: the bar at the top of a mobile screen, **360 × 66**, edge to edge. Use `IndexLogo` or `IndexText` on a top-level screen and `Page` (with the back button) inside it. It has up to two actions on the right, `Primary Area` and `Secondary Area`. A long title is cut with `…`.
+  - Don't repeat its title in a `PageHeader` on the same screen.
+- `TopNav`: the bar at the top of every PC screen, **1440 × 72**. Use `Type = Guest` before login and `Type = Member` after. Set the `Label` of each menu item and hide the ones you don't need with `Menu 3` to `Menu 6`. Exactly one item, the current page, uses `Theme = Accent`; the rest are `Grayscale`. If the page isn't in the menu, all are `Grayscale`.
+- `Footer`: the bottom of every PC screen, **1440** wide with 1200 wide content. Hide links you don't need with `Link 2` and `Link 3`. The text in the kit is an example, so fill in the real contact details on the screen.
+- `Modal`: a window over the screen for something the user must read or answer first. `Type = Alert` (**400** wide) is for a short notice or confirmation, `Type = Content` (**560** wide) for input or longer content. For a result that needs no answer use `Toast`.
+  - To fill `Type = Content`, make the content a component and choose it in the `Content` property. Don't leave the `_Slot` placeholder in a screen.
+  - Put a dimmed backdrop behind it. The backdrop is not part of the component.
+- `PageHeader`: the page title with an optional description. One per screen.
+- `SectionHeader`: the title of one part of a screen, with at most one thing on the right (`Trailing = Text`, `Button` or `Icon`). Use `Medium` by default, and `Small` for the label above a list. There is no size as big as the page title.
+- Panels that float over the content (`Menu`, `Calendar`, `TimePicker`, `Modal`) use the `Shadow/Floating` effect style. `Toast` has its own even shadow.
 - Detaching an instance is not allowed. If you have to, the component is missing something. Fix the kit.
-- Icons: **12** in small badges, **16** inline with small text (large badge, chip, small button), **20** in medium buttons and rows, **24** in large buttons, inputs, standalone and nav. Icons take their label's color.
-  - Exception: the clear (`close`) icon in TextInput and unselected neutral Chips is fainter than the label.
+- Icons: **12** in small badges, **16** inline with small text (large badge, chip, small button), **20** in medium buttons and rows, **24** in large buttons, large list rows, inputs, standalone and nav. Icons take their label's color.
+  - Avatars set their own icon size: **16** in small, **24** in medium, **32** in large.
+  - Exceptions: the search icon in TextInput and the arrow at the end of a `ListItem` use `Core/Glyph/Secondary`, like the icons in other inputs. The clear (`close`) icon in TextInput and unselected neutral Chips uses `Core/Glyph/Tertiary`.
+  - Change an icon from the component's `Icon`, `↳ Leading Icon` or `↳ Trailing Icon` property. The color and size stay as they are, so don't recolor or resize the icon by hand.
+  - In the kit, every icon is a `Type=<name>` variant and its drawing layer is named `Vector`. Keep both when adding an icon, or the color is lost when it is swapped.
+  - New icons come from Google Material Symbols, **Rounded**, weight **300**, 24px, so they match the ones already there.
+  - Status icons: `info` (Info), `check_circle` (Positive), `report` (Negative), `warning` (Warning). Use the plain `check` only for a chosen item.
 - Build labeled fields with `InputField`, not a title and an input placed by hand. Pick the input with `Type`, use `Required = true` for the `*`, and use `State = Error` with the reason in the `Sub-Label`.
   - `TextInput` for one line, `TextArea` for long answers, `Dropdown` for one of a fixed list, `DateTimeInput` for dates and times (`Type = Date`, `Time`, `DateTime`, or `DateRange` for a start and end date such as a survey period), `Slider` for a rough value in a range.
-  - Show an open list or calendar with `State = Open` on `Dropdown` or `DateTimeInput`. The `Menu`, `Calendar` or `TimePicker` floats over the content below, so never push content down for it. Hide the `MenuItem` layers you don't need, and turn on `Week 6` for months that span six weeks.
+  - Show an open list or calendar with `State = Open` on `Dropdown` or `DateTimeInput`. The `Menu`, `Calendar` or `TimePicker` floats over the content below, so never push content down for it. Turn off the `MenuItem 1`–`5` properties you don't need, and turn on `Week 6` for months that span six weeks.
   - `Calendar`: `Type = Day` for one date, `Range` for a start and end, `Month` and `Year` for jumping from the title. Turn on `Headline` and `Actions` when it opens as a dialog instead of under an input.
+    - Exception: `DateTimeInput` with `Type = DateTime` keeps `Actions` on under the input, because the user confirms after picking both a date and a time.
+    - When a range runs into another month, its days outside the current month use `State = Outside` with the matching `Range`.
   - `TimePicker`: `Type = Dial` to pick on the clock, `Input` to type. Write times in 24 hours (`Format = 24h`) to match `14:00`.
   - For two inputs in a row, place two `InputField`s side by side so each has its own title and error.
 - Disabled components are the normal component at `Components/Disabled/Opacity` (30%). Don't pick separate disabled colors.
