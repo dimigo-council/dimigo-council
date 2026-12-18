@@ -173,7 +173,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Use a kit component before making a local one. If you need a variant the kit doesn't have, add it to the kit.
 - Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on input components) and turn off unused `Leading Area`/`Trailing Area` slots.
 - Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
-- Kit components that are only used inside other components start with `_` (e.g. `_Interaction`, `_MenuItem`, `_CalendarDay`, `_ClockDial`, `_Header`). They are not published. Don't place them in screens; use the parent component. Their documentation boards keep the plain name.
+- Kit components that are only used inside other components start with `_` (e.g. `_Interaction`, `_MenuItem`, `_CalendarDay`, `_ClockDial`, `_Header`). They are not published. Don't place them in screens; use the parent component. On the kit page, their boards stack below the parent's board, so the top row shows only published components, and their board header uses `_Header` with `Type = Internal` (smaller logo and grey title).
 - Detaching an instance is not allowed. If you have to, the component is missing something. Fix the kit.
 - Icons: **12** in small badges, **16** inline with small text (large badge, chip, small button), **20** in medium buttons and rows, **24** in large buttons, inputs, standalone and nav. Icons take their label's color.
   - Exception: the clear (`close`) icon in TextInput and unselected neutral Chips is fainter than the label.
