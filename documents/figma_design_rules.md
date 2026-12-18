@@ -41,7 +41,7 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 
 - `Core/Line` = dividers, table rows and section lines.
 - `Core/Outline` = borders of components and cards (inputs, chips, cards, menus, avatars). It is lighter than `Core/Line`.
-- `Core/Glyph/Tertiary` = the 1px outline of an unchecked Radio or Checkbox, which must reach 3:1.
+- `Core/Glyph/Tertiary` = the 1px outline of an unchecked Radio or Checkbox, and the unchecked mark of a Checkbox with `Type = Check`. Both must reach 3:1.
 - State colors (`Core/Status/Negative`, `Core/Status/Accent`, …) only when the border communicates a state.
 
 ### Dividers
@@ -139,7 +139,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - By element size:
   - Badge, and parts nested inside a 4 or 6 corner (switch knob, segment): **2** (`Radius/XS`)
   - Small controls, 24 to 36 high (checkbox, switch, chip, small button, icon button): **4** (`Radius/S`)
-  - Everything else by default (medium and large button, inputs, `SegmentedControl`, `OptionPicker`, `ValueItem`, `Toast`): **6** (`Radius/M`)
+  - Everything else by default (medium and large button, inputs, `SegmentedControl`, `OptionPicker`, `ValueItem`, `Toast`, `Banner`): **6** (`Radius/M`)
   - Panels that open over the content (`Menu`, `Calendar`, `TimePicker`) and cards that hold other components: **10** (`Radius/XL`)
   - Modal, large surface: **12** (`Radius/2XL`)
   - Avatar: people are round; classrooms are **4 / 6 / 8** at 24 / 36 / 48
@@ -181,12 +181,24 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
   - Exception: the current page in `TopNav` is a TextButton with `Theme = Accent`.
 - Kit components that are only used inside other components start with `_` (e.g. `_Interaction`, `_MenuItem`, `_CalendarDay`, `_ClockDial`, `_Header`). They are not published. Don't place them in screens; use the parent component. On the kit page, their boards stack below the parent's board, so the top row shows only published components, and their board header uses `_Header` with `Type = Internal` (smaller logo and grey title).
 - Kit pages group components into sections by purpose. Put a new component in the section that fits:
-  - `Action` (Button, TextButton, IconButton, ButtonGroup), `Input` (text, dropdown, date, time and slider inputs, plus the `Menu`, `Calendar` and `TimePicker` they open, and InputField), `Selection` (Checkbox, Radio, Switch, IconToggle, Chip, SegmentedControl, OptionPicker, ChoiceItem), `Display` (Badge, Avatar, Divider, list rows and headers, ProgressBar, Timeline, Stepper), `Feedback` (Toast, Modal), `Navigation` (Breadcrumb).
+  - `Action` (Button, TextButton, IconButton, ButtonGroup), `Input` (text, dropdown, date, time and slider inputs, plus the `Menu`, `Calendar` and `TimePicker` they open, and InputField), `Selection` (Checkbox, Radio, Switch, IconToggle, Chip, SegmentedControl, OptionPicker, ChoiceItem), `Display` (Badge, Avatar, Divider, list rows and headers, ProgressBar, Timeline, Stepper), `Feedback` (Toast, Banner, Modal), `Navigation` (Breadcrumb).
 - `SegmentedControl`: pick one of 2 to 4 short, related choices, or one of 7 very short ones such as weekdays. Set `Selected = true` on exactly one segment. It is **328 × 48** by default, the same as an input inside `InputField`. A long label is cut with `…`, except when `Leading Area` is on, so use the icon only with 2 or 3 segments and short labels.
 - `OptionPicker`: pick one of 2, 3, 4 or 6 choices that need more room or a short explanation (`Sub-Label`). Set `Selected = true` on exactly one option. For short, related choices use `SegmentedControl`; for long lists use `Dropdown`.
 - `ChoiceItem`: one boxed choice, **328** wide, stacked in a list with a gap of 8. Use `Type = Radio` when only one can be picked and `Checkbox` when several can. Use it for survey and vote answers, or when choices are long; for 2 to 6 short choices side by side use `OptionPicker`.
 - `ButtonGroup`: 1 or 2 buttons as one block (up to 3 for `Neutral`), **328** wide by default. `Type = Action` is the screen's main action (large accent buttons, primary first); `Neutral` is for actions of similar weight. Use `Vertical` when two labels don't fit side by side.
-- `Toast`: a short result message that goes away by itself. Pick `Theme` by meaning (`Info`, `Positive`, `Negative`, `Warning`). `Device = PC` adds a close button and a timer bar. Its bottom corners are square so the timer bar runs edge to edge. The bar starts full and shrinks from right to left (the left end stays fixed); the toast closes when the bar is gone. Don't use it for errors the user must fix; show those on the field. It floats, so it is narrower than other components: **280** on mobile, **300** on PC.
+- Notifications: pick by how much the user has to react, from strongest to weakest.
+
+  | Component | Use it when | Goes away |
+  |---|---|---|
+  | `Modal` | The user must read or answer before going on | When they answer |
+  | `Banner` | The user should know about a state, warning or error, but can keep working | When it is solved or closed |
+  | `Toast` | Short information that needs no reaction | By itself |
+  | `Badge` | Something is new or has a count or state, shown on the item itself | When it is seen or the state changes |
+
+- `Skeleton = true` on `ListItem`, `ValueItem`, `PageHeader` and `ProgressBar` shows grey placeholders while content loads. It exists only for the basic variants, so turn it on before setting `Trailing`, `Badge`, `Selected`, `Disabled` or `Progress`. Hide the same areas you hide in the loaded version so the height doesn't jump.
+- `EmptyState` (in the Dimigo Council file): takes the place of a list or area that has nothing to show. It is **328** wide by default and fills the content width. Write one line in `Label`, and turn on `Action` only when there is something the user can do right away. Don't use it while content is loading.
+- `Spinner` (in the Dimigo Council file): waiting when the shape of the coming content isn't known. `Size` is `Large` (**32**) for a page or large area, `Medium` (**24**) for a card, `Small` (**16**) next to text. It turns clockwise, once per second. When the shape is known, use `Skeleton = true` instead.
+- `Toast`: short information that goes away by itself. It is for information only and has one look: a grey panel with the icon and timer bar in the brand color (`Accent`). Never use it for errors or warnings. `Device = PC` adds a close button and a timer bar. Its bottom corners are square so the timer bar runs edge to edge. The bar starts full and shrinks from right to left (the left end stays fixed); the toast closes when the bar is gone. Show errors the user must fix on the field. It floats, so it is narrower than other components: **280** on mobile, **300** on PC.
 - `ListItem`: one row of a list, **360** wide with 16 side padding so its content lines up with 328-wide components. Pick what sits at each end with `Leading` (`Icon`, `Avatar`, `Checkbox`) and `Trailing` (`Icon`, `Switch`), and turn off the areas you don't need. Show an arrow only when the row opens something. `Badge = true` puts up to two badges right after the title; keep that title to one line. Put a date in `Trailing Text`, not in the content line, when people compare rows by date.
 - `ProgressBar`: how much of a whole is filled, such as vote results or a budget. `Layout = Horizontal` (**560**) lines up several bars in a column; `Vertical` (**328**) fits mobile and cards. Write the exact number in `Value` and pick the nearest `Progress` step, but use 0 and 100 only for exactly 0% and 100%. To let people pick a value use `Slider`.
 - `Timeline`: events in date order, **560** wide, 2 to 6 items. Use it when each item needs a description or a button. Mark finished items `Done`, exactly one `Current`, and the rest `Upcoming`; when everything is finished, all are `Done`.
@@ -197,6 +209,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - `TopNav`: the bar at the top of every PC screen, **1440 × 72**. Use `Type = Guest` before login and `Type = Member` after. Set the `Label` of each menu item and hide the ones you don't need with `Menu 3` to `Menu 6`. Exactly one item, the current page, uses `Theme = Accent`; the rest are `Grayscale`. If the page isn't in the menu, all are `Grayscale`.
 - `Footer`: the bottom of every PC screen, **1440** wide with 1200 wide content. Hide links you don't need with `Link 2` and `Link 3`. The text in the component is an example, so fill in the real contact details on the screen.
 - `Breadcrumb`: the path to the current page, 2 to 4 levels, above the page title on PC. Parent pages are links; the last one is the current page and is not a link. On mobile use the back button in `NavigationBar` instead.
+- `Banner`: a message at the top of the page content that stays until it is solved or closed. Pick `Theme` by meaning (`Info`, `Positive`, `Negative`, `Warning`); the icon and colors follow. It fills the content width. `Device = Mobile` puts the action under the text, `Device = PC` on the right. If the problem must be solved, turn `Close Button` off and offer the fix in `Action`. Show one banner at a time, the most serious first.
 - `Modal`: a window over the screen for something the user must read or answer first. `Type = Alert` (**400** wide) is for a short notice or confirmation, `Type = Content` (**560** wide) for input or longer content. For a result that needs no answer use `Toast`.
   - To fill `Type = Content`, make the content a component and choose it in the `Content` property. Don't leave the `_Slot` placeholder in a screen.
   - Put a dimmed backdrop behind it. The backdrop is not part of the component.
