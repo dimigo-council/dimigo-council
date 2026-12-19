@@ -179,7 +179,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 ## 9. Components and icons
 
 - Use a kit component before making a local one. If you need a variant the kit doesn't have, add it to the kit.
-- The kit holds only parts that any service can use as they are. A component with one service's logo, menu or wording belongs in that service's own file, on its `Local Components` page, built from kit parts. `NavigationBar`, `TopNav` and `Footer` carry the council logo, so they live in the Dimigo Council file (section `DIMI UI KIT 기반`), not in the kit.
+- The kit holds only parts that any service can use as they are. A component with one service's logo, menu or wording belongs in that service's own file, on its `Local Components` page, built from kit parts. `NavigationBar`, `TopNav` and `Footer` carry the council logo, so they live in the Dimigo Council file (section `Navigation`), not in the kit. That page groups components by purpose, like the kit: `Navigation`, `Display` and `Feedback`.
 - Set variants explicitly when inserting (`Disabled = false`, or `State = Default` on input components) and turn off unused `Leading Area`/`Trailing Area` slots.
 - Show a chosen item with `Checked = true` (Checkbox, Radio, Switch, IconToggle) or `Selected = true` (Chip), never by changing its `Theme`.
   - Exception: the current page in `TopNav` is a TextButton with `Theme = Accent`.
@@ -199,6 +199,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
   | `Toast` | Short information that needs no reaction | By itself |
   | `Badge` | Something is new or has a count or state, shown on the item itself | When it is seen or the state changes |
 
+- Unread marks (the dot or number on `IconButton`, and the dot on a notification row) use `Components/Fill/Negative` with `Core/OnColor/Primary` text. This is the one use of red that doesn't mean an error. Show the number when the count is known, write `9+` from 10, `49+` from 50 and `99+` from 100, and hide the mark at 0.
 - `Skeleton = true` on `ListItem`, `ValueItem`, `PageHeader` and `ProgressBar` shows grey placeholders while content loads. It exists only for the basic variants, so turn it on before setting `Trailing`, `Badge`, `Selected`, `Disabled` or `Progress`. Hide the same areas you hide in the loaded version so the height doesn't jump.
 - `EmptyState` (in the Dimigo Council file): takes the place of a list or area that has nothing to show. It is **328** wide by default and fills the content width. Write one line in `Label`, and turn on `Action` only when there is something the user can do right away. Don't use it while content is loading.
 - `Spinner` (in the Dimigo Council file): waiting when the shape of the coming content isn't known. `Size` is `Large` (**32**) for a page or large area, `Medium` (**24**) for a card, `Small` (**16**) next to text. It turns clockwise, once per second. When the shape is known, use `Skeleton = true` instead.
