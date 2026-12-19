@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import styled, { css, type DefaultTheme } from 'styled-components';
-import { Icon, IconSvg, type KitIcon } from './Icon';
+import { Icon, type KitIcon } from './Icon';
 import { IconSize } from './IconSize';
 import { interactive } from './styles';
 
@@ -40,6 +40,7 @@ export const buttonStyles = (
       border-radius: ${t.radius.m};
       font-size: ${t.font.size.body};
       line-height: ${t.font.lineHeight.body};
+      letter-spacing: ${t.font.letterSpacing.body};
     `,
     medium: css`
       gap: ${t.spacing[150]};
@@ -47,6 +48,7 @@ export const buttonStyles = (
       border-radius: ${t.radius.m};
       font-size: ${t.font.size.callout};
       line-height: ${t.font.lineHeight.callout};
+      letter-spacing: ${t.font.letterSpacing.callout};
     `,
     small: css`
       gap: ${t.spacing[100]};
@@ -54,6 +56,7 @@ export const buttonStyles = (
       border-radius: ${t.radius.s};
       font-size: ${t.font.size.footnote};
       line-height: ${t.font.lineHeight.footnote};
+      letter-spacing: ${t.font.letterSpacing.footnote};
     `,
   };
   const fills = {
@@ -65,12 +68,22 @@ export const buttonStyles = (
       ],
     },
     accent: {
-      secondary: [c.core.status.translucent.accent, c.core.status.accent],
-      primary: [c.core.status.accent, c.core.onColor.primary],
+      secondary: [
+        c.core.status.translucent.accent,
+        c.core.onTranslucent.accent,
+      ],
+      // Small text needs the deeper Components/Fill/Accent for contrast.
+      primary: [
+        size === 'small' ? c.components.fill.accent : c.core.status.accent,
+        c.core.onColor.primary,
+      ],
     },
     negative: {
-      secondary: [c.core.status.translucent.negative, c.core.status.negative],
-      primary: [c.core.status.negative, c.core.onColor.primary],
+      secondary: [
+        c.core.status.translucent.negative,
+        c.core.onTranslucent.negative,
+      ],
+      primary: [c.components.fill.negative, c.core.onColor.primary],
     },
   };
   const [background, color] = fills[theme][variant];
@@ -86,7 +99,6 @@ export const buttonStyles = (
     margin: 0;
     font-family: ${t.font.family};
     font-weight: ${t.font.weight.strong};
-    letter-spacing: -0.02em;
     white-space: nowrap;
     text-decoration: none;
     appearance: none;
@@ -97,7 +109,7 @@ export const buttonStyles = (
 
     &:disabled,
     &[aria-disabled='true'] {
-      opacity: 0.3;
+      opacity: ${t.disabledOpacity};
     }
   `;
 };
@@ -162,29 +174,42 @@ export function Button({
 export interface TextButtonLook {
   size?: Size;
   theme?: Theme;
-  /** The kit shows a Strong label by default and a Regular one in its inverted interaction mode. */
-  weight?: 'strong' | 'regular';
 }
 
 /** The kit TextButton's look, including its Interaction overlay. */
 export const textButtonStyles = (
   t: DefaultTheme,
-  { size = 'medium', theme = 'grayscale', weight = 'strong' }: TextButtonLook,
+  { size = 'medium', theme = 'grayscale' }: TextButtonLook,
 ) => {
   const sizes = {
-    large: [t.spacing[200], t.font.size.body, t.font.lineHeight.body],
-    medium: [t.spacing[150], t.font.size.callout, t.font.lineHeight.callout],
-    small: [t.spacing[100], t.font.size.footnote, t.font.lineHeight.footnote],
+    large: [
+      t.spacing[200],
+      t.font.size.body,
+      t.font.lineHeight.body,
+      t.font.letterSpacing.body,
+    ],
+    medium: [
+      t.spacing[150],
+      t.font.size.callout,
+      t.font.lineHeight.callout,
+      t.font.letterSpacing.callout,
+    ],
+    small: [
+      t.spacing[100],
+      t.font.size.footnote,
+      t.font.lineHeight.footnote,
+      t.font.letterSpacing.footnote,
+    ],
   };
-  const [gap, fontSize, lineHeight] = sizes[size];
+  const [gap, fontSize, lineHeight, letterSpacing] = sizes[size];
   const colors = {
     grayscale: t.colors.core.glyph.primary,
-    accent: t.colors.core.status.accent,
-    negative: t.colors.core.status.negative,
+    accent: t.colors.core.onTranslucent.accent,
+    negative: t.colors.core.onTranslucent.negative,
   };
   return css`
     /* The overlay reaches 4px past the label, as in the kit. */
-    ${interactive(t, { inset: '-4px', radius: 'xs' })}
+    ${interactive(t, { inset: '-4px', radius: 's' })}
     display: inline-flex;
     align-items: center;
     border: 0;
@@ -192,22 +217,19 @@ export const textButtonStyles = (
     padding: 0;
     background: none;
     font-family: ${t.font.family};
-    letter-spacing: -0.02em;
     white-space: nowrap;
     text-decoration: none;
     appearance: none;
     gap: ${gap};
     font-size: ${fontSize};
     line-height: ${lineHeight};
-    /* Interaction/Standard shows the Strong label; Interaction/Inverted shows Regular. */
-    font-weight: ${
-      weight === 'regular' ? t.font.weight.regular : t.font.weight.strong
-    };
+    letter-spacing: ${letterSpacing};
+    font-weight: ${t.font.weight.regular};
     color: ${colors[theme]};
 
     &:disabled,
     &[aria-disabled='true'] {
-      opacity: 0.3;
+      opacity: ${t.disabledOpacity};
     }
   `;
 };
@@ -215,10 +237,9 @@ export const textButtonStyles = (
 const TextButtonRoot = styled.button<{
   $size: Size;
   $theme: Theme;
-  $weight: 'strong' | 'regular';
 }>`
-  ${({ theme: t, $size, $theme, $weight }) =>
-    textButtonStyles(t, { size: $size, theme: $theme, weight: $weight })}
+  ${({ theme: t, $size, $theme }) =>
+    textButtonStyles(t, { size: $size, theme: $theme })}
 `;
 
 export interface TextButtonProps
@@ -232,7 +253,6 @@ export interface TextButtonProps
 export function TextButton({
   size = 'medium',
   theme = 'grayscale',
-  weight = 'strong',
   leadingIcon,
   trailingIcon,
   type = 'button',
@@ -240,13 +260,7 @@ export function TextButton({
   ...rest
 }: TextButtonProps) {
   return (
-    <TextButtonRoot
-      type={type}
-      $size={size}
-      $theme={theme}
-      $weight={weight}
-      {...rest}
-    >
+    <TextButtonRoot type={type} $size={size} $theme={theme} {...rest}>
       <IconSize value={iconSizes[size]}>
         {leadingIcon && <Icon icon={leadingIcon} />}
         {children}
@@ -258,13 +272,10 @@ export function TextButton({
 
 /* ---------- IconButton ---------- */
 
-type IconButtonTheme =
-  'outline' | 'grayscale' | 'accent' | 'solid' | 'badged' | 'badgedText';
+type IconButtonTheme = 'outline' | 'grayscale' | 'accent' | 'info' | 'plain';
 
 const IconButtonDot = styled.span`
   position: absolute;
-  top: 0;
-  right: 0;
   border-radius: ${({ theme }) => theme.radius.circle};
   background: ${({ theme }) => theme.colors.components.fill.inverted.primary};
 `;
@@ -272,8 +283,7 @@ const IconButtonDot = styled.span`
 const IconButtonCount = styled.span`
   ${({ theme: t }) => css`
     position: absolute;
-    top: -50%;
-    left: 50%;
+    left: 20px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -281,9 +291,6 @@ const IconButtonCount = styled.span`
     border-radius: ${t.radius.circle};
     background: ${t.colors.components.translucent.tertiary};
     color: ${t.colors.core.glyph.secondary};
-    font-family: ${t.font.family};
-    font-weight: ${t.font.weight.weak};
-    letter-spacing: -0.02em;
   `}
 `;
 
@@ -294,8 +301,8 @@ const IconButtonRoot = styled.button<{
   ${({ theme: t, $size, $theme }) => {
     const c = t.colors;
     const large = $size === 'large';
-    const filled = ['outline', 'grayscale', 'accent', 'solid'].includes($theme);
-    const fills: Partial<Record<IconButtonTheme, ReturnType<typeof css>>> = {
+    const plain = $theme === 'plain';
+    const fills: Record<IconButtonTheme, ReturnType<typeof css>> = {
       outline: css`
         background: ${c.components.fill.primary};
         box-shadow: inset 0 0 0 1px ${c.core.outline};
@@ -307,47 +314,55 @@ const IconButtonRoot = styled.button<{
         background: ${c.core.status.accent};
         color: ${c.core.onColor.primary};
       `,
-      solid: css`
-        background: ${c.core.status.info};
+      info: css`
+        background: ${c.components.fill.info};
         color: ${c.core.onColor.primary};
       `,
+      plain: css``,
     };
     return css`
-      ${interactive(t, { inset: '-2px', radius: large ? 's' : 'xs' })}
+      ${interactive(t, {
+        inset: plain && !large ? '0' : '-2px',
+        radius: plain ? 's' : 'm',
+      })}
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex: none;
       box-sizing: border-box;
       border: 0;
       margin: 0;
-      padding: 0;
+      padding: ${
+        plain
+          ? large
+            ? 0
+            : t.spacing[50]
+          : large
+            ? t.spacing[150]
+            : t.spacing[100]
+      };
+      border-radius: ${t.radius.s};
       background: none;
       color: ${c.core.glyph.primary};
       appearance: none;
-      ${
-        filled &&
-        css`
-          padding: ${large ? t.spacing[150] : t.spacing[100]};
-          border-radius: ${large ? t.radius.s : t.radius.xs};
-        `
-      }
       ${fills[$theme]}
 
-      &:is(:disabled, [aria-disabled='true']) ${IconSvg} {
-        opacity: 0.2;
+      &:disabled,
+      &[aria-disabled='true'] {
+        opacity: ${t.disabledOpacity};
       }
       ${IconButtonDot} {
+        top: ${large ? '-3px' : '0'};
+        left: ${large ? '21px' : '20px'};
         width: ${large ? '6px' : '4px'};
         height: ${large ? '6px' : '4px'};
       }
       ${IconButtonCount} {
+        ${large ? t.text.footnoteWeak : t.text.captionWeak}
+        top: ${large ? '-16px' : '-12px'};
         min-width: ${large ? '20px' : '16px'};
         height: ${large ? '20px' : '16px'};
-        padding: ${large ? t.spacing[100] : `${t.spacing[50]} ${t.spacing[100]}`};
-        font-size: ${large ? t.font.size.footnote : t.font.size.caption};
-        line-height: ${
-          large ? t.font.lineHeight.footnote : t.font.lineHeight.caption
-        };
+        padding: 0 ${t.spacing[100]};
       }
     `;
   }}
@@ -361,10 +376,10 @@ export interface IconButtonProps extends Omit<
   /** Required: icon-only buttons need an accessible name. */
   label: string;
   size?: 'medium' | 'large';
-  /** Badged adds a dot, BadgedText adds a count bubble; the others are filled squares. */
+  /** Plain is the bare icon; the others are filled squares. */
   theme?: IconButtonTheme;
-  /** Shown when theme is "badgedText". */
-  count?: number | string;
+  /** Plain only: `'dot'` marks something new, a number shows how many. */
+  badge?: 'dot' | number;
 }
 
 /** DIMI UI KIT "IconButton". */
@@ -373,7 +388,7 @@ export function IconButton({
   label,
   size = 'large',
   theme = 'grayscale',
-  count,
+  badge,
   type = 'button',
   ...rest
 }: IconButtonProps) {
@@ -386,9 +401,9 @@ export function IconButton({
       {...rest}
     >
       <Icon icon={icon} size={size === 'large' ? 24 : 20} />
-      {theme === 'badged' && <IconButtonDot aria-hidden />}
-      {theme === 'badgedText' && count !== undefined && (
-        <IconButtonCount>{count}</IconButtonCount>
+      {theme === 'plain' && badge === 'dot' && <IconButtonDot aria-hidden />}
+      {theme === 'plain' && typeof badge === 'number' && (
+        <IconButtonCount>{badge}</IconButtonCount>
       )}
     </IconButtonRoot>
   );

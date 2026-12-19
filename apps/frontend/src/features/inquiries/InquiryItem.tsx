@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { Steps } from '../../components/intranet/Steps.tsx';
-import { Badge, Icon } from '../../dimi-ui-kit/index.ts';
+import { Badge, Icon, Stepper } from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos, iconSchool } from '../../dimi-ui-kit/icons';
 import {
   Like,
@@ -49,7 +48,7 @@ export function InquiryThread({
 }) {
   return (
     <>
-      <Steps aria-label="처리 단계" items={inquirySteps(inquiry)} />
+      <Stepper aria-label="처리 단계" items={inquirySteps(inquiry)} />
       {showQuestion && (
         <S.Bubble>
           <PersonAvatar name={inquiry.author ?? '익명'} aria-hidden="true" />

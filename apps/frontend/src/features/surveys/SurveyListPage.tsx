@@ -3,12 +3,11 @@ import { useLoaderData, useNavigate } from 'react-router';
 import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
-import { Button } from '../../dimi-ui-kit/index.ts';
+import { Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
   ButtonLink,
   ChipSelect,
   EmptyState,
-  Notice,
 } from '../../components/ui/index.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { createSurveyDraft } from '../survey-admin/api.ts';
@@ -113,9 +112,9 @@ export function SurveyListPage() {
       />
 
       {error && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
 
       {sorted.length > 0 ? (

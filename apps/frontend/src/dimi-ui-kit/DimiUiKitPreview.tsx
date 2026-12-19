@@ -2,44 +2,54 @@ import { useEffect, useState, type ReactNode } from 'react';
 import styled, { css } from 'styled-components';
 import * as allIcons from './icons.generated';
 import {
-  ActionButton,
   Avatar,
   Badge,
+  Banner,
   BrandMark,
+  Breadcrumb,
   Button,
   ButtonGroup,
+  Calendar,
   Chip,
+  ChoiceItem,
   Control,
+  DateTimeInput,
   Divider,
-  Header,
+  Dropdown,
   Icon,
   IconButton,
   Input,
   InputField,
-  ItemList,
-  NavigationBar,
+  ListItem,
+  Menu,
+  MenuItem,
+  Modal,
   OptionPicker,
+  PageHeader,
+  ProgressBar,
   SectionHeader,
   SegmentedControl,
+  Slider,
+  Stepper,
   Text,
+  TextArea,
   TextButton,
+  TimePicker,
+  Timeline,
   Toast,
-  ValueList,
+  ValueItem,
   useKitTheme,
   type ControlType,
+  type DateRange,
   type KitMode,
-  type KitTextScale,
 } from './index';
 import {
   iconAdd,
   iconArrowForwardIos,
   iconAssignment,
-  iconCheck,
   iconFilter,
   iconGlobe,
-  iconMore,
   iconNotifications,
-  iconSchedule,
   iconSearch,
 } from './icons';
 
@@ -69,7 +79,7 @@ const TopBar = styled(Row)`
 `;
 
 const Switches = styled(Row)`
-  width: 560px;
+  width: 240px;
   flex-wrap: nowrap;
 `;
 
@@ -83,27 +93,21 @@ const Card = styled.div`
     flex-direction: column;
     gap: ${t.spacing[400]};
     padding: ${t.spacing[550]};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
   `}
 `;
 
-const Mobile = styled.div`
-  ${({ theme: t }) => css`
-    width: 360px;
-    background: ${t.colors.background.primary};
-    border-radius: ${t.radius.m};
-    box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
-  `}
+const Column = styled.div`
+  display: grid;
+  align-content: start;
+  gap: ${({ theme }) => theme.spacing[550]};
+  width: 360px;
 `;
 
 const InputSlot = styled.div`
   width: 360px;
-`;
-
-const ToastSlot = styled.div`
-  padding: ${({ theme }) => theme.spacing[400]};
 `;
 
 const SectionRoot = styled.section`
@@ -133,7 +137,7 @@ const IconCell = styled.div`
 `;
 
 const IconName = styled(Text)`
-  color: ${({ theme }) => theme.colors.core.glyph.tertiary};
+  color: ${({ theme }) => theme.colors.core.glyph.secondary};
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -165,8 +169,7 @@ const weightNames = ['Weak', 'Regular', 'Strong'] as const;
 /** Dev-only page (/dimi-ui-kit) showing every DIMI UI KIT token and component. */
 export default function DimiUiKitPreview() {
   const [theme, setTheme] = useState<KitMode>('light');
-  const [scale, setScale] = useState<KitTextScale>('100');
-  const { modeOverride, setMode, textScale, setTextScale } = useKitTheme();
+  const { modeOverride, setMode } = useKitTheme();
   const [controls, setControls] = useState<Record<ControlType, boolean>>({
     toggle: true,
     checkfill: true,
@@ -176,28 +179,32 @@ export default function DimiUiKitPreview() {
     check: true,
   });
   const [chips, setChips] = useState<Record<string, boolean>>({
-    outlined: true,
+    outline: true,
     grayscale: false,
     accent: true,
-    solid: false,
+    info: false,
   });
   const [segment, setSegment] = useState('a');
   const [option, setOption] = useState<string | null>('a');
   const [text, setText] = useState('디미고');
   const [query, setQuery] = useState('');
+  const [memo, setMemo] = useState('');
+  const [date, setDate] = useState('2026-11-20');
+  const [time, setTime] = useState('14:00');
+  const [dateTime, setDateTime] = useState('');
+  const [period, setPeriod] = useState('2026-11-20/2026-11-27');
+  const [range, setRange] = useState<DateRange>({
+    start: '2026-11-10',
+    end: '2026-11-19',
+  });
+  const [amount, setAmount] = useState(60);
+  const [modal, setModal] = useState<'alert' | 'content' | null>(null);
 
-  // Pin the app theme to the switches (the provider follows the OS until a mode is set),
-  // and give the previous mode and text scale back when leaving the page.
-  const [previous] = useState({ mode: modeOverride, scale: textScale });
+  // Pin the app theme to the switch (the provider follows the OS until a mode is set),
+  // and give the previous mode back when leaving the page.
+  const [previous] = useState(modeOverride);
   useEffect(() => setMode(theme), [theme, setMode]);
-  useEffect(() => setTextScale(scale), [scale, setTextScale]);
-  useEffect(
-    () => () => {
-      setMode(previous.mode);
-      setTextScale(previous.scale);
-    },
-    [previous, setMode, setTextScale],
-  );
+  useEffect(() => () => setMode(previous), [previous, setMode]);
 
   return (
     <Page>
@@ -217,17 +224,6 @@ export default function DimiUiKitPreview() {
             ]}
             value={theme}
             onChange={setTheme}
-          />
-          <SegmentedControl
-            label="글자 크기"
-            items={[
-              { value: '100', label: '100%' },
-              { value: '135', label: '135%' },
-              { value: '150', label: '150%' },
-              { value: '200', label: '200%' },
-            ]}
-            value={scale}
-            onChange={setScale}
           />
         </Switches>
       </TopBar>
@@ -283,9 +279,6 @@ export default function DimiUiKitPreview() {
                 이력 추가
               </TextButton>
             ))}
-            <TextButton theme={t} weight="regular">
-              Regular
-            </TextButton>
             <TextButton theme={t} disabled>
               Disabled
             </TextButton>
@@ -293,25 +286,31 @@ export default function DimiUiKitPreview() {
         ))}
         {(['large', 'medium'] as const).map((s) => (
           <Row key={s}>
-            {(
-              [
-                'outline',
-                'grayscale',
-                'accent',
-                'solid',
-                'badged',
-                'badgedText',
-              ] as const
-            ).map((t) => (
-              <IconButton
-                key={t}
-                size={s}
-                theme={t}
-                icon={iconNotifications}
-                label={t}
-                count={3}
-              />
-            ))}
+            {(['outline', 'grayscale', 'accent', 'info', 'plain'] as const).map(
+              (t) => (
+                <IconButton
+                  key={t}
+                  size={s}
+                  theme={t}
+                  icon={iconNotifications}
+                  label={t}
+                />
+              ),
+            )}
+            <IconButton
+              size={s}
+              theme="plain"
+              badge="dot"
+              icon={iconNotifications}
+              label="dot"
+            />
+            <IconButton
+              size={s}
+              theme="plain"
+              badge={3}
+              icon={iconNotifications}
+              label="3"
+            />
             <IconButton
               size={s}
               theme="outline"
@@ -326,17 +325,15 @@ export default function DimiUiKitPreview() {
       <Section title="Badge · Chip">
         {(['large', 'small'] as const).map((s) => (
           <Row key={s}>
-            {(['grayscale', 'accent', 'negative', 'solid'] as const).map(
-              (t) => (
-                <Badge key={t} size={s} theme={t} leadingIcon={iconGlobe}>
-                  전체 공개
-                </Badge>
-              ),
-            )}
+            {(['grayscale', 'accent', 'negative', 'info'] as const).map((t) => (
+              <Badge key={t} size={s} theme={t} leadingIcon={iconGlobe}>
+                전체 공개
+              </Badge>
+            ))}
           </Row>
         ))}
         <Row>
-          {(['outlined', 'grayscale', 'accent', 'solid'] as const).map((t) => (
+          {(['outline', 'grayscale', 'accent', 'info'] as const).map((t) => (
             <Chip
               key={t}
               theme={t}
@@ -347,7 +344,7 @@ export default function DimiUiKitPreview() {
             </Chip>
           ))}
           <Chip
-            theme="outlined"
+            theme="outline"
             selected
             leadingIcon={iconFilter}
             onRemove={() => undefined}
@@ -357,7 +354,7 @@ export default function DimiUiKitPreview() {
         </Row>
       </Section>
 
-      <Section title="Input">
+      <Section title="TextInput · TextArea · Dropdown">
         <TopRow>
           <InputSlot>
             <Input
@@ -379,6 +376,23 @@ export default function DimiUiKitPreview() {
           </InputSlot>
           <InputSlot>
             <Input placeholder="Disabled" disabled />
+          </InputSlot>
+          <InputSlot>
+            <TextArea
+              aria-label="내용"
+              placeholder="내용을 입력해 주세요"
+              showCount
+              maxLength={1000}
+              value={memo}
+              onChange={(e) => setMemo(e.target.value)}
+            />
+          </InputSlot>
+          <InputSlot>
+            <Dropdown aria-label="부서" defaultValue="1">
+              <option value="1">총무부</option>
+              <option value="2">기획부</option>
+              <option value="3">홍보부</option>
+            </Dropdown>
           </InputSlot>
         </TopRow>
       </Section>
@@ -421,29 +435,48 @@ export default function DimiUiKitPreview() {
             )),
           )}
         </Row>
-        {(['small', 'medium', 'large'] as const).map((s) => (
+        {(['xsmall', 'small', 'medium', 'large'] as const).map((s) => (
           <Divider key={s} size={s} />
         ))}
       </Section>
 
-      <Section title="Molecules (mobile width)">
+      <Section title="DateTimeInput · Calendar · TimePicker">
         <TopRow>
-          <Mobile>
-            <NavigationBar
-              type="index-logo"
-              primary={{ icon: iconSearch, label: '검색' }}
-              secondary={{ icon: iconNotifications, label: '알림' }}
+          <Column>
+            <DateTimeInput aria-label="날짜" value={date} onChange={setDate} />
+            <DateTimeInput
+              aria-label="시간"
+              type="time"
+              value={time}
+              onChange={setTime}
             />
-            <NavigationBar
-              type="index-text"
-              title="타이틀"
-              primary={{ icon: iconSearch, label: '검색' }}
+            <DateTimeInput
+              aria-label="날짜와 시간"
+              type="datetime"
+              value={dateTime}
+              onChange={setDateTime}
             />
-            <NavigationBar
-              type="page"
-              title="타이틀"
-              primary={{ icon: iconMore, label: '더보기' }}
+            <DateTimeInput
+              aria-label="기간"
+              type="range"
+              value={period}
+              onChange={setPeriod}
             />
+          </Column>
+          <Calendar value={date} onChange={setDate} />
+          <Calendar range value={range} onChange={setRange} />
+        </TopRow>
+        <TopRow>
+          <TimePicker value={time} onChange={setTime} />
+          <TimePicker hour12 value={time} onChange={setTime} />
+          <TimePicker type="input" value={time} onChange={setTime} />
+          <TimePicker type="input" hour12 value={time} onChange={setTime} />
+        </TopRow>
+      </Section>
+
+      <Section title="Choosing">
+        <TopRow>
+          <Column>
             <SegmentedControl
               label="보기"
               items={[
@@ -457,92 +490,211 @@ export default function DimiUiKitPreview() {
             <OptionPicker
               label="공개 범위"
               items={[
-                { value: 'a', label: '전체 공개', subLabel: '모든 학생' },
-                { value: 'b', label: '학생회 내부', subLabel: '임원만' },
+                { value: 'a', label: '전체 공개' },
+                { value: 'b', label: '학생회 내부' },
               ]}
               value={option}
               onChange={setOption}
             />
+            <ChoiceItem
+              selected={option === 'a'}
+              onChange={() => setOption('a')}
+            >
+              전체 공개
+            </ChoiceItem>
+            <ChoiceItem
+              selected={option === 'b'}
+              onChange={() => setOption('b')}
+            >
+              학생회 내부
+            </ChoiceItem>
+            <ChoiceItem
+              type="checkbox"
+              selected
+              disabled
+              onChange={() => undefined}
+            >
+              Disabled
+            </ChoiceItem>
+          </Column>
+          <Column>
+            <Menu>
+              <MenuItem selected>총무부</MenuItem>
+              <MenuItem selected={false}>기획부</MenuItem>
+            </Menu>
+            <Slider
+              aria-label="진행률"
+              value={amount}
+              onChange={setAmount}
+              valueLabel={`${amount}%`}
+            />
             <InputField
               title="안건 제목"
+              required
               placeholder="제목을 입력해 주세요"
               subLabel="30자 이내로 적어 주세요."
             />
-            <Header
+            <InputField
+              title="안건 제목"
+              error
+              defaultValue="디미고"
+              subLabel="이미 있는 안건이에요."
+            />
+          </Column>
+        </TopRow>
+      </Section>
+
+      <Section title="Headers · Lists">
+        <TopRow>
+          <Column>
+            <Breadcrumb
+              items={[{ label: '설문', href: '#' }, { label: '설문 참여' }]}
+            />
+            <PageHeader
+              as="h2"
               subTitle="서브 타이틀"
               title="타이틀"
               content="학생회가 모은 건의를 안건으로 올리고, 진행 과정을 모두에게 공개해요."
             />
-            <Header
+            <PageHeader
+              as="h2"
               size="small"
               subTitle="서브 타이틀"
               title="타이틀"
               content="학생회가 모은 건의를 안건으로 올리고, 진행 과정을 모두에게 공개해요."
             />
-          </Mobile>
-          <Mobile>
-            <SectionHeader size="large" title="타이틀" value="서브 타이틀" />
             <SectionHeader
-              size="medium"
               title="타이틀"
-              trailing={<TextButton size="small">전체 보기</TextButton>}
+              trailing={<TextButton>전체 보기</TextButton>}
             />
-            <SectionHeader
-              size="small"
-              title="타이틀"
-              leftIcon={iconSchedule}
-              value="서브 타이틀"
-            />
-            <ValueList subTitle="서브 타이틀" title="타이틀" content="내용" />
-            <ValueList
-              theme="active"
-              subTitle="서브 타이틀"
+            <SectionHeader size="small" title="타이틀" text="서브 타이틀" />
+          </Column>
+          <Column>
+            <ValueItem subTitle="서브" title="타이틀" content="내용" />
+            <ValueItem
+              selected
+              subTitle="서브"
               title="타이틀"
               content="내용"
               onClick={() => undefined}
             />
-            <ValueList
-              theme="disabled"
-              subTitle="서브 타이틀"
-              title="타이틀"
-              content="내용"
-            />
-            <ValueList
+            <ValueItem
               direction="column"
-              subTitle="서브 타이틀"
+              subTitle="서브"
               title="타이틀"
               content="내용"
             />
-            <ItemList
+            <ListItem
               leading={<Icon icon={iconAssignment} />}
               subTitle="서브 타이틀"
               title="타이틀"
+              badge={<Badge>배지</Badge>}
               content="내용"
               trailing={<Icon icon={iconArrowForwardIos} />}
               onClick={() => undefined}
             />
-            <ItemList
+            <ListItem
               size="small"
               leading={<Avatar size="small" />}
               subTitle="서브 타이틀"
               title="타이틀"
+              badge={<Badge size="small">배지</Badge>}
               content="내용"
             />
+            <ListItem skeleton />
+          </Column>
+        </TopRow>
+      </Section>
+
+      <Section title="Progress">
+        <TopRow>
+          <Column>
+            <ProgressBar label="찬성" value={amount} />
+            <ProgressBar direction="column" label="응답률" value={amount} />
+            <Stepper
+              aria-label="처리 단계"
+              items={[
+                { label: '접수', state: 'done', date: '11.10' },
+                { label: '답변 완료', state: 'current', date: '11.12' },
+                { label: '처리 완료', state: 'upcoming', date: '예정' },
+              ]}
+            />
+          </Column>
+          <Column>
+            <Timeline
+              items={[
+                {
+                  id: '1',
+                  date: '11.10',
+                  badge: '회의',
+                  title: '안건 등록',
+                  content: '정기 회의에서 안건으로 올렸어요.',
+                },
+                {
+                  id: '2',
+                  state: 'current',
+                  date: '11.12',
+                  badge: '진행 중',
+                  title: '담당 부서 배정',
+                },
+                {
+                  id: '3',
+                  state: 'upcoming',
+                  date: '예정',
+                  title: '결과 공유',
+                },
+              ]}
+            />
+          </Column>
+        </TopRow>
+      </Section>
+
+      <Section title="Notices · Actions">
+        <TopRow>
+          <Column>
+            {(['info', 'positive', 'negative', 'warning'] as const).map((t) => (
+              <Banner key={t} theme={t} title="타이틀">
+                학생회 안내 문구예요.
+              </Banner>
+            ))}
+            <Banner
+              action={{ label: '다시 시도', onClick: () => undefined }}
+              onClose={() => undefined}
+            >
+              제목이 없는 배너예요.
+            </Banner>
+          </Column>
+          <Column>
+            <Toast>저장했어요</Toast>
             <ButtonGroup
               buttons={[{ children: '이전' }, { children: '다음' }]}
               subLabel="서브 레이블"
             />
-            <ActionButton
-              primary={{ children: '안건 등록' }}
-              secondary={{ children: '임시 저장' }}
+            <ButtonGroup
+              type="action"
               direction="column"
-              subLabel="서브 레이블"
+              buttons={[{ children: '안건 등록' }, { children: '임시 저장' }]}
             />
-            <ToastSlot>
-              <Toast icon={iconCheck}>저장했어요</Toast>
-            </ToastSlot>
-          </Mobile>
+            <ButtonGroup
+              buttons={[
+                { children: 'Alert', onClick: () => setModal('alert') },
+                { children: 'Content', onClick: () => setModal('content') },
+              ]}
+            />
+          </Column>
         </TopRow>
+        <Modal
+          open={modal !== null}
+          type={modal ?? 'alert'}
+          onClose={() => setModal(null)}
+          title="설문을 마감할까요?"
+          actions={[
+            { children: '마감하기', onClick: () => setModal(null) },
+            { children: '취소', onClick: () => setModal(null) },
+          ]}
+        >
+          마감하면 더 이상 응답을 받을 수 없어요.
+        </Modal>
       </Section>
 
       <Section title="Brand">

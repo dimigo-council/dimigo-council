@@ -14,6 +14,7 @@ const primitives = {
   'Primitive/Brand/Default': '#ff51b0',
   'Primitive/Brand/600': '#ed1380',
   'Primitive/Brand/700': '#c60363',
+  'Primitive/Brand/800': '#b20359',
   'Primitive/Brand/DIMIGO': '#e83c77',
   'Primitive/Red/100': '#f9d6d6',
   'Primitive/Red/200': '#faafaf',
@@ -29,6 +30,7 @@ const primitives = {
   'Primitive/Orange/Default': '#ff9a05',
   'Primitive/Orange/600': '#e58406',
   'Primitive/Orange/700': '#c66d06',
+  'Primitive/Orange/800': '#9a5505',
   'Primitive/Yellow/100': '#fff3bf',
   'Primitive/Yellow/200': '#ffec99',
   'Primitive/Yellow/300': '#ffe570',
@@ -43,6 +45,7 @@ const primitives = {
   'Primitive/Green/Default': '#1ebd45',
   'Primitive/Green/600': '#0cb235',
   'Primitive/Green/700': '#06992a',
+  'Primitive/Green/800': '#04701f',
   'Primitive/Blue/100': '#bfe4ff',
   'Primitive/Blue/200': '#99d5ff',
   'Primitive/Blue/300': '#70c3ff',
@@ -155,6 +158,18 @@ const semantic = {
     ['Core/OnColor/Primary', 50],
     ['Core/OnColor/Primary', 50],
   ],
+  // Text and icons on a Core/Status/Translucent tint
+  'Core/OnTranslucent/Accent': ['Primitive/Brand/800', 'Primitive/Brand/400'],
+  'Core/OnTranslucent/Negative': ['Primitive/Red/700', 'Primitive/Red/300'],
+  'Core/OnTranslucent/Warning': [
+    'Primitive/Orange/800',
+    'Primitive/Yellow/Default',
+  ],
+  'Core/OnTranslucent/Positive': [
+    'Primitive/Green/800',
+    'Primitive/Green/Default',
+  ],
+  'Core/OnTranslucent/Info': ['Primitive/Blue/700', 'Primitive/Blue/400'],
   'Core/Line': [
     ['Primitive/Cool Neutral/500', 32],
     ['Primitive/Cool Neutral/500', 32],
@@ -165,7 +180,7 @@ const semantic = {
   ],
   'Core/Shadow': [
     ['Primitive/Neutral/1000', 6],
-    ['Primitive/Neutral/1000', 40],
+    ['Primitive/Cool Neutral/0', 6],
   ],
   'Background/Primary': [
     'Primitive/Cool Neutral/0',
@@ -203,6 +218,9 @@ const semantic = {
     'Primitive/Neutral/300',
     'Primitive/Cool Neutral/700',
   ],
+  'Components/Fill/Accent': ['Primitive/Brand/700', 'Primitive/Brand/700'],
+  'Components/Fill/Negative': ['Primitive/Red/600', 'Primitive/Red/600'],
+  'Components/Fill/Info': ['Primitive/Blue/600', 'Primitive/Blue/600'],
   'Components/Fill/Inverted/Primary': [
     'Primitive/Cool Neutral/900',
     'Primitive/Neutral/100',
@@ -257,7 +275,7 @@ const semantic = {
   ],
 };
 
-// Typography collection modes 100% / 135% / 150% / 200%
+// Typography sizes and line heights in px
 const typeNames = [
   'Display',
   'Title',
@@ -269,20 +287,18 @@ const typeNames = [
   'Paragraph Large',
   'Paragraph Small',
 ];
-const sizes = { 100: [48, 24, 20, 16, 14, 12, 10, 16, 14] };
-const lines = { 100: [70, 34, 28, 24, 20, 18, 14, 28.8, 24] };
-const scales = { 135: 1.35, 150: 1.5, 200: 2 };
+const sizes = [48, 24, 20, 16, 14, 12, 11, 16, 14];
+const lines = [60, 34, 28, 24, 20, 18, 16, 28.8, 24];
 
 const component = {
   'Radius/None': 0,
-  'Radius/2XS': 2,
-  'Radius/XS': 4,
-  'Radius/S': 6,
-  'Radius/M': 8,
-  'Radius/L': 10,
-  'Radius/XL': 12,
-  'Radius/2XL': 14,
-  'Radius/3XL': 16,
+  'Radius/XS': 2,
+  'Radius/S': 4,
+  'Radius/M': 6,
+  'Radius/L': 8,
+  'Radius/XL': 10,
+  'Radius/2XL': 12,
+  'Radius/3XL': 14,
   'Radius/Circle': 1000,
   'Spacing/50': 2,
   'Spacing/100': 4,
@@ -300,44 +316,30 @@ const component = {
   'Spacing/900': 64,
   'Spacing/950': 72,
   'Spacing/1000': 80,
-  'Height/100': 20,
-  'Height/200': 32,
-  'Height/300': 44,
-  'Height/400': 56,
-  'Height/500': 68,
-  'Height/600': 80,
 };
-const atom = {
-  'Button/Radius/Small': 'Radius/XS',
-  'Button/Radius/Medium': 'Radius/S',
-  'Button/Radius/Large': 'Radius/M',
-  'Button/Height/Small': 'Height/200',
-  'Button/Height/Medium': 'Height/300',
-  'Button/Height/Large': 'Height/400',
-};
+// Components/Disabled/Opacity, in percent
+const disabledOpacity = 30;
 
 // Text styles: [type key, weight]. Letter spacing is in percent of font size.
 const weights = { Weak: 400, Regular: 500, Strong: 700 }; // as rendered by the kit's text styles (Regular / Medium / Bold)
+const tracking = {
+  Display: -3,
+  Title: -2,
+  Headline: -2,
+  Body: -2,
+  Callout: -1,
+  Footnote: 0,
+  Caption: 0,
+  'Paragraph Large': -3,
+  'Paragraph Small': -3,
+};
 const styleRows = [];
-for (const [t, key, ls] of [
-  ['Display', 'Display', -3],
-  ['Title', 'Title', -2],
-  ['Headline', 'Headline', -2],
-  ['Body', 'Body', -2],
-  ['Callout', 'Callout', -2],
-  ['Footnote', 'Footnote', -2],
-  ['Caption', 'Caption', -2],
-])
+for (const t of typeNames.filter((n) => !n.startsWith('Paragraph')))
   for (const w of ['Weak', 'Regular', 'Strong'])
-    styleRows.push([
-      `${t}/${w}`,
-      key,
-      weights[w],
-      t === 'Display' && w === 'Strong' ? 0 : ls,
-    ]);
+    styleRows.push([`${t}/${w}`, t, weights[w]]);
 styleRows.push(
-  ['Paragraph/Small', 'Paragraph Small', 400, -3],
-  ['Paragraph/Large', 'Paragraph Large', 400, -3],
+  ['Paragraph/Small', 'Paragraph Small', 400],
+  ['Paragraph/Large', 'Paragraph Large', 400],
 );
 
 /* ---------- Resolve ---------- */
@@ -394,15 +396,11 @@ const colorSet = (mode) => {
 };
 
 const px = (n) => `${n}px`;
-const typeScale = (factor) => {
-  const size = {};
-  const lineHeight = {};
-  typeNames.forEach((n, i) => {
-    size[camel(n)] = px(+(sizes['100'][i] * factor).toFixed(2));
-    lineHeight[camel(n)] = px(+(lines['100'][i] * factor).toFixed(2));
-  });
-  return { size, lineHeight };
-};
+const typeScale = { size: {}, lineHeight: {} };
+typeNames.forEach((n, i) => {
+  typeScale.size[camel(n)] = px(sizes[i]);
+  typeScale.lineHeight[camel(n)] = px(lines[i]);
+});
 
 const group = (prefix) => {
   const o = {};
@@ -411,12 +409,6 @@ const group = (prefix) => {
       o[camel(k.slice(prefix.length + 1))] = px(x);
   return o;
 };
-const atomObj = {};
-for (const [k, x] of Object.entries(atom)) {
-  const [g, n] = x.split('/');
-  setPath(atomObj, keyPath(k), px(component[`${g}/${n}`]));
-}
-
 const textStyleKey = (name) =>
   camel(name.replace('/', ' ').replace(/\s+(\w)/g, (_, c) => c.toUpperCase()));
 
@@ -426,11 +418,8 @@ const ts = (value, indent = 0) =>
     .replace(/"/g, "'")
     .replace(/\n/g, '\n' + ' '.repeat(indent));
 
-const typeModes = { 100: typeScale(1) };
-for (const [m, f] of Object.entries(scales)) typeModes[m] = typeScale(f);
-
 const code = `// Generated by scripts/gen-kit-tokens.mjs from the DIMI UI KIT Figma variables
-// (file uZ34cJKP9YvpxDijYhRiSZ). Do not edit by hand; change the kit and regenerate.
+// (file wCj7sYTqdRcF8znZ3l0dEn). Do not edit by hand; change the kit and regenerate.
 // Names follow the Figma variable paths: "Core/Glyph/Primary" -> colors.core.glyph.primary.
 import type { CSSObject } from 'styled-components';
 
@@ -448,38 +437,39 @@ export const fontFamily =
 /** Text styles render Weak 400 / Regular 500 / Strong 700 (the Style variable Weight/Strong says 600). */
 export const fontWeight = { weak: 400, regular: 500, strong: 700 } as const;
 
-/** Typography collection modes: font sizes and line heights at 100%, 135%, 150% and 200%. */
-export const typeScales = ${ts(typeModes)};
+/** Font sizes and line heights per type role. */
+export const typeScale = ${ts(typeScale)};
 
-export type KitTextScale = keyof typeof typeScales;
-export type KitTypeScale = (typeof typeScales)[KitTextScale];
+/** Letter spacing per type role, in em of the font size. */
+export const letterSpacing = ${ts(
+  Object.fromEntries(
+    Object.entries(tracking).map(([k, n]) => [camel(k), `${n / 100}em`]),
+  ),
+)};
 
 export const radius = ${ts(group('Radius'))};
 
 export const spacing = ${ts(group('Spacing'))};
 
-export const height = ${ts(group('Height'))};
+/** Components/Disabled/Opacity: a disabled component fades as a whole. */
+export const disabledOpacity = ${disabledOpacity / 100};
 
-export const atom = ${ts(atomObj)};
-
-/** The 23 kit text styles for one typography mode. Letter spacing is in em of the font size. */
-export function createTextStyles(type: KitTypeScale) {
-  return {
+/** The 23 kit text styles. */
+export const textStyles = {
 ${styleRows
   .map(
-    ([name, key, w, ls]) => `    ${textStyleKey(name)}: {
-      fontFamily,
-      fontSize: type.size.${camel(key)},
-      lineHeight: type.lineHeight.${camel(key)},
-      fontWeight: ${w},
-      letterSpacing: '${ls / 100}em',
-    },`,
+    ([name, key, w]) => `  ${textStyleKey(name)}: {
+    fontFamily,
+    fontSize: typeScale.size.${camel(key)},
+    lineHeight: typeScale.lineHeight.${camel(key)},
+    fontWeight: ${w},
+    letterSpacing: letterSpacing.${camel(key)},
+  },`,
   )
   .join('\n')}
-  } satisfies Record<string, CSSObject>;
-}
+} satisfies Record<string, CSSObject>;
 
-export type KitTextStyle = keyof ReturnType<typeof createTextStyles>;
+export type KitTextStyle = keyof typeof textStyles;
 `;
 
 fs.writeFileSync(out, code);

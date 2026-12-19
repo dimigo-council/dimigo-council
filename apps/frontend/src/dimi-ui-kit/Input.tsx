@@ -4,7 +4,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import styled, { css, type DefaultTheme } from 'styled-components';
-import { Icon, type KitIcon } from './Icon';
+import { Icon, IconSvg, type KitIcon } from './Icon';
 import { IconSize } from './IconSize';
 import { iconClose } from './icons.generated';
 import { interactive, resetButton } from './styles';
@@ -48,7 +48,7 @@ export const inputBoxStyles = (
   ${
     disabled &&
     css`
-      opacity: 0.3;
+      opacity: ${t.disabledOpacity};
       cursor: not-allowed;
     `
   }
@@ -67,12 +67,13 @@ export const inputFieldStyles = (t: DefaultTheme) => css`
   font-family: ${t.font.family};
   font-size: ${t.font.size.body};
   line-height: ${t.font.lineHeight.body};
+  letter-spacing: ${t.font.letterSpacing.body};
   font-weight: ${t.font.weight.regular};
-  letter-spacing: -0.02em;
 
   &::placeholder {
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-weight: ${t.font.weight.weak};
+    opacity: 1;
   }
 `;
 
@@ -84,7 +85,18 @@ export const InputBox = styled.div<{
 }>`
   ${({ theme: t, $error, $disabled, $multiline }) => css`
     ${inputBoxStyles(t, { error: $error, disabled: $disabled })}
-    ${$multiline && 'align-items: flex-start;'}
+    > ${IconSvg} {
+      color: ${t.colors.core.glyph.secondary};
+    }
+    ${
+      $multiline &&
+      css`
+        flex-direction: column;
+        align-items: stretch;
+        min-height: 120px;
+        padding: ${t.spacing[400]};
+      `
+    }
   `}
 `;
 
@@ -98,15 +110,16 @@ export const TextAreaControl = styled.textarea`
   ${({ theme: t }) => css`
     ${inputFieldStyles(t)}
     resize: vertical;
-    min-height: calc(${t.font.lineHeight.body} * 3);
+    min-height: calc(${t.font.lineHeight.body} * 2);
   `}
 `;
 
 const ClearButton = styled.button`
   ${({ theme: t }) => css`
-    ${interactive(t, { inset: '-2px', radius: 'xs' })}
+    ${interactive(t, { inset: '-2px', radius: 's' })}
     ${resetButton}
-    color: ${t.colors.core.glyph.quaternary};
+    display: inline-flex;
+    color: ${t.colors.core.glyph.tertiary};
   `}
 `;
 
@@ -123,7 +136,7 @@ export interface InputProps extends Omit<
   containerClassName?: string;
 }
 
-/** DIMI UI KIT "Input". Focus styling (Type=Focus) comes from :focus-within. */
+/** DIMI UI KIT "TextInput". Focus styling (Type=Focus) comes from :focus-within. */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   {
     leadingIcon,
@@ -164,14 +177,29 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   );
 });
 
+const TextAreaCount = styled.span`
+  ${({ theme: t }) => css`
+    ${t.text.footnoteRegular}
+    color: ${t.colors.core.glyph.secondary};
+    font-variant-numeric: tabular-nums;
+  `}
+`;
+
 export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   error?: boolean;
+  /** Shows "0 / 1000" under the text. The limit is `maxLength`. */
+  showCount?: boolean;
   containerClassName?: string;
 }
 
-/** Multi-line version of the kit Input, with the same container. */
+/** DIMI UI KIT "TextArea". */
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
-  function TextArea({ error, disabled, containerClassName, ...rest }, ref) {
+  function TextArea(
+    { error, disabled, showCount, containerClassName, ...rest },
+    ref,
+  ) {
+    const { value, maxLength } = rest;
+    const length = typeof value === 'string' ? value.length : 0;
     return (
       <InputBox
         className={containerClassName}
@@ -185,6 +213,11 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
           disabled={disabled}
           {...rest}
         />
+        {showCount && (
+          <TextAreaCount>
+            {maxLength === undefined ? length : `${length} / ${maxLength}`}
+          </TextAreaCount>
+        )}
       </InputBox>
     );
   },

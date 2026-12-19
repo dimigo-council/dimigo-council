@@ -34,7 +34,7 @@ export const List = styled.ul`
 
 export const Item = styled.li<{ $open: boolean }>`
   ${({ theme: t, $open }) => css`
-    border-bottom: 1px solid ${t.colors.core.outline};
+    border-bottom: 1px solid ${t.colors.core.line};
 
     &:last-child {
       border-bottom: 0;
@@ -44,7 +44,7 @@ export const Item = styled.li<{ $open: boolean }>`
       css`
         margin: ${t.spacing[200]} 0;
         border: 1px solid ${t.colors.core.outline};
-        border-radius: ${t.radius.l};
+        border-radius: ${t.radius.xl};
         background: ${t.colors.background.secondary};
         overflow: hidden;
 
@@ -116,7 +116,7 @@ export const RowMeta = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -128,7 +128,7 @@ export const RowAside = styled.div`
     display: flex;
     align-items: center;
     gap: ${t.spacing[400]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     white-space: nowrap;
   `}
 `;
@@ -140,7 +140,7 @@ export const Detail = styled.div`
     display: grid;
     gap: ${t.spacing[500]};
     padding: ${t.spacing[550]} ${t.spacing[500]};
-    border-top: 1px solid ${t.colors.core.outline};
+    border-top: 1px solid ${t.colors.core.line};
   `}
 `;
 
@@ -161,7 +161,7 @@ export const Bubble = styled.div<{ $tinted?: boolean }>`
     display: flex;
     gap: ${t.spacing[300]};
     padding: ${t.spacing[400]};
-    border-radius: ${t.radius.l};
+    border-radius: ${t.radius.xl};
     background: ${
       $tinted ? t.colors.background.secondary : t.colors.background.primary
     };
@@ -204,7 +204,7 @@ export const Hidden = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -238,16 +238,16 @@ export const ComposeField = styled.div`
   `}
 `;
 
-/** 필수 표시 * (Figma Glyph/Accent) */
+/** 필수 표시 * (kit RequiredMark와 같은 색) */
 export const Required = styled.span`
-  color: ${({ theme }) => theme.colors.core.glyph.accent};
+  color: ${({ theme }) => theme.colors.core.onTranslucent.negative};
 `;
 
 export const Hint = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
 
     a {
       color: ${t.colors.core.glyph.secondary};
@@ -259,7 +259,7 @@ export const ErrorText = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.status.negative};
+    color: ${t.colors.core.onTranslucent.negative};
   `}
 `;
 
@@ -284,7 +284,7 @@ export const AnonymousBox = styled.div`
     }
     span {
       ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -295,7 +295,7 @@ export const PanelHead = styled.div`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -316,7 +316,7 @@ export const Facts = styled.dl`
     margin: 0;
 
     dt {
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
       margin: 0;
@@ -329,7 +329,7 @@ export const Divider = styled.hr`
   width: 100%;
   margin: 0;
   border: 0;
-  border-top: 1px solid ${({ theme }) => theme.colors.core.outline};
+  border-top: 1px solid ${({ theme }) => theme.colors.core.line};
 `;
 
 export const Actions = styled.div`

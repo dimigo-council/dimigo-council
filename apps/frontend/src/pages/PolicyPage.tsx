@@ -12,7 +12,7 @@ const Document = styled.article`
     width: min(100%, 800px);
     padding: ${t.spacing[800]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
 
     h1 {

@@ -1,44 +1,42 @@
 import type { CSSObject } from 'styled-components';
 import {
-  atom,
-  createTextStyles,
   darkColors,
+  disabledOpacity,
   fontFamily,
   fontWeight,
-  height,
+  letterSpacing,
   lightColors,
   radius,
   spacing,
-  typeScales,
-  type KitTextScale,
+  textStyles,
+  typeScale,
   type KitTextStyle,
 } from './theme.generated';
 
-export type { KitColors, KitTextScale, KitTextStyle } from './theme.generated';
+export type { KitColors, KitTextStyle } from './theme.generated';
 
 export type KitMode = 'light' | 'dark';
 
-/** Builds the styled-components theme for one color mode and typography scale mode. */
-export function createKitTheme(mode: KitMode, textScale: KitTextScale = '100') {
+/** Builds the styled-components theme for one color mode. */
+export function createKitTheme(mode: KitMode) {
   const colors = mode === 'dark' ? darkColors : lightColors;
-  const type = typeScales[textScale];
   return {
     mode,
-    textScale,
     colors,
     font: {
       family: fontFamily,
       weight: fontWeight,
-      size: type.size,
-      lineHeight: type.lineHeight,
+      size: typeScale.size,
+      lineHeight: typeScale.lineHeight,
+      letterSpacing,
     },
     radius,
     spacing,
-    height,
-    atom,
-    shadow: { floating: `0 4px 24px 0 ${colors.core.shadow}` },
+    /** Opacity of a disabled component. */
+    disabledOpacity,
+    shadow: { floating: `0 8px 24px 0 ${colors.core.shadow}` },
     /** The 23 kit text styles (`text.bodyStrong`, …) as style objects. */
-    text: createTextStyles(type),
+    text: textStyles,
   };
 }
 

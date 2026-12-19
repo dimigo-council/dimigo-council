@@ -1,3 +1,4 @@
+import { Banner } from '../dimi-ui-kit/index.ts';
 import { useState } from 'react';
 import { Link, useLoaderData, useRevalidator } from 'react-router';
 import { useSession } from '../app/session.ts';
@@ -7,7 +8,6 @@ import {
   CardTitle,
   Checkbox,
   MoreLink,
-  Notice,
   Stack,
   TwoColumn,
 } from '../components/ui/index.ts';
@@ -128,9 +128,9 @@ function MyTasksCard({ tasks }: { tasks: Task[] }) {
         <S.Empty>맡은 업무가 없어요.</S.Empty>
       )}
       {error && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
     </Card>
   );

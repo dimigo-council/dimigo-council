@@ -17,7 +17,7 @@ export const PermissionNotes = styled.dl`
     flex-wrap: wrap;
     gap: 4px 20px;
     margin: -8px 0 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.footnote};
 
     div {
@@ -85,7 +85,7 @@ export const ListFoot = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -120,7 +120,7 @@ export const Facts = styled.dl`
     margin: 0;
 
     dt {
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
       margin: 0;
@@ -135,7 +135,7 @@ export const Section = styled.section`
     display: grid;
     gap: ${t.spacing[400]};
     padding-top: ${t.spacing[550]};
-    border-top: 1px solid ${t.colors.core.outline};
+    border-top: 1px solid ${t.colors.core.line};
   `}
 `;
 

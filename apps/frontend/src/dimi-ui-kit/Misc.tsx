@@ -10,9 +10,9 @@ import { interactive } from './styles';
 type AvatarSize = 'small' | 'medium' | 'large';
 
 const avatarDimensions: Record<AvatarSize, [box: number, icon: number]> = {
-  small: [24, 20],
-  medium: [36, 30],
-  large: [48, 40],
+  small: [24, 16],
+  medium: [36, 24],
+  large: [48, 32],
 };
 
 /** The Avatar's <span>. Use it as a selector (`${AvatarRoot}`). */
@@ -23,9 +23,9 @@ export const AvatarRoot = styled.span<{
   ${({ theme: t, $type, $size }) => {
     const box = `${avatarDimensions[$size][0]}px`;
     const classroomRadius = {
-      small: t.radius.xs,
+      small: t.radius.s,
       medium: t.radius.m,
-      large: t.radius.xl,
+      large: t.radius.l,
     };
     return css`
       display: inline-flex;
@@ -36,7 +36,7 @@ export const AvatarRoot = styled.span<{
       box-sizing: border-box;
       background: ${t.colors.components.fill.secondary};
       box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.primary};
       width: ${box};
       height: ${box};
       border-radius: ${
@@ -85,94 +85,72 @@ export function Avatar({
 
 /* ---------- Divider ---------- */
 
-const DividerRoot = styled.hr<{ $size: 'small' | 'medium' | 'large' }>`
+const dividerHeights = { xsmall: 1, small: 2, medium: 4, large: 8 };
+
+const DividerRoot = styled.hr<{ $size: keyof typeof dividerHeights }>`
   flex: none;
   width: 100%;
+  height: ${({ $size }) => dividerHeights[$size]}px;
   margin: 0;
   border: 0;
   background: ${({ theme }) => theme.colors.core.line};
-  height: ${({ $size }) =>
-    ({ small: '1px', medium: '4px', large: '8px' })[$size]};
 `;
 
 export interface DividerProps extends HTMLAttributes<HTMLHRElement> {
-  size?: 'small' | 'medium' | 'large';
+  size?: keyof typeof dividerHeights;
 }
 
-/** DIMI UI KIT "Divider": 1px, 4px or 8px of Core/Line. */
-export function Divider({ size = 'small', ...rest }: DividerProps) {
+/** DIMI UI KIT "Divider": 1, 2, 4 or 8px of Core/Line. */
+export function Divider({ size = 'xsmall', ...rest }: DividerProps) {
   return <DividerRoot $size={size} {...rest} />;
 }
 
 /* ---------- Option ---------- */
 
-const OptionSub = styled.span`
-  ${({ theme: t }) => css`
-    color: ${t.colors.core.glyph.tertiary};
-    font-size: ${t.font.size.footnote};
-    line-height: ${t.font.lineHeight.footnote};
-    font-weight: ${t.font.weight.weak};
-  `}
+/** Selected look shared by the cards you pick from (Option, ChoiceItem). */
+export const pickedCardStyles = (t: DefaultTheme) => css`
+  box-shadow: inset 0 0 0 2px ${t.colors.core.status.accent};
+  color: ${t.colors.core.glyph.primary};
+  font-weight: ${t.font.weight.strong};
 `;
 
-const OptionLabel = styled.span`
-  ${({ theme: t }) => css`
-    color: ${t.colors.core.glyph.secondary};
-    font-size: ${t.font.size.body};
-    line-height: ${t.font.lineHeight.body};
-    font-weight: ${t.font.weight.weak};
-  `}
+/** Base look shared by the cards you pick from (Option, ChoiceItem). */
+export const pickCardStyles = (t: DefaultTheme) => css`
+  ${t.text.bodyRegular}
+  box-sizing: border-box;
+  padding: ${t.spacing[300]} ${t.spacing[400]};
+  border-radius: ${t.radius.m};
+  background: ${t.colors.components.fill.primary};
+  box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
+  color: ${t.colors.core.glyph.secondary};
 `;
 
 /** The Option's <button>. Use it as a selector (`${OptionRoot}`). */
 export const OptionRoot = styled.button<{ $selected: boolean }>`
   ${({ theme: t, $selected }) => css`
     ${interactive(t)}
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
     border: 0;
     margin: 0;
-    padding: ${t.spacing[300]} ${t.spacing[400]};
-    border-radius: ${t.radius.s};
-    background: ${t.colors.components.fill.primary};
-    box-shadow: inset 0 0 0 ${$selected ? '2px' : '1px'}
-      ${$selected ? t.colors.core.status.accent : t.colors.core.outline};
-    font-family: ${t.font.family};
-    letter-spacing: -0.02em;
     text-align: center;
     appearance: none;
+    ${pickCardStyles(t)}
+    ${$selected && pickedCardStyles(t)}
 
-    ${
-      $selected &&
-      css`
-        ${OptionSub} {
-          color: ${t.colors.core.glyph.secondary};
-        }
-        ${OptionLabel} {
-          color: ${t.colors.core.glyph.primary};
-          font-weight: ${t.font.weight.strong};
-        }
-      `
+    &:disabled {
+      opacity: ${t.disabledOpacity};
     }
   `}
 `;
 
 export interface OptionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Kit "Activated". */
   selected?: boolean;
-  subLabel?: ReactNode;
   children: ReactNode;
 }
 
-/** DIMI UI KIT "Option": a selectable card with an optional sub-label above the label. */
+/** DIMI UI KIT "_Option": one choice of an OptionPicker. */
 export function Option({
   selected = false,
-  subLabel,
   type = 'button',
-  children,
   ...rest
 }: OptionProps) {
   return (
@@ -182,17 +160,13 @@ export function Option({
       aria-checked={selected}
       $selected={selected}
       {...rest}
-    >
-      {subLabel && <OptionSub>{subLabel}</OptionSub>}
-      <OptionLabel>{children}</OptionLabel>
-    </OptionRoot>
+    />
   );
 }
 
 /* ---------- Segment ---------- */
 
 export interface SegmentLook {
-  /** Kit "Activated". */
   selected?: boolean;
   /** The segment is itself a button or link (with the Interaction overlay). */
   interactive?: boolean;
@@ -218,15 +192,16 @@ export const segmentStyles = (
   box-sizing: border-box;
   border: 0;
   margin: 0;
+  min-height: 40px;
   padding: ${t.spacing[200]} ${t.spacing[300]};
-  border-radius: ${t.radius.s};
+  border-radius: ${t.radius.xs};
   background: transparent;
-  color: ${t.colors.core.glyph.quaternary};
+  color: ${t.colors.core.glyph.secondary};
   font-family: ${t.font.family};
   font-size: ${t.font.size.body};
   line-height: ${t.font.lineHeight.body};
-  font-weight: ${t.font.weight.weak};
-  letter-spacing: -0.02em;
+  letter-spacing: ${t.font.letterSpacing.body};
+  font-weight: ${t.font.weight.regular};
   white-space: nowrap;
   appearance: none;
   ${selected && segmentSelectedStyles(t)}
@@ -238,13 +213,12 @@ export const SegmentRoot = styled.button<{ $selected: boolean }>`
 `;
 
 export interface SegmentProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Kit "Activated". */
   selected?: boolean;
   leadingIcon?: KitIcon;
   children: ReactNode;
 }
 
-/** DIMI UI KIT "Segment": one tab of a SegmentedControl. */
+/** DIMI UI KIT "_Segment": one tab of a SegmentedControl. */
 export function Segment({
   selected = false,
   leadingIcon,

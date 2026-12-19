@@ -22,7 +22,7 @@ export interface FilterChipsProps<T extends string> {
 
 /**
  * 목록 위 상태 필터 (전체 · 검토 중 · 추진 중 …).
- * 고른 칩은 kit Chip Solid(파랑), 나머지는 Outlined로 그린다 (Figma 상태 필터).
+ * kit Chip(Outline)을 쓰고, 고른 칩은 Selected다.
  */
 export function FilterChips<T extends string>({
   items,
@@ -38,7 +38,7 @@ export function FilterChips<T extends string>({
         return (
           <Chip
             key={item.value}
-            theme={on ? 'solid' : 'outlined'}
+            selected={on}
             aria-pressed={on}
             onClick={() => onChange(item.value)}
           >

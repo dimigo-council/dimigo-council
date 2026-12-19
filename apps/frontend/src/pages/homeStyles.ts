@@ -46,10 +46,10 @@ export const Metrics = styled.ul`
 export const Metric = styled.li`
   ${({ theme: t }) => css`
     display: grid;
-    gap: ${t.spacing[400]};
+    gap: ${t.spacing[500]};
     padding: ${t.spacing[550]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
     > h2 {
@@ -60,7 +60,7 @@ export const Metric = styled.li`
     > p {
       ${t.text.footnoteRegular}
       margin: 0;
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -71,9 +71,9 @@ export const MetricValue = styled.strong`
     color: ${t.colors.core.glyph.primary};
 
     > span {
-      ${t.text.calloutWeak}
+      ${t.text.bodyRegular}
       margin-left: ${t.spacing[100]};
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -126,7 +126,7 @@ export const ItemMeta = styled.p`
     align-items: center;
     gap: ${t.spacing[200]};
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -155,7 +155,7 @@ export const TaskItem = styled.li<{ $done?: boolean }>`
       ${
         $done &&
         css`
-          color: ${t.colors.core.glyph.tertiary};
+          color: ${t.colors.core.glyph.secondary};
           text-decoration: line-through;
         `
       }
@@ -167,7 +167,7 @@ export const TaskDue = styled.span<{ $today?: boolean }>`
   ${({ theme: t, $today }) => css`
     ${t.text.footnoteRegular}
     margin-left: auto;
-    color: ${$today ? t.colors.core.glyph.accent : t.colors.core.glyph.tertiary};
+    color: ${$today ? t.colors.core.onTranslucent.accent : t.colors.core.glyph.secondary};
     text-decoration: none;
     white-space: nowrap;
 
@@ -181,7 +181,7 @@ export const Empty = styled.p`
   ${({ theme: t }) => css`
     ${t.text.calloutWeak}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

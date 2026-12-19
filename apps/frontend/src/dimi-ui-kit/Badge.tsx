@@ -7,7 +7,7 @@ import { interactive, resetButton } from './styles';
 
 /* ---------- Badge ---------- */
 
-type BadgeTheme = 'grayscale' | 'accent' | 'negative' | 'solid';
+type BadgeTheme = 'grayscale' | 'accent' | 'negative' | 'info';
 
 /** The Badge's <span>. Use it as a selector (`${BadgeRoot}`) to place badges. */
 export const BadgeRoot = styled.span<{
@@ -18,19 +18,21 @@ export const BadgeRoot = styled.span<{
     const c = t.colors;
     const fills: Record<BadgeTheme, [string, string]> = {
       grayscale: [c.components.translucent.tertiary, c.core.glyph.secondary],
-      accent: [c.core.status.translucent.accent, c.core.status.accent],
-      negative: [c.core.status.translucent.negative, c.core.status.negative],
-      solid: [c.core.status.translucent.info, c.core.status.info],
+      accent: [c.core.status.translucent.accent, c.core.onTranslucent.accent],
+      negative: [
+        c.core.status.translucent.negative,
+        c.core.onTranslucent.negative,
+      ],
+      info: [c.core.status.translucent.info, c.core.onTranslucent.info],
     };
     return css`
       display: inline-flex;
       align-items: center;
       justify-content: center;
       box-sizing: border-box;
-      border-radius: ${t.radius['2xs']};
+      border-radius: ${t.radius.xs};
       font-family: ${t.font.family};
       font-weight: ${t.font.weight.weak};
-      letter-spacing: -0.02em;
       white-space: nowrap;
       ${
         $size === 'large'
@@ -39,12 +41,14 @@ export const BadgeRoot = styled.span<{
               padding: ${t.spacing[50]} ${t.spacing[150]};
               font-size: ${t.font.size.footnote};
               line-height: ${t.font.lineHeight.footnote};
+              letter-spacing: ${t.font.letterSpacing.footnote};
             `
           : css`
               gap: ${t.spacing[50]};
               padding: ${t.spacing[50]} ${t.spacing[100]};
               font-size: ${t.font.size.caption};
               line-height: ${t.font.lineHeight.caption};
+              letter-spacing: ${t.font.letterSpacing.caption};
             `
       }
       background: ${fills[$theme][0]};
@@ -55,7 +59,6 @@ export const BadgeRoot = styled.span<{
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   size?: 'small' | 'large';
-  /** Solid is the kit's name for the blue (Info) badge. */
   theme?: BadgeTheme;
   leadingIcon?: KitIcon;
   children?: ReactNode;
@@ -81,11 +84,11 @@ export function Badge({
 
 /* ---------- Chip ---------- */
 
-type ChipTheme = 'outlined' | 'grayscale' | 'accent' | 'solid';
+type ChipTheme = 'outline' | 'grayscale' | 'accent' | 'info';
 
 const ChipTrailing = styled.button<{ $inherit: boolean }>`
   ${({ theme: t, $inherit }) => css`
-    ${interactive(t, { inset: '-2px', radius: 'xs' })}
+    ${interactive(t, { inset: '-2px', radius: 's' })}
     ${resetButton}
     display: inline-flex;
     color: ${$inherit ? 'inherit' : t.colors.core.glyph.tertiary};
@@ -103,14 +106,14 @@ export interface ChipLook {
 /** The kit Chip's look. Also used to draw native radio labels as chips. */
 export const chipStyles = (
   t: DefaultTheme,
-  { theme = 'outlined', selected = false, interactive: own = true }: ChipLook,
+  { theme = 'outline', selected = false, interactive: own = true }: ChipLook,
 ) => {
   const c = t.colors;
   const looks: Record<
     ChipTheme,
     [off: ReturnType<typeof css>, on: ReturnType<typeof css>]
   > = {
-    outlined: [
+    outline: [
       css`
         background: transparent;
         box-shadow: inset 0 0 0 1px ${c.core.outline};
@@ -136,30 +139,30 @@ export const chipStyles = (
     accent: [
       css`
         background: ${c.core.status.translucent.accent};
-        color: ${c.core.status.accent};
+        color: ${c.core.onTranslucent.accent};
       `,
       css`
-        background: ${c.core.status.accent};
+        background: ${c.components.fill.accent};
         color: ${c.core.onColor.primary};
       `,
     ],
-    solid: [
+    info: [
       css`
         background: ${c.core.status.translucent.info};
-        color: ${c.core.status.info};
+        color: ${c.core.onTranslucent.info};
       `,
       css`
-        background: ${c.core.status.info};
+        background: ${c.components.fill.info};
         color: ${c.core.onColor.primary};
       `,
     ],
   };
   return css`
-    ${own && interactive(t, { radius: 'xs' })}
+    ${own && interactive(t, { radius: 's' })}
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: ${t.spacing[150]};
+    gap: ${t.spacing[100]};
     box-sizing: border-box;
     border: 0;
     margin: 0;
@@ -168,12 +171,17 @@ export const chipStyles = (
     font-family: ${t.font.family};
     font-size: ${t.font.size.footnote};
     line-height: ${t.font.lineHeight.footnote};
+    letter-spacing: ${t.font.letterSpacing.footnote};
     font-weight: ${selected ? t.font.weight.strong : t.font.weight.weak};
-    letter-spacing: -0.02em;
     white-space: nowrap;
     appearance: none;
     ${looks[theme][0]}
     ${selected && looks[theme][1]}
+
+    &:disabled,
+    &[aria-disabled='true'] {
+      opacity: ${t.disabledOpacity};
+    }
   `;
 };
 
@@ -189,11 +197,11 @@ const ChipGroup = styled.span<{ $theme: ChipTheme; $selected: boolean }>`
 
 const ChipLabel = styled.button`
   ${({ theme: t }) => css`
-    ${interactive(t, { inset: '-6px -2px -6px -12px', radius: 'xs' })}
+    ${interactive(t, { inset: '-6px -2px -6px -12px', radius: 's' })}
     ${resetButton}
     display: inline-flex;
     align-items: center;
-    gap: ${t.spacing[150]};
+    gap: ${t.spacing[100]};
   `}
 `;
 
@@ -213,7 +221,7 @@ export interface ChipProps
  * With `onRemove`, the chip becomes a group of two buttons (label + close) so no button is nested.
  */
 export function Chip({
-  theme = 'outlined',
+  theme = 'outline',
   selected = false,
   leadingIcon,
   onRemove,
@@ -253,7 +261,7 @@ export function Chip({
           type="button"
           aria-label={removeLabel}
           onClick={onRemove}
-          $inherit={selected || theme === 'accent' || theme === 'solid'}
+          $inherit={selected || theme === 'accent' || theme === 'info'}
         >
           <Icon icon={iconClose} />
         </ChipTrailing>

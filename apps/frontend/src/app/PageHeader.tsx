@@ -6,7 +6,7 @@ import { VisuallyHidden } from '../components/ui/VisuallyHidden.ts';
 const Root = styled.header<{ $tall?: boolean }>`
   display: flex;
   align-items: ${({ $tall }) => ($tall ? 'flex-start' : 'center')};
-  min-height: ${({ $tall, theme }) => ($tall ? theme.height[400] : 'auto')};
+  min-height: ${({ $tall }) => ($tall ? '56px' : 'auto')};
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[400]};
 
@@ -17,7 +17,7 @@ const Root = styled.header<{ $tall?: boolean }>`
 
 const Text = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.spacing[150]};
+  gap: ${({ theme }) => theme.spacing[100]};
   min-width: 0;
 `;
 
@@ -33,7 +33,7 @@ const Title = styled.h1`
 
 const Description = styled.p`
   ${({ theme: t }) => css`
-    ${t.text.bodyWeak}
+    ${t.text.paragraphLarge}
     margin: 0;
     color: ${t.colors.core.glyph.secondary};
     text-wrap: pretty;

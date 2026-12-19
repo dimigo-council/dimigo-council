@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { Input } from '../../dimi-ui-kit/index.ts';
-import { CountedTextArea, OptionCard } from '../../components/ui/index.ts';
+import { Input, TextArea } from '../../dimi-ui-kit/index.ts';
+import { OptionCard } from '../../components/ui/index.ts';
 import * as S from './styles.ts';
 import type { AnswerValue, Question } from './types.ts';
 
@@ -113,7 +113,8 @@ export function QuestionCard({
       )}
 
       {question.type === 'long' && (
-        <CountedTextArea
+        <TextArea
+          showCount
           aria-labelledby={headingId}
           aria-describedby={describedBy}
           maxLength={question.maxLength}

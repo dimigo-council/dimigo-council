@@ -5,7 +5,12 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import { useSession } from '../../app/session.ts';
-import { Button, TextButton } from '../../dimi-ui-kit/index.ts';
+import {
+  Banner,
+  Button,
+  Dropdown,
+  TextButton,
+} from '../../dimi-ui-kit/index.ts';
 import {
   Breadcrumbs,
   CardTitle,
@@ -13,10 +18,8 @@ import {
   FieldHint,
   FieldLabel,
   FieldRoot,
-  Notice,
   OptionCard,
   Select,
-  SelectControl,
   TextArea,
   TextField,
 } from '../../components/ui/index.ts';
@@ -159,7 +162,7 @@ export function ActivityNewPage() {
 
       {restored && (
         <S.Restored>
-          <Notice tone="info">임시 저장한 내용을 불러왔어요.</Notice>
+          <Banner>임시 저장한 내용을 불러왔어요.</Banner>
         </S.Restored>
       )}
 
@@ -188,7 +191,7 @@ export function ActivityNewPage() {
               >
                 {inquiryIds.map((value, index) => (
                   <S.LinkedInquiryRow key={index}>
-                    <SelectControl
+                    <Dropdown
                       aria-label={`연결 질의 ${index + 1}`}
                       value={value}
                       onChange={(event) =>
@@ -207,7 +210,7 @@ export function ActivityNewPage() {
                             질의 #{inquiry.id} · {inquiry.title}
                           </option>
                         ))}
-                    </SelectControl>
+                    </Dropdown>
                     {inquiryIds.length > 1 && (
                       <TextButton
                         size="small"
@@ -309,9 +312,9 @@ export function ActivityNewPage() {
         </S.FormGrid>
 
         {status === 'error' && (
-          <Notice tone="warn" role="alert">
+          <Banner theme="negative" role="alert">
             {saveError}
-          </Notice>
+          </Banner>
         )}
 
         <S.FormButtons>

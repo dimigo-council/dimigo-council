@@ -34,7 +34,7 @@ export const Column = styled.section`
     display: grid;
     gap: ${t.spacing[300]};
     padding: ${t.spacing[300]};
-    border-radius: ${t.radius.l};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.components.fill.primary};
   `}
 `;
@@ -66,7 +66,7 @@ export const ColumnTitle = styled.h2<{ $status: TaskStatus }>`
     }
     > span {
       ${t.text.calloutRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -91,7 +91,7 @@ export const CardMore = styled(Link)`
     position: relative;
     z-index: 1;
     display: inline-flex;
-    border-radius: ${t.radius.xs};
+    border-radius: ${t.radius.s};
     color: ${t.colors.core.glyph.tertiary};
 
     &:hover {
@@ -111,11 +111,11 @@ export const TaskCard = styled.li<{ $done: boolean }>`
     padding: ${t.spacing[400]};
     border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
-    box-shadow: 0 1px 2px ${t.colors.core.shadow};
+    box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
     ${$done && `opacity: 0.6;`}
 
     &:has(a:hover) {
-      box-shadow: inset 0 0 0 1px ${t.colors.core.line};
+      background: ${t.colors.background.secondary};
     }
   `}
 `;
@@ -143,11 +143,11 @@ export const CardTitleLink = styled(Link)`
 
 export const CardFoot = styled.div<{ $soon: boolean }>`
   ${({ theme: t, $soon }) => css`
-    ${t.text.footnoteWeak}
+    ${t.text.footnoteRegular}
     display: flex;
     align-items: center;
     gap: ${t.spacing[150]};
-    color: ${$soon ? t.colors.core.status.accent : t.colors.core.glyph.tertiary};
+    color: ${$soon ? t.colors.core.onTranslucent.accent : t.colors.core.glyph.secondary};
 
     > :last-child {
       margin-left: auto;
@@ -160,7 +160,7 @@ export const EmptyColumn = styled.p`
     ${t.text.footnoteWeak}
     margin: 0;
     padding: ${t.spacing[400]} ${t.spacing[100]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     text-align: center;
   `}
 `;
@@ -217,6 +217,9 @@ export const InlineField = styled.div`
     > div {
       width: 160px;
     }
+    > div:has(#edit-activity) {
+      width: 260px;
+    }
   `}
 `;
 
@@ -230,7 +233,7 @@ export const EditError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.status.negative};
+    color: ${t.colors.core.onTranslucent.negative};
   `}
 `;
 
@@ -238,6 +241,6 @@ export const StatusHint = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;

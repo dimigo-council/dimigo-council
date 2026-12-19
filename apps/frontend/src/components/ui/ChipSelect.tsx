@@ -1,11 +1,16 @@
 import type { SelectHTMLAttributes } from 'react';
 import styled, { css } from 'styled-components';
-import { chipStyles, Icon } from '../../dimi-ui-kit/index.ts';
+import {
+  chipStyles,
+  Icon,
+  selectArrowStyles,
+  selectPickerStyles,
+} from '../../dimi-ui-kit/index.ts';
 import { iconKeyboardArrowDown } from '../../dimi-ui-kit/icons';
 
 const Root = styled.span`
   ${({ theme: t }) => css`
-    ${chipStyles(t, { theme: 'outlined', interactive: false })}
+    ${chipStyles(t, { theme: 'outline', interactive: false })}
     position: relative;
     display: inline-flex;
     flex: none;
@@ -20,6 +25,7 @@ const Root = styled.span`
       right: ${t.spacing[300]};
       pointer-events: none;
     }
+    ${selectArrowStyles}
   `}
 `;
 
@@ -41,14 +47,11 @@ const Control = styled.select`
     &:disabled {
       cursor: not-allowed;
     }
-    option {
-      background: ${t.colors.background.primary};
-      color: ${t.colors.core.glyph.primary};
-    }
+    ${selectPickerStyles(t)}
   `}
 `;
 
-/** kit Chip(Outlined) 모양의 선택 상자: Figma "마감 임박순 ⌄", 설문 문항 형식 */
+/** kit Chip(Outline) 모양의 선택 상자: Figma "마감 임박순 ⌄", 설문 문항 형식 */
 export function ChipSelect({
   className,
   ...rest

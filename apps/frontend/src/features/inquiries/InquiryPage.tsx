@@ -9,17 +9,22 @@ import {
 } from 'react-router';
 import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
-import { Button, Control, Icon, Input } from '../../dimi-ui-kit/index.ts';
+import {
+  Banner,
+  Button,
+  Control,
+  Icon,
+  Input,
+  TextArea,
+} from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   CardTitle,
   Checkbox,
   ChoiceGroup,
-  CountedTextArea,
   EmptyState,
   FilterChips,
-  Notice,
   TextLink,
   TwoColumn,
 } from '../../components/ui/index.ts';
@@ -119,9 +124,9 @@ export function InquiryPage() {
         </S.ListTools>
       </S.ListHead>
       {likeError && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {likeError}
-        </Notice>
+        </Banner>
       )}
       {visible.length > 0 ? (
         <S.List aria-label="질의 목록">
@@ -256,7 +261,8 @@ function ComposeCard() {
         <label htmlFor="compose-body-input">
           내용<S.Required aria-hidden="true">*</S.Required>
         </label>
-        <CountedTextArea
+        <TextArea
+          showCount
           id="compose-body-input"
           required
           maxLength={BODY_MAX}
@@ -311,9 +317,9 @@ function ComposeCard() {
         </S.AnonymousBox>
       )}
       {status === 'error' && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
       <Button
         type="submit"

@@ -3,13 +3,12 @@ import { Link } from 'react-router';
 import styled, { css } from 'styled-components';
 import { ButtonRoot } from '../../dimi-ui-kit/index.ts';
 import { FilterBar } from '../intranet/FilterSelect.tsx';
-import { MeterRoot } from '../intranet/Meter.tsx';
 
 const focusRing = css`
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.core.status.accent};
     outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radius.xs};
+    border-radius: ${({ theme }) => theme.radius.s};
   }
 `;
 
@@ -32,7 +31,7 @@ export const BackLink = styled(Link)`
 
 export const textLinkStyles = css`
   ${({ theme: t }) => css`
-    color: ${t.colors.core.status.accent};
+    color: ${t.colors.core.glyph.primary};
     font-size: ${t.font.size.callout};
     font-weight: 700;
     text-decoration: none;
@@ -54,20 +53,18 @@ export const MetaRow = styled.span`
     display: flex;
     flex-wrap: wrap;
     gap: 2px 12px;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.callout};
   `}
 `;
 
+/** 비어 있을 때 한 줄 안내 (Figma EmptyState): 위아래 48, Body/Regular Secondary */
 export const EmptyState = styled.p`
   ${({ theme: t }) => css`
+    ${t.text.bodyRegular}
     margin: 0;
-    padding: 40px 16px;
-    border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
-    background: ${t.colors.background.primary};
-    color: ${t.colors.core.glyph.tertiary};
-    font-size: ${t.font.size.callout};
+    padding: ${t.spacing[850]} ${t.spacing[400]};
+    color: ${t.colors.core.glyph.secondary};
     text-align: center;
   `}
 `;
@@ -100,7 +97,7 @@ export const PageToolbar = styled.div`
 export const Panel = styled.section<{ $padded?: boolean }>`
   ${({ theme: t, $padded }) => css`
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
     ${$padded && 'padding: 20px;'}
   `}
@@ -115,7 +112,7 @@ export const PanelTitle = styled.h2<{ $split?: boolean }>`
   ${({ theme: t, $split }) => css`
     margin: 0;
     padding: 16px 18px;
-    border-bottom: 1px solid ${t.colors.core.outline};
+    border-bottom: 1px solid ${t.colors.core.line};
     color: ${t.colors.core.glyph.primary};
     font-size: ${t.font.size.callout};
     font-weight: 700;
@@ -138,7 +135,7 @@ export const PanelHeading = styled.h2`
 
 export const PanelAside = styled.span`
   ${({ theme: t }) => css`
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.footnote};
     font-weight: 400;
   `}
@@ -154,7 +151,7 @@ export const PanelNote = styled.p`
   ${({ theme: t }) => css`
     margin: 0;
     padding: 0 18px 16px;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.footnote};
     line-height: 1.6;
   `}
@@ -177,7 +174,7 @@ export const PanelProse = styled.div`
       white-space: pre-wrap;
     }
     ${PanelProseEmpty} {
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -195,7 +192,7 @@ export const InfoList = styled.dl`
     font-size: ${t.font.size.callout};
 
     dt {
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
       margin: 0;
@@ -237,39 +234,13 @@ export const SplitAside = styled.aside`
   min-width: 0;
 `;
 
-/* ---------- 경로: 상세 화면 위 "설문 / 작성 중" ---------- */
-
-export const Breadcrumb = styled.nav`
-  ${({ theme: t }) => css`
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-    color: ${t.colors.core.glyph.tertiary};
-    font-size: ${t.font.size.callout};
-
-    a {
-      color: ${t.colors.core.glyph.tertiary};
-      text-decoration: none;
-    }
-    a:hover {
-      color: ${t.colors.core.glyph.primary};
-      text-decoration: underline;
-    }
-    a:focus-visible {
-      outline: 2px solid ${t.colors.core.status.accent};
-      outline-offset: 2px;
-      border-radius: ${t.radius.xs};
-    }
-  `}
-`;
-
 /* ---------- 표 ---------- */
 
 export const TableWrap = styled.div`
   ${({ theme: t }) => css`
     overflow-x: auto;
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
 
     &:focus-visible {
@@ -290,7 +261,7 @@ export const DataCell = styled.td<{ $num?: boolean; $muted?: boolean }>`
           font-variant-numeric: tabular-nums;
         `
       }
-      ${$muted && `color: ${t.colors.core.glyph.tertiary};`}
+      ${$muted && `color: ${t.colors.core.glyph.secondary};`}
     }
   `}
 `;
@@ -305,7 +276,7 @@ export const DataTable = styled.table`
     th,
     td {
       padding: 14px 14px;
-      border-bottom: 1px solid ${t.colors.core.outline};
+      border-bottom: 1px solid ${t.colors.core.line};
       color: ${t.colors.core.glyph.primary};
       font-weight: 400;
       text-align: left;
@@ -324,10 +295,6 @@ export const DataTable = styled.table`
     }
     tbody tr:hover {
       background: ${t.colors.components.fill.primary};
-    }
-    ${MeterRoot} {
-      flex-direction: row-reverse;
-      width: 104px;
     }
   `}
 `;

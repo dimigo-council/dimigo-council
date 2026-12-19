@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ThemeProvider } from 'styled-components';
 import { KitThemeContext, type KitThemeControls } from './KitThemeContext';
-import { createKitTheme, type KitMode, type KitTextScale } from './theme';
+import { createKitTheme, type KitMode } from './theme';
 
 const darkQuery = '(prefers-color-scheme: dark)';
 
@@ -13,7 +13,6 @@ const systemMode = (): KitMode =>
 export interface KitThemeProviderProps {
   /** Pins light or dark. Without it the OS preference is followed (and can be overridden with useKitTheme). */
   mode?: KitMode;
-  textScale?: KitTextScale;
   children: ReactNode;
 }
 
@@ -23,12 +22,10 @@ export interface KitThemeProviderProps {
  */
 export function KitThemeProvider({
   mode: initialMode,
-  textScale: initialScale = '100',
   children,
 }: KitThemeProviderProps) {
   const [system, setSystem] = useState<KitMode>(systemMode);
   const [modeOverride, setMode] = useState<KitMode | null>(initialMode ?? null);
-  const [textScale, setTextScale] = useState<KitTextScale>(initialScale);
 
   useEffect(() => {
     const query = window.matchMedia(darkQuery);
@@ -39,13 +36,10 @@ export function KitThemeProvider({
   }, []);
 
   const mode = modeOverride ?? system;
-  const theme = useMemo(
-    () => createKitTheme(mode, textScale),
-    [mode, textScale],
-  );
+  const theme = useMemo(() => createKitTheme(mode), [mode]);
   const controls = useMemo<KitThemeControls>(
-    () => ({ mode, modeOverride, setMode, textScale, setTextScale }),
-    [mode, modeOverride, textScale],
+    () => ({ mode, modeOverride, setMode }),
+    [mode, modeOverride],
   );
 
   return (

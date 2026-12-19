@@ -6,6 +6,7 @@ import {
   iconCheck,
   iconHeart,
   iconHeartFill,
+  iconRemove,
   iconStar,
   iconStarFill,
 } from './icons.generated';
@@ -22,7 +23,7 @@ export interface ControlLook {
   interactive?: boolean;
 }
 
-/** Checked look of the filled controls (Toggle, CheckFill, Radio). */
+/** Checked look of the filled controls (Switch, Checkbox, Radio). */
 export const controlCheckedStyles = (t: DefaultTheme, type: ControlType) => {
   const c = t.colors;
   switch (type) {
@@ -36,18 +37,29 @@ export const controlCheckedStyles = (t: DefaultTheme, type: ControlType) => {
     case 'checkfill':
       return css`
         background: ${c.core.status.accent};
+        box-shadow: none;
         color: ${c.core.onColor.primary};
       `;
     case 'radio':
       return css`
         background: ${c.core.status.accent};
+        box-shadow: none;
+        &::before {
+          background: ${c.core.onColor.primary};
+        }
+      `;
+    case 'star':
+      return css`
+        color: ${c.core.status.warning};
       `;
     default:
-      return css``;
+      return css`
+        color: ${c.core.status.accent};
+      `;
   }
 };
 
-/** The kit Control's look. Also used to draw native checkboxes, radios and switches. */
+/** The kit controls' look. Also used to draw native checkboxes, radios and switches. */
 export const controlStyles = (
   t: DefaultTheme,
   {
@@ -77,72 +89,46 @@ export const controlStyles = (
         transition: transform 160ms ease;
       }
     `,
+    // The check mark only shows when checked, so it is transparent here.
     checkfill: css`
       width: 24px;
       height: 24px;
-      padding: 2px;
-      border-radius: ${t.radius.xs};
-      background: ${c.components.translucent.primary};
-      color: ${disabled ? c.core.onColor.tertiary : c.core.onColor.secondary};
+      padding: ${t.spacing[50]};
+      border-radius: ${t.radius.s};
+      box-shadow: inset 0 0 0 1px ${c.core.glyph.tertiary};
+      color: transparent;
     `,
     radio: css`
       width: 24px;
       height: 24px;
       border-radius: ${t.radius.circle};
-      background: ${c.components.translucent.primary};
+      box-shadow: inset 0 0 0 1px ${c.core.glyph.tertiary};
 
       &::before {
         content: '';
         width: 10px;
         height: 10px;
         border-radius: ${t.radius.circle};
-        background: ${c.core.onColor.primary};
+        background: transparent;
       }
     `,
     check: css`
-      color: ${
-        disabled
-          ? c.components.translucent.secondary
-          : c.components.translucent.primary
-      };
+      color: ${c.core.glyph.tertiary};
     `,
-    heart: css`
-      ${disabled && `color: ${c.core.glyph.tertiary};`}
-    `,
-    star: css`
-      ${disabled && `color: ${c.core.glyph.tertiary};`}
-    `,
+    heart: css``,
+    star: css``,
   };
-  // Disabled colors per type, as drawn in the kit.
-  const checkedTypes: Record<ControlType, ReturnType<typeof css>> = {
-    toggle: controlCheckedStyles(t, 'toggle'),
-    checkfill: css`
-      ${controlCheckedStyles(t, 'checkfill')}
-      ${disabled && `color: ${c.core.onColor.secondary};`}
-    `,
-    radio: controlCheckedStyles(t, 'radio'),
-    check: css`
-      color: ${c.core.status.accent};
-      ${disabled && 'opacity: 0.3;'}
-    `,
-    heart: css`
-      color: ${
-        disabled ? c.core.status.translucent.accent : c.core.status.accent
-      };
-    `,
-    star: css`
-      color: ${
-        disabled ? c.core.status.translucent.warning : c.core.status.warning
-      };
-    `,
-  };
-  const overlayInset = type === 'toggle' ? '0' : '-2px';
   return css`
     ${
       own &&
       interactive(t, {
-        inset: overlayInset,
-        radius: type === 'radio' ? 'circle' : 's',
+        inset: type === 'toggle' ? '0' : '-2px',
+        radius:
+          type === 'radio'
+            ? 'circle'
+            : type === 'checkfill' || type === 'check'
+              ? 'm'
+              : 's',
       })
     }
     position: relative;
@@ -158,8 +144,8 @@ export const controlStyles = (
     color: ${c.core.glyph.primary};
     appearance: none;
     ${types[type]}
-    ${checked && checkedTypes[type]}
-    ${disabled && (type === 'toggle' || type === 'radio') && 'opacity: 0.3;'}
+    ${checked && controlCheckedStyles(t, type)}
+    ${disabled && `opacity: ${t.disabledOpacity};`}
   `;
 };
 
@@ -180,6 +166,8 @@ export interface ControlProps extends Omit<
   type: ControlType;
   /** Kit "Status". */
   checked: boolean;
+  /** Checkbox only: some of the items it stands for are checked. */
+  indeterminate?: boolean;
   onChange?: (checked: boolean) => void;
   /** Accessible name when there is no visible label wired with aria-labelledby. */
   label?: string;
@@ -193,12 +181,14 @@ const icons: Partial<Record<ControlType, [off: KitIcon, on: KitIcon]>> = {
 };
 
 /**
- * DIMI UI KIT "Control": Toggle, CheckFill (checkbox), Radio, Heart, Star and Check.
+ * The DIMI UI KIT on/off controls: "Switch" (toggle), "Checkbox" (checkfill, or check without
+ * a box), "Radio" and "IconToggle" (heart, star).
  * Toggle uses role="switch", Radio role="radio", the rest role="checkbox".
  */
 export function Control({
   type,
   checked,
+  indeterminate = false,
   onChange,
   label,
   disabled,
@@ -212,11 +202,11 @@ export function Control({
     <ControlRoot
       type="button"
       role={role}
-      aria-checked={checked}
+      aria-checked={indeterminate ? 'mixed' : checked}
       aria-label={label}
       disabled={disabled}
       $type={type}
-      $checked={checked}
+      $checked={checked || indeterminate}
       $disabled={disabled}
       onClick={(event) => {
         onClick?.(event);
@@ -226,7 +216,11 @@ export function Control({
       {...rest}
     >
       <IconSize value={type === 'checkfill' ? 20 : 24}>
-        {pair && <Icon icon={checked ? pair[1] : pair[0]} />}
+        {pair && (
+          <Icon
+            icon={indeterminate ? iconRemove : checked ? pair[1] : pair[0]}
+          />
+        )}
       </IconSize>
     </ControlRoot>
   );

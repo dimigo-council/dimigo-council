@@ -14,7 +14,7 @@ export const Card = styled.section<{ $flush?: boolean }>`
     min-width: 0;
     padding: ${$flush ? 0 : t.spacing[550]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
   `}
 `;
@@ -42,7 +42,7 @@ export const CardTitle = styled.h2`
 export const CardAside = styled.span`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

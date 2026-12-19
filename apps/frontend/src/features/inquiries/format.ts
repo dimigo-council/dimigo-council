@@ -1,4 +1,4 @@
-import type { StepItem } from '../../components/intranet/Steps.tsx';
+import type { StepperItem } from '../../dimi-ui-kit/index.ts';
 import { formatShortDate } from '../../lib/date.ts';
 import type { InquiryView } from './types.ts';
 
@@ -8,21 +8,21 @@ export function inquiryNo(id: string) {
 }
 
 /** 접수 → 답변 완료 → 처리 완료. 반려되면 마지막 단계가 반려가 된다. */
-export function inquirySteps(inquiry: InquiryView): StepItem[] {
+export function inquirySteps(inquiry: InquiryView): StepperItem[] {
   const dates = inquiry.statusDates;
   const date = (at?: string) => (at ? formatShortDate(at) : '예정');
   const last = inquiry.status === '반려' ? '반려' : '처리 완료';
   return [
-    { label: '접수', state: 'done', note: date(dates.접수) },
+    { label: '접수', state: 'done', date: date(dates.접수) },
     {
       label: '답변 완료',
-      state: dates['답변 완료'] ? 'done' : 'todo',
-      note: date(dates['답변 완료']),
+      state: dates['답변 완료'] ? 'done' : 'upcoming',
+      date: date(dates['답변 완료']),
     },
     {
       label: last,
-      state: dates[last] ? 'done' : 'todo',
-      note: date(dates[last]),
+      state: dates[last] ? 'done' : 'upcoming',
+      date: date(dates[last]),
     },
   ];
 }

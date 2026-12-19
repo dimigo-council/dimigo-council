@@ -7,17 +7,21 @@ import {
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
-import { Button, Icon, TextButton } from '../../dimi-ui-kit/index.ts';
+import {
+  Banner,
+  Button,
+  Dropdown,
+  Icon,
+  TextButton,
+} from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   CardTitle,
   EmptyState,
   FilterChips,
-  Notice,
   ScopeBadge,
   Select,
-  SelectControl,
   TextArea,
   TextLink,
   TwoColumn,
@@ -248,9 +252,9 @@ function HandlePanel({
         onChange={(event) => setAnswer(event.target.value)}
       />
       {error && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
       <S.Actions>
         <TextButton
@@ -283,7 +287,7 @@ function HandlePanel({
       </S.Actions>
       {linking ? (
         <S.LinkRow>
-          <SelectControl
+          <Dropdown
             aria-label="연결할 활동"
             value={activityId}
             onChange={(event) => setActivityId(event.target.value)}
@@ -296,7 +300,7 @@ function HandlePanel({
                   {activityNo(activity.id)} {activity.title}
                 </option>
               ))}
-          </SelectControl>
+          </Dropdown>
           <Button onClick={() => setLinking(false)}>취소</Button>
           <Button
             theme="accent"

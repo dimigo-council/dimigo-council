@@ -5,8 +5,9 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import { useSession } from '../../app/session.ts';
-import { Button } from '../../dimi-ui-kit/index.ts';
+import { Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
+  DateField,
   Breadcrumbs,
   ButtonLink,
   CardTitle,
@@ -15,7 +16,6 @@ import {
   FieldLabel,
   FieldRoot,
   FilterChips,
-  Notice,
   Select,
   TextField,
 } from '../../components/ui/index.ts';
@@ -172,20 +172,14 @@ export function TaskNewPage() {
                 </option>
               ))}
             </Select>
-            <TextField
-              label="시작일"
-              type="date"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
-            <TextField
+            <DateField label="시작일" value={start} onChange={setStart} />
+            <DateField
               label="마감일"
-              type="date"
               min={start}
               value={due}
               error={error.due}
-              onChange={(event) => {
-                setDue(event.target.value);
+              onChange={(value) => {
+                setDue(value);
                 setError((prev) => ({ ...prev, due: undefined }));
               }}
             />
@@ -213,9 +207,9 @@ export function TaskNewPage() {
         </A.FormGrid>
 
         {saving === 'error' && (
-          <Notice tone="warn" role="alert">
+          <Banner theme="negative" role="alert">
             {saveError}
-          </Notice>
+          </Banner>
         )}
 
         <A.FormButtons>

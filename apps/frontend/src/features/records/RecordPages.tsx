@@ -53,7 +53,7 @@ const Aside = styled.div`
 
     > time {
       ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     > svg {
       color: ${t.colors.core.glyph.quaternary};
@@ -149,7 +149,7 @@ const ViewerHead = styled.div`
     align-items: center;
     justify-content: space-between;
     margin: ${t.spacing[550]} 0 ${t.spacing[300]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -173,7 +173,7 @@ const Published = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
     margin: 0 0 ${t.spacing[200]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

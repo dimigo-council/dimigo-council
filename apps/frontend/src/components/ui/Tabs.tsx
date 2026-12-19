@@ -25,8 +25,6 @@ export const TabSegment = styled.button<{ $selected?: boolean }>`
     ${segmentStyles(t, { selected: $selected })}
     min-width: 0;
     flex: 1 0 auto;
-    font-size: ${t.font.size.callout};
-    line-height: ${t.font.lineHeight.callout};
     text-decoration: none;
 
     &[aria-current='page'] {

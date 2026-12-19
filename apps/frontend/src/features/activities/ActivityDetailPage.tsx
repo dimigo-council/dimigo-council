@@ -6,8 +6,14 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
-import { Timeline } from '../../components/intranet/Timeline.tsx';
-import { Badge, Button, Icon, TextButton } from '../../dimi-ui-kit/index.ts';
+import {
+  Badge,
+  Banner,
+  Button,
+  Icon,
+  TextButton,
+  Timeline,
+} from '../../dimi-ui-kit/index.ts';
 import {
   iconAdd,
   iconArticle,
@@ -21,6 +27,7 @@ import {
   iconShare,
 } from '../../dimi-ui-kit/icons';
 import {
+  DateField,
   Breadcrumbs,
   ButtonLink,
   Card,
@@ -29,7 +36,6 @@ import {
   CardTitle,
   ControlMark,
   FormActions,
-  Notice,
   OptionCard,
   ScopeBadge,
   Select,
@@ -205,17 +211,20 @@ function ActivityDetail({
             <Timeline
               items={activity.history.map((item, index) => ({
                 id: item.id,
-                at: item.at,
-                dateLabel: '예정',
-                kind: item.kind,
+                date: item.at ? (
+                  <time dateTime={item.at}>{formatShortDate(item.at)}</time>
+                ) : (
+                  '예정'
+                ),
+                badge: item.kind,
                 title: item.title,
-                body: item.body,
+                content: item.body,
                 state: !item.at
-                  ? 'planned'
+                  ? 'upcoming'
                   : index === lastDated
                     ? 'current'
                     : 'done',
-                foot: item.link && (
+                footer: item.link && (
                   <S.ChipLink to={base(item.link.to)}>
                     <Icon icon={iconArticle} size={16} />
                     {item.link.label}
@@ -296,7 +305,7 @@ function ActivityDetail({
                         바로가기
                       </ButtonLink>
                     ) : (
-                      <Badge theme={survey.isClosed ? 'grayscale' : 'solid'}>
+                      <Badge theme={survey.isClosed ? 'grayscale' : 'info'}>
                         {survey.isClosed ? '마감' : '진행 중'}
                       </Badge>
                     )}
@@ -473,9 +482,9 @@ function ScopeCard({ activity }: { activity: Activity }) {
         ))}
       </S.ScopeOptions>
       {error && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
     </Card>
   );
@@ -581,12 +590,7 @@ function HistoryForm({
             <option key={item}>{item}</option>
           ))}
         </Select>
-        <TextField
-          label="날짜"
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-        />
+        <DateField label="날짜" value={date} onChange={setDate} />
         <TextField
           label="제목"
           maxLength={60}
@@ -603,9 +607,9 @@ function HistoryForm({
         onChange={(event) => setBody(event.target.value)}
       />
       {error && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="negative" role="alert">
           {error}
-        </Notice>
+        </Banner>
       )}
       <FormActions>
         <Button onClick={onDone}>취소</Button>

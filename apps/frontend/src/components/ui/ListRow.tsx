@@ -7,7 +7,7 @@ export const ListGroupRoot = styled.ul`
   ${({ theme: t }) => css`
     margin: 0;
     padding: 0;
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
     list-style: none;
@@ -33,7 +33,7 @@ export const ListRowLink = styled.a`
 export const ListRowMain = styled.div`
   display: grid;
   flex: 1;
-  gap: ${({ theme }) => theme.spacing[50]};
+  gap: ${({ theme }) => theme.spacing[100]};
   min-width: 0;
 `;
 
@@ -54,7 +54,7 @@ export const ListRowMeta = styled.div`
     align-items: center;
     gap: ${t.spacing[100]} ${t.spacing[300]};
     ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
 
     a {
       position: relative;
@@ -68,7 +68,7 @@ export const ListRowAside = styled.div`
     display: grid;
     justify-items: end;
     gap: ${t.spacing[50]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.footnote};
     line-height: ${t.font.lineHeight.footnote};
     text-align: right;
@@ -129,7 +129,7 @@ export const ListRowItem = styled(ListRowBase)<{
     align-items: center;
     gap: ${t.spacing[400]};
     padding: ${t.spacing[400]} ${t.spacing[500]};
-    ${$divider && `border-bottom: 1px solid ${t.colors.core.outline};`}
+    ${$divider && `border-bottom: 1px solid ${t.colors.core.line};`}
 
     &:last-child {
       border-bottom: 0;

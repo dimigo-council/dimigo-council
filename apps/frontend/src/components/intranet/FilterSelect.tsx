@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import styled, { css } from 'styled-components';
-import { InputBox } from '../../dimi-ui-kit/index.ts';
+import { InputBox, selectPickerStyles } from '../../dimi-ui-kit/index.ts';
 
 /** I-filter-select · 필터 줄: 목록 위 필터와 검색. 줄 안의 kit Input은 오른쪽 검색칸이 된다. */
 export const FilterBar = styled.div`
@@ -32,7 +32,7 @@ const Root = styled.span`
     border-radius: ${t.radius.m};
     background: ${t.colors.components.fill.primary};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.callout};
 
     &:focus-within {
@@ -44,7 +44,7 @@ const Root = styled.span`
 const Control = styled.select`
   ${({ theme: t }) => css`
     width: auto;
-    min-height: ${t.height[200]};
+    min-height: 32px;
     margin: 0;
     font: inherit;
     padding: 0 28px 0 0;
@@ -56,6 +56,8 @@ const Control = styled.select`
     &:focus-visible {
       outline: none;
     }
+    ${selectPickerStyles(t)}
+
     @supports (appearance: base-select) {
       padding-right: 12px;
     }

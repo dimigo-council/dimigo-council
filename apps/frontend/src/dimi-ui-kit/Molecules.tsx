@@ -2,132 +2,34 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { useId } from 'react';
 import styled, { css, type DefaultTheme } from 'styled-components';
 import { Button, ButtonRoot, type ButtonProps } from './Button';
-import { Icon, type KitIcon } from './Icon';
+import { Control } from './Control';
+import type { KitIcon } from './Icon';
 import { IconSize } from './IconSize';
-import { iconArrowBackIos } from './icons.generated';
 import { Input, type InputProps } from './Input';
-import { Option, OptionRoot, Segment, SegmentRoot } from './Misc';
-import { SymbolCouncil } from './Brand';
-import { Text } from './Text';
+import {
+  Option,
+  OptionRoot,
+  Segment,
+  SegmentRoot,
+  pickCardStyles,
+  pickedCardStyles,
+} from './Misc';
 import { interactive, resetButton } from './styles';
 import type { KitTextStyle } from './theme';
 
-/* ---------- Navigation/NavigationBar ---------- */
-
-export interface NavigationAction {
-  icon: KitIcon;
-  label: string;
-  onClick?: () => void;
-}
-
-export interface NavigationBarProps extends Omit<
-  HTMLAttributes<HTMLElement>,
-  'title'
-> {
-  /** Page: back arrow + title. IndexText: title only. IndexLogo: council symbol. */
-  type?: 'page' | 'index-text' | 'index-logo';
-  title?: ReactNode;
-  onBack?: () => void;
-  backLabel?: string;
-  primary?: NavigationAction;
-  secondary?: NavigationAction;
-}
-
-const NavigationBarRoot = styled.header<{ $logo: boolean }>`
-  ${({ theme: t, $logo }) => css`
-    display: flex;
-    align-items: center;
-    gap: ${t.spacing[300]};
-    box-sizing: border-box;
-    width: 100%;
-    padding: ${t.spacing[400]} ${t.spacing[500]};
-    ${$logo && 'justify-content: space-between;'}
-  `}
-`;
-
-const NavigationBarBack = styled.button`
-  ${({ theme: t }) => css`
-    ${interactive(t)}
-    ${resetButton}
-    color: ${t.colors.core.glyph.tertiary};
-  `}
-`;
-
-const NavigationBarTitle = styled.h1`
-  ${({ theme: t }) => css`
-    ${t.text.titleStrong}
-    flex: 1;
-    min-width: 0;
+/** Text in one kit style and one glyph color. */
+const StyledText = styled.span<{
+  $style: KitTextStyle;
+  $tone?: 'primary' | 'secondary';
+}>`
+  ${({ theme: t, $style, $tone = 'primary' }) => css`
+    ${t.text[$style]}
     margin: 0;
-    color: ${t.colors.core.glyph.primary};
+    color: ${t.colors.core.glyph[$tone]};
   `}
 `;
 
-const NavigationBarActions = styled.div`
-  ${({ theme: t }) => css`
-    display: flex;
-    align-items: center;
-    gap: ${t.spacing[300]};
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-const NavigationBarAction = styled.button`
-  ${({ theme: t }) => css`
-    ${interactive(t, { inset: '-2px', radius: 's' })}
-    ${resetButton}
-    display: inline-flex;
-  `}
-`;
-
-/** DIMI UI KIT "Navigation/NavigationBar" (mobile top bar). */
-export function NavigationBar({
-  type = 'page',
-  title,
-  onBack,
-  backLabel = '뒤로',
-  primary,
-  secondary,
-  ...rest
-}: NavigationBarProps) {
-  const actions = [primary, secondary].filter((a): a is NavigationAction =>
-    Boolean(a),
-  );
-  return (
-    <NavigationBarRoot $logo={type === 'index-logo'} {...rest}>
-      {type === 'page' && (
-        <NavigationBarBack
-          type="button"
-          aria-label={backLabel}
-          onClick={onBack}
-        >
-          <Icon icon={iconArrowBackIos} size={20} />
-        </NavigationBarBack>
-      )}
-      {type === 'index-logo' ? (
-        <SymbolCouncil size={32} />
-      ) : (
-        <NavigationBarTitle>{title}</NavigationBarTitle>
-      )}
-      {actions.length > 0 && (
-        <NavigationBarActions>
-          {actions.map((a) => (
-            <NavigationBarAction
-              key={a.label}
-              type="button"
-              aria-label={a.label}
-              onClick={a.onClick}
-            >
-              <Icon icon={a.icon} size={28} />
-            </NavigationBarAction>
-          ))}
-        </NavigationBarActions>
-      )}
-    </NavigationBarRoot>
-  );
-}
-
-/* ---------- Control/SegmentedControl ---------- */
+/* ---------- SegmentedControl ---------- */
 
 export interface SegmentItem<T extends string> {
   value: T;
@@ -143,13 +45,7 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
-const SegmentedControlRoot = styled.div`
-  box-sizing: border-box;
-  width: 100%;
-  padding: ${({ theme }) => theme.spacing[400]};
-`;
-
-/** The track that holds Segments (kit SegmentedControl without its outer padding). */
+/** The track that holds Segments. */
 export const segmentedTrackStyles = (t: DefaultTheme) => css`
   display: flex;
   gap: ${t.spacing[100]};
@@ -158,7 +54,7 @@ export const segmentedTrackStyles = (t: DefaultTheme) => css`
   background: ${t.colors.components.translucent.secondary};
 `;
 
-const SegmentedControlTrack = styled.div`
+const SegmentedControlRoot = styled.div`
   ${({ theme: t }) => segmentedTrackStyles(t)}
 
   > ${SegmentRoot} {
@@ -167,7 +63,7 @@ const SegmentedControlTrack = styled.div`
   }
 `;
 
-/** DIMI UI KIT "Control/SegmentedControl" (Double … Septuple: any number of segments). */
+/** DIMI UI KIT "SegmentedControl". */
 export function SegmentedControl<T extends string>({
   items,
   value,
@@ -176,70 +72,71 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   return (
-    <SegmentedControlRoot className={className}>
-      <SegmentedControlTrack role="tablist" aria-label={label}>
-        {items.map((item) => (
-          <Segment
-            key={item.value}
-            selected={item.value === value}
-            leadingIcon={item.icon}
-            onClick={() => onChange(item.value)}
-          >
-            {item.label}
-          </Segment>
-        ))}
-      </SegmentedControlTrack>
+    <SegmentedControlRoot
+      role="tablist"
+      aria-label={label}
+      className={className}
+    >
+      {items.map((item) => (
+        <Segment
+          key={item.value}
+          selected={item.value === value}
+          leadingIcon={item.icon}
+          onClick={() => onChange(item.value)}
+        >
+          {item.label}
+        </Segment>
+      ))}
     </SegmentedControlRoot>
   );
 }
 
-/* ---------- Control/OptionPicker ---------- */
+/* ---------- OptionPicker ---------- */
 
 export interface OptionPickerItem<T extends string> {
   value: T;
   label: ReactNode;
-  subLabel?: ReactNode;
+  disabled?: boolean;
 }
 
 export interface OptionPickerProps<T extends string> {
   items: OptionPickerItem<T>[];
   value: T | null;
   onChange: (value: T) => void;
-  /** Horizontal stacks the options vertically, as the kit's "Double Horizontal" does. */
-  direction?: 'row' | 'column';
+  /** Grid puts up to four options in two columns and more in three. */
+  layout?: 'row' | 'column' | 'grid';
   label?: string;
   className?: string;
 }
 
-const OptionPickerRoot = styled.div<{ $column: boolean }>`
-  ${({ theme: t, $column }) => css`
-    display: flex;
-    gap: ${t.spacing[200]};
-    box-sizing: border-box;
-    width: 100%;
-    padding: ${t.spacing[300]} ${t.spacing[400]};
-    ${$column && 'flex-direction: column;'}
+const OptionPickerRoot = styled.div<{ $columns: number }>`
+  display: grid;
+  grid-template-columns: repeat(${({ $columns }) => $columns}, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing[200]};
 
-    > ${OptionRoot} {
-      flex: 1 1 0;
-      min-width: 0;
-    }
-  `}
+  > ${OptionRoot} {
+    min-width: 0;
+  }
 `;
 
-/** DIMI UI KIT "Control/OptionPicker". */
+/** DIMI UI KIT "OptionPicker". */
 export function OptionPicker<T extends string>({
   items,
   value,
   onChange,
-  direction = 'row',
+  layout = 'row',
   label,
   className,
 }: OptionPickerProps<T>) {
+  const columns = {
+    row: items.length,
+    column: 1,
+    grid: items.length > 4 ? 3 : 2,
+  }[layout];
   return (
     <OptionPickerRoot
       className={className}
-      $column={direction === 'column'}
+      $columns={columns}
       role="radiogroup"
       aria-label={label}
     >
@@ -247,7 +144,7 @@ export function OptionPicker<T extends string>({
         <Option
           key={item.value}
           selected={item.value === value}
-          subLabel={item.subLabel}
+          disabled={item.disabled}
           onClick={() => onChange(item.value)}
         >
           {item.label}
@@ -257,10 +154,66 @@ export function OptionPicker<T extends string>({
   );
 }
 
-/* ---------- Input/InputField ---------- */
+/* ---------- ChoiceItem ---------- */
+
+const ChoiceItemRoot = styled.label<{ $selected: boolean; $disabled: boolean }>`
+  ${({ theme: t, $selected, $disabled }) => css`
+    display: flex;
+    align-items: center;
+    gap: ${t.spacing[300]};
+    cursor: pointer;
+    ${pickCardStyles(t)}
+    ${$selected && pickedCardStyles(t)}
+    ${$disabled && `opacity: ${t.disabledOpacity}; cursor: not-allowed;`}
+  `}
+`;
+
+export interface ChoiceItemProps {
+  /** Radio picks one of a group, checkbox any number. */
+  type?: 'radio' | 'checkbox';
+  selected: boolean;
+  onChange: (selected: boolean) => void;
+  disabled?: boolean;
+  children: ReactNode;
+  className?: string;
+}
+
+/** DIMI UI KIT "ChoiceItem": a Radio or Checkbox with its label in a card. */
+export function ChoiceItem({
+  type = 'radio',
+  selected,
+  onChange,
+  disabled = false,
+  children,
+  className,
+}: ChoiceItemProps) {
+  const labelId = useId();
+  return (
+    <ChoiceItemRoot
+      className={className}
+      $selected={selected}
+      $disabled={disabled}
+    >
+      <Control
+        type={type === 'radio' ? 'radio' : 'checkfill'}
+        checked={selected}
+        onChange={onChange}
+        // The card fades as a whole, so the control must not fade again.
+        aria-disabled={disabled || undefined}
+        onClick={(event) => disabled && event.preventDefault()}
+        aria-labelledby={labelId}
+      />
+      <span id={labelId}>{children}</span>
+    </ChoiceItemRoot>
+  );
+}
+
+/* ---------- InputField ---------- */
 
 export interface InputFieldProps extends Omit<InputProps, 'title'> {
   title?: ReactNode;
+  /** Marks the title with a red asterisk. The input itself takes `required`. */
+  required?: boolean;
   /** Helper text under the input. Shown in Negative when `error` is set. */
   subLabel?: ReactNode;
 }
@@ -277,18 +230,28 @@ const InputFieldGroup = styled.div`
 
 const InputFieldTitle = styled.label`
   ${({ theme: t }) => css`
-    ${t.text.calloutRegular}
+    ${t.text.calloutStrong}
+    display: flex;
+    gap: ${t.spacing[100]};
     padding: 0 ${t.spacing[100]} ${t.spacing[200]};
-    color: ${t.colors.core.glyph.secondary};
+    color: ${t.colors.core.glyph.primary};
   `}
+`;
+
+/** The red asterisk after a required field's title. */
+export const RequiredMark = styled.span.attrs({
+  'aria-hidden': true,
+  children: '*',
+})`
+  color: ${({ theme }) => theme.colors.core.onTranslucent.negative};
 `;
 
 const InputFieldSub = styled.p<{ $error?: boolean }>`
   ${({ theme: t, $error }) => css`
-    ${t.text.footnoteWeak}
+    ${t.text.footnoteRegular}
     margin: 0;
     padding: ${t.spacing[200]} ${t.spacing[100]} 0;
-    color: ${$error ? t.colors.core.status.negative : t.colors.core.glyph.quaternary};
+    color: ${$error ? t.colors.core.onTranslucent.negative : t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -302,10 +265,11 @@ const InputFieldRow = styled.div`
   }
 `;
 
-/** DIMI UI KIT "Input/InputField" (Type=Single): title, input and helper text. */
+/** DIMI UI KIT "InputField" (Type=Single): title, input and helper text. */
 export function InputField({
   title,
   subLabel,
+  required,
   error,
   id,
   className,
@@ -316,8 +280,19 @@ export function InputField({
   const helpId = subLabel ? `${inputId}-help` : undefined;
   return (
     <InputFieldGroup className={className}>
-      {title && <InputFieldTitle htmlFor={inputId}>{title}</InputFieldTitle>}
-      <Input id={inputId} error={error} aria-describedby={helpId} {...rest} />
+      {title && (
+        <InputFieldTitle htmlFor={inputId}>
+          {title}
+          {required && <RequiredMark />}
+        </InputFieldTitle>
+      )}
+      <Input
+        id={inputId}
+        required={required}
+        error={error}
+        aria-describedby={helpId}
+        {...rest}
+      />
       {subLabel && (
         <InputFieldSub id={helpId} $error={error}>
           {subLabel}
@@ -335,7 +310,7 @@ export interface InputFieldDoubleProps {
   className?: string;
 }
 
-/** DIMI UI KIT "Input/InputField" (Type=Double): two inputs side by side. */
+/** DIMI UI KIT "InputField" (Type=Double): two inputs side by side. */
 export function InputFieldDouble({
   title,
   subLabel,
@@ -355,43 +330,9 @@ export function InputFieldDouble({
   );
 }
 
-/* ---------- Inform/Toast ---------- */
+/* ---------- PageHeader ---------- */
 
-export interface ToastProps extends HTMLAttributes<HTMLDivElement> {
-  icon?: KitIcon;
-  children: ReactNode;
-}
-
-const ToastRoot = styled.div`
-  ${({ theme: t }) => css`
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: ${t.spacing[200]};
-    box-sizing: border-box;
-    padding: ${t.spacing[300]} ${t.spacing[550]};
-    border-radius: ${t.radius.circle};
-    background: ${t.colors.components.fill.primary};
-    box-shadow:
-      inset 0 0 0 1px ${t.colors.core.outline},
-      ${t.shadow.floating};
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-/** DIMI UI KIT "Inform/Toast". Positioning and timing are up to the caller. */
-export function Toast({ icon, children, ...rest }: ToastProps) {
-  return (
-    <ToastRoot role="status" {...rest}>
-      {icon && <Icon icon={icon} size={24} />}
-      <Text $style="calloutRegular">{children}</Text>
-    </ToastRoot>
-  );
-}
-
-/* ---------- Inform/Header ---------- */
-
-export interface HeaderProps extends Omit<
+export interface PageHeaderProps extends Omit<
   HTMLAttributes<HTMLElement>,
   'title' | 'content'
 > {
@@ -403,605 +344,436 @@ export interface HeaderProps extends Omit<
   as?: 'h1' | 'h2' | 'h3';
 }
 
-const HeaderRoot = styled.header`
-  ${({ theme: t }) => css`
-    display: flex;
-    flex-direction: column;
-    gap: ${t.spacing[100]};
-    box-sizing: border-box;
-    width: 100%;
-    padding: ${t.spacing[300]} ${t.spacing[500]};
-  `}
+const PageHeaderRoot = styled.header`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[100]};
+  min-width: 0;
 `;
 
-const HeaderSub = styled.span<{ $style: KitTextStyle }>`
-  ${({ theme: t, $style }) => css`
-    ${t.text[$style]}
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-const HeaderTitle = styled.h2<{ $style: KitTextStyle }>`
-  ${({ theme: t, $style }) => css`
-    ${t.text[$style]}
-    margin: 0;
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-const HeaderContent = styled.p<{ $style: KitTextStyle }>`
-  ${({ theme: t, $style }) => css`
-    ${t.text[$style]}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-/** DIMI UI KIT "Inform/Header". */
-export function Header({
+/** DIMI UI KIT "PageHeader". */
+export function PageHeader({
   size = 'large',
   subTitle,
   title,
   content,
-  as: heading = 'h2',
+  as: heading = 'h1',
   ...rest
-}: HeaderProps) {
+}: PageHeaderProps) {
   const large = size === 'large';
   return (
-    <HeaderRoot {...rest}>
+    <PageHeaderRoot {...rest}>
       {subTitle && (
-        <HeaderSub $style={large ? 'footnoteWeak' : 'captionWeak'}>
+        <StyledText
+          $style={large ? 'footnoteRegular' : 'captionRegular'}
+          $tone="secondary"
+        >
           {subTitle}
-        </HeaderSub>
+        </StyledText>
       )}
-      <HeaderTitle
+      <StyledText
         as={heading}
-        $style={large ? 'headlineStrong' : 'bodyStrong'}
+        $style={large ? 'titleStrong' : 'headlineStrong'}
       >
         {title}
-      </HeaderTitle>
+      </StyledText>
       {content && (
-        <HeaderContent $style={large ? 'paragraphLarge' : 'paragraphSmall'}>
+        <StyledText
+          as="p"
+          $style={large ? 'paragraphLarge' : 'paragraphSmall'}
+          $tone="secondary"
+        >
           {content}
-        </HeaderContent>
+        </StyledText>
       )}
-    </HeaderRoot>
+    </PageHeaderRoot>
   );
 }
 
-/* ---------- Inform/SectionHeader ---------- */
+/* ---------- SectionHeader ---------- */
 
 export interface SectionHeaderProps extends Omit<
   HTMLAttributes<HTMLElement>,
   'title'
 > {
-  size?: 'small' | 'medium' | 'large';
+  size?: 'medium' | 'small';
   title: ReactNode;
-  leftIcon?: KitIcon;
-  rightIcon?: KitIcon;
-  /** Type=Value: text on the right. */
-  value?: ReactNode;
-  /** Type=Custom: any element on the right (e.g. a TextButton). */
+  /** Short text on the right. */
+  text?: ReactNode;
+  /** Any element on the right, such as a TextButton. */
   trailing?: ReactNode;
   as?: 'h2' | 'h3' | 'h4';
 }
 
-type SectionSize = 'small' | 'medium' | 'large';
-
-const SectionHeaderRoot = styled.div<{ $size: SectionSize }>`
-  ${({ theme: t, $size }) => css`
-    display: flex;
-    align-items: center;
-    gap: ${t.spacing[300]};
-    box-sizing: border-box;
-    width: 100%;
-    padding: ${{ small: t.spacing[100], medium: t.spacing[400], large: t.spacing[500] }[$size]}
-      ${t.spacing[500]};
-  `}
+const SectionHeaderRoot = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[300]};
+  min-height: 24px;
 `;
 
-const SectionHeaderTitle = styled.h2<{ $size: SectionSize }>`
-  ${({ theme: t, $size }) => css`
-    ${
-      $size === 'large'
-        ? t.text.titleStrong
-        : $size === 'medium'
-          ? t.text.headlineStrong
-          : t.text.calloutRegular
-    }
-    display: flex;
-    flex: 1;
-    align-items: center;
-    min-width: 0;
-    gap: ${$size === 'small' ? t.spacing[200] : t.spacing[300]};
-    margin: 0;
-    color: ${$size === 'small' ? t.colors.core.glyph.secondary : t.colors.core.glyph.primary};
-  `}
-`;
-
-const SectionHeaderValue = styled.span<{ $size: SectionSize }>`
-  ${({ theme: t, $size }) => css`
-    ${$size === 'small' ? t.text.footnoteWeak : t.text.calloutRegular}
-    flex: none;
-    color: ${$size === 'small' ? t.colors.core.glyph.tertiary : t.colors.core.status.accent};
-  `}
-`;
-
-const SectionHeaderTrailing = styled.span`
-  display: inline-flex;
-  flex: none;
-`;
-
-/** DIMI UI KIT "Inform/SectionHeader". */
+/** DIMI UI KIT "SectionHeader". */
 export function SectionHeader({
   size = 'medium',
   title,
-  leftIcon,
-  rightIcon,
-  value,
+  text,
   trailing,
   as: heading = 'h2',
   ...rest
 }: SectionHeaderProps) {
+  const medium = size === 'medium';
   return (
-    <SectionHeaderRoot $size={size} {...rest}>
-      <IconSize value={size === 'large' ? 20 : 16}>
-        <SectionHeaderTitle as={heading} $size={size}>
-          {leftIcon && <Icon icon={leftIcon} />}
-          {title}
-          {rightIcon && <Icon icon={rightIcon} />}
-        </SectionHeaderTitle>
-        {value !== undefined && (
-          <SectionHeaderValue $size={size}>{value}</SectionHeaderValue>
-        )}
-        {trailing && (
-          <IconSize value={20}>
-            <SectionHeaderTrailing>{trailing}</SectionHeaderTrailing>
-          </IconSize>
-        )}
-      </IconSize>
+    <SectionHeaderRoot {...rest}>
+      <StyledText
+        as={heading}
+        $style={medium ? 'headlineStrong' : 'calloutRegular'}
+        $tone={medium ? 'primary' : 'secondary'}
+      >
+        {title}
+      </StyledText>
+      {text !== undefined && (
+        <StyledText
+          $style={medium ? 'calloutRegular' : 'footnoteRegular'}
+          $tone="secondary"
+        >
+          {text}
+        </StyledText>
+      )}
+      {trailing}
     </SectionHeaderRoot>
   );
 }
 
-/* ---------- List/ValueList ---------- */
+/* ---------- ValueItem ---------- */
 
-type ValueTheme = 'outlined' | 'active' | 'disabled';
-
-const ValueListRoot = styled.div`
-  ${({ theme: t }) => css`
+const ValueItemRoot = styled.div<{ $row: boolean; $selected: boolean }>`
+  ${({ theme: t, $row, $selected }) => css`
+    ${resetButton}
+    ${$row ? 'display: flex; align-items: center;' : 'display: grid;'}
+    gap: ${$row ? t.spacing[300] : t.spacing[150]};
     box-sizing: border-box;
     width: 100%;
-    padding: ${t.spacing[200]} ${t.spacing[400]};
+    padding: ${t.spacing[400]};
+    border-radius: ${t.radius.m};
+    background: ${t.colors.components.fill.primary};
+    box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
+    text-align: left;
+    ${$selected && `box-shadow: inset 0 0 0 2px ${t.colors.core.status.accent};`}
+
+    &:disabled {
+      opacity: ${t.disabledOpacity};
+    }
   `}
 `;
 
-interface ValueCardProps {
-  $row: boolean;
-  $theme: ValueTheme;
-}
-
-const valueCardStyles = (
-  t: DefaultTheme,
-  { $row, $theme }: ValueCardProps,
-) => css`
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  padding: ${t.spacing[400]} ${t.spacing[500]};
-  border-radius: ${t.radius.m};
-  background: ${t.colors.components.fill.primary};
-  box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
-  text-align: left;
-  ${
-    $row
-      ? css`
-          align-items: center;
-          gap: ${t.spacing[300]};
-        `
-      : css`
-          flex-direction: column;
-          gap: ${t.spacing[150]};
-        `
-  }
-  ${
-    $theme === 'active' &&
-    css`
-      background: ${t.colors.core.status.accent};
-      box-shadow: inset 0 0 0 1px ${t.colors.core.status.accent};
-    `
-  }
-    ${
-    $theme === 'disabled' &&
-    css`
-      background: ${t.colors.components.translucent.tertiary};
-      box-shadow: none;
-    `
-  }
+const ValueItemButton = styled(ValueItemRoot)`
+  ${({ theme: t }) => interactive(t)}
 `;
 
-const ValueListCard = styled.div<ValueCardProps>`
-  ${({ theme, ...p }) => valueCardStyles(theme, p)}
-`;
-
-const ValueListButton = styled.button<ValueCardProps>`
-  ${({ theme: t, ...p }) => css`
-    ${interactive(t)}
-    ${resetButton}
-    ${valueCardStyles(t, p)}
-  `}
-`;
-
-interface ValuePartProps {
-  $style: KitTextStyle;
-  $theme: ValueTheme;
-}
-
-const valueColor = (
-  t: DefaultTheme,
-  theme: ValueTheme,
-  normal: string,
-  disabled: string,
-) =>
-  theme === 'active'
-    ? t.colors.core.onColor.primary
-    : theme === 'disabled'
-      ? disabled
-      : normal;
-
-const ValueListHead = styled.span`
+const ValueItemHead = styled.span`
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[300]};
 `;
 
-const ValueListTitle = styled.span<ValuePartProps>`
-  ${({ theme: t, $style, $theme }) => css`
-    ${t.text[$style]}
-    flex: 1;
-    min-width: 0;
-    color: ${valueColor(t, $theme, t.colors.core.glyph.primary, t.colors.core.glyph.tertiary)};
-  `}
-`;
-
-const ValueListSub = styled.span<ValuePartProps>`
-  ${({ theme: t, $style, $theme }) => css`
-    ${t.text[$style]}
-    flex: none;
-    color: ${valueColor(t, $theme, t.colors.core.glyph.tertiary, t.colors.core.glyph.quaternary)};
-  `}
-`;
-
-const ValueListContent = styled.span<ValuePartProps & { $strong?: boolean }>`
-  ${({ theme: t, $style, $theme, $strong }) => css`
-    ${t.text[$style]}
-    color: ${valueColor(t, $theme, t.colors.core.glyph.secondary, t.colors.core.glyph.quaternary)};
-    ${$strong && `font-weight: ${t.font.weight.strong};`}
-  `}
-`;
-
-export interface ValueListProps extends Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'title' | 'content'
-> {
-  /** Horizontal: one line (sub-title, title, value). Vertical: title row over a paragraph. */
-  direction?: 'row' | 'column';
-  /** Outlined (default), Active (accent fill) or Disabled. */
-  theme?: ValueTheme;
-  title: ReactNode;
-  subTitle?: ReactNode;
-  content?: ReactNode;
-}
-
-/** DIMI UI KIT "List/ValueList". Renders a button when onClick is given, else a plain block. */
-export function ValueList({
-  direction = 'row',
-  theme = 'outlined',
-  title,
-  subTitle,
-  content,
-  className,
-  onClick,
-  ...rest
-}: ValueListProps) {
-  const row = direction === 'row';
-  const body = row ? (
-    <>
-      {subTitle && (
-        <ValueListSub $style="calloutWeak" $theme={theme}>
-          {subTitle}
-        </ValueListSub>
-      )}
-      <ValueListTitle $style="bodyStrong" $theme={theme}>
-        {title}
-      </ValueListTitle>
-      {content && (
-        <ValueListContent
-          $style="calloutRegular"
-          $theme={theme}
-          $strong={theme === 'active'}
-        >
-          {content}
-        </ValueListContent>
-      )}
-    </>
-  ) : (
-    <>
-      <ValueListHead>
-        <ValueListTitle $style="headlineStrong" $theme={theme}>
-          {title}
-        </ValueListTitle>
-        {subTitle && (
-          <ValueListSub $style="footnoteWeak" $theme={theme}>
-            {subTitle}
-          </ValueListSub>
-        )}
-      </ValueListHead>
-      {content && (
-        <ValueListContent $style="paragraphSmall" $theme={theme}>
-          {content}
-        </ValueListContent>
-      )}
-    </>
-  );
-  return (
-    <ValueListRoot className={className}>
-      {onClick ? (
-        <ValueListButton
-          type="button"
-          disabled={theme === 'disabled'}
-          aria-pressed={theme === 'active'}
-          onClick={onClick}
-          $row={row}
-          $theme={theme}
-          {...rest}
-        >
-          {body}
-        </ValueListButton>
-      ) : (
-        <ValueListCard $row={row} $theme={theme}>
-          {body}
-        </ValueListCard>
-      )}
-    </ValueListRoot>
-  );
-}
-
-/* ---------- List/ItemList ---------- */
-
-const itemListStyles = (t: DefaultTheme, large: boolean) => css`
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  padding: ${t.spacing[400]} ${t.spacing[400]} ${t.spacing[400]}
-    ${t.spacing[500]};
-  text-align: left;
-  gap: ${large ? t.spacing[400] : t.spacing[300]};
-`;
-
-const ItemListRoot = styled.div<{ $large: boolean }>`
-  ${({ theme, $large }) => itemListStyles(theme, $large)}
-`;
-
-const ItemListButton = styled.button<{ $large: boolean }>`
-  ${({ theme: t, $large }) => css`
-    ${interactive(t)}
-    ${resetButton}
-    ${itemListStyles(t, $large)}
-  `}
-`;
-
-const ItemListLeading = styled.span`
-  display: inline-flex;
-  flex: none;
-  color: ${({ theme }) => theme.colors.core.glyph.primary};
-`;
-
-const ItemListBody = styled.span`
-  display: flex;
+const ValueItemTitle = styled(StyledText)`
   flex: 1;
-  flex-direction: column;
   min-width: 0;
-  gap: ${({ theme }) => theme.spacing[50]};
 `;
 
-const ItemListText = styled.span<{ $style: KitTextStyle; $title?: boolean }>`
-  ${({ theme: t, $style, $title }) => css`
-    ${t.text[$style]}
-    color: ${$title ? t.colors.core.glyph.primary : t.colors.core.glyph.secondary};
-  `}
-`;
-
-const ItemListTrailing = styled.span`
-  display: inline-flex;
-  flex: none;
-  color: ${({ theme }) => theme.colors.core.glyph.tertiary};
-`;
-
-export interface ItemListProps extends Omit<
-  HTMLAttributes<HTMLElement>,
-  'title' | 'content'
+export interface ValueItemProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'title' | 'content' | 'onClick'
 > {
-  size?: 'large' | 'small';
+  /** Row: sub-title, title and value on one line. Column: a title row over the content. */
+  direction?: 'row' | 'column';
   title: ReactNode;
   subTitle?: ReactNode;
   content?: ReactNode;
-  leading?: ReactNode;
-  trailing?: ReactNode;
+  selected?: boolean;
+  /** With it the item is a button. */
   onClick?: () => void;
 }
 
-/** DIMI UI KIT "List/ItemList". */
-export function ItemList({
-  size = 'large',
+/** DIMI UI KIT "ValueItem". */
+export function ValueItem({
+  direction = 'row',
   title,
   subTitle,
   content,
-  leading,
-  trailing,
+  selected = false,
   onClick,
   className,
   ...rest
-}: ItemListProps) {
-  const large = size === 'large';
-  const inner = (
+}: ValueItemProps) {
+  const row = direction === 'row';
+  const sub = subTitle && (
+    <StyledText
+      $style={row ? 'calloutRegular' : 'footnoteRegular'}
+      $tone="secondary"
+    >
+      {subTitle}
+    </StyledText>
+  );
+  const name = (
+    <ValueItemTitle $style={row ? 'bodyStrong' : 'headlineStrong'}>
+      {title}
+    </ValueItemTitle>
+  );
+  const body = (
     <>
-      {leading && (
-        <IconSize value={large ? 28 : 24}>
-          <ItemListLeading>{leading}</ItemListLeading>
-        </IconSize>
+      {row ? (
+        <>
+          {sub}
+          {name}
+        </>
+      ) : (
+        <ValueItemHead>
+          {name}
+          {sub}
+        </ValueItemHead>
       )}
-      <ItemListBody>
-        {subTitle && (
-          <ItemListText $style={large ? 'calloutRegular' : 'footnoteWeak'}>
-            {subTitle}
-          </ItemListText>
-        )}
-        <ItemListText $style={large ? 'headlineStrong' : 'bodyStrong'} $title>
-          {title}
-        </ItemListText>
-        {content && (
-          <ItemListText $style={large ? 'paragraphLarge' : 'paragraphSmall'}>
-            {content}
-          </ItemListText>
-        )}
-      </ItemListBody>
-      {trailing && (
-        <IconSize value={large ? 24 : 20}>
-          <ItemListTrailing>{trailing}</ItemListTrailing>
-        </IconSize>
+      {content && (
+        <StyledText $style="calloutRegular" $tone="secondary">
+          {content}
+        </StyledText>
       )}
     </>
   );
   return onClick ? (
-    <ItemListButton
+    <ValueItemButton
+      as="button"
+      type="button"
+      className={className}
+      aria-pressed={selected}
+      onClick={onClick}
+      $row={row}
+      $selected={selected}
+      {...rest}
+    >
+      {body}
+    </ValueItemButton>
+  ) : (
+    <ValueItemRoot className={className} $row={row} $selected={selected}>
+      {body}
+    </ValueItemRoot>
+  );
+}
+
+/* ---------- ListItem ---------- */
+
+const ListItemRoot = styled.div<{ $large: boolean }>`
+  ${({ theme: t, $large }) => css`
+    ${resetButton}
+    display: flex;
+    align-items: center;
+    gap: ${$large ? t.spacing[400] : t.spacing[300]};
+    box-sizing: border-box;
+    width: 100%;
+    padding: ${$large ? t.spacing[400] : `${t.spacing[300]} ${t.spacing[400]}`};
+    color: ${t.colors.core.glyph.primary};
+    text-align: left;
+  `}
+`;
+
+const ListItemButton = styled(ListItemRoot)`
+  ${({ theme: t }) => interactive(t)}
+`;
+
+const ListItemBody = styled.span`
+  display: grid;
+  flex: 1;
+  gap: ${({ theme }) => theme.spacing[50]};
+  min-width: 0;
+`;
+
+const ListItemTitleRow = styled.span`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
+const ListItemSlot = styled.span<{ $trailing?: boolean }>`
+  display: inline-flex;
+  flex: none;
+  color: ${({ theme, $trailing }) =>
+    $trailing ? theme.colors.core.glyph.secondary : 'inherit'};
+`;
+
+/** One gray bar of a loading placeholder. */
+export const SkeletonBar = styled.span<{ $width: number; $height: number }>`
+  display: block;
+  width: ${({ $width }) => $width}px;
+  max-width: 100%;
+  height: ${({ $height }) => $height}px;
+  border-radius: ${({ theme }) => theme.radius.xs};
+  background: ${({ theme }) => theme.colors.components.translucent.secondary};
+`;
+
+const ListItemSkeleton = styled(ListItemBody)`
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
+const skeletonBars = {
+  large: [
+    [80, 12],
+    [144, 16],
+    [200, 14],
+  ],
+  small: [
+    [80, 10],
+    [144, 14],
+    [200, 12],
+  ],
+};
+
+export interface ListItemProps {
+  size?: 'large' | 'small';
+  title?: ReactNode;
+  subTitle?: ReactNode;
+  content?: ReactNode;
+  /** Badge next to the title: Large in a large item, Small in a small one. */
+  badge?: ReactNode;
+  /** An Icon or an Avatar. */
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  /** With it the item is a button. */
+  onClick?: () => void;
+  /** Gray bars in place of the text while it loads. */
+  skeleton?: boolean;
+  className?: string;
+}
+
+/** DIMI UI KIT "ListItem". */
+export function ListItem({
+  size = 'large',
+  title,
+  subTitle,
+  content,
+  badge,
+  leading,
+  trailing,
+  onClick,
+  skeleton = false,
+  className,
+}: ListItemProps) {
+  const large = size === 'large';
+  if (skeleton) {
+    return (
+      <ListItemRoot className={className} $large={large} aria-busy>
+        <ListItemSkeleton aria-hidden>
+          {skeletonBars[size].map(([width, height]) => (
+            <SkeletonBar key={width} $width={width} $height={height} />
+          ))}
+        </ListItemSkeleton>
+      </ListItemRoot>
+    );
+  }
+  const inner = (
+    <IconSize value={large ? 24 : 20}>
+      {leading && <ListItemSlot>{leading}</ListItemSlot>}
+      <ListItemBody>
+        {subTitle && (
+          <StyledText
+            $style={large ? 'calloutRegular' : 'footnoteRegular'}
+            $tone="secondary"
+          >
+            {subTitle}
+          </StyledText>
+        )}
+        <ListItemTitleRow>
+          <StyledText $style={large ? 'headlineStrong' : 'bodyStrong'}>
+            {title}
+          </StyledText>
+          {badge}
+        </ListItemTitleRow>
+        {content && (
+          <StyledText
+            $style={large ? 'bodyRegular' : 'calloutRegular'}
+            $tone="secondary"
+          >
+            {content}
+          </StyledText>
+        )}
+      </ListItemBody>
+      {trailing && <ListItemSlot $trailing>{trailing}</ListItemSlot>}
+    </IconSize>
+  );
+  return onClick ? (
+    <ListItemButton
+      as="button"
       type="button"
       className={className}
       $large={large}
       onClick={onClick}
     >
       {inner}
-    </ItemListButton>
+    </ListItemButton>
   ) : (
-    <ItemListRoot className={className} $large={large} {...rest}>
+    <ListItemRoot className={className} $large={large}>
       {inner}
-    </ItemListRoot>
+    </ListItemRoot>
   );
 }
 
-/* ---------- Button/ButtonGroup and Button/ActionButton ---------- */
+/* ---------- ButtonGroup ---------- */
 
 const ButtonGroupRoot = styled.div`
-  ${({ theme: t }) => css`
-    display: flex;
-    flex-direction: column;
-    gap: ${t.spacing[200]};
-    box-sizing: border-box;
-    width: 100%;
-    padding: ${t.spacing[300]} ${t.spacing[400]};
-  `}
+  display: grid;
 `;
 
-const ButtonGroupRow = styled.div`
+const ButtonGroupButtons = styled.div<{ $row: boolean }>`
   display: flex;
+  flex-direction: ${({ $row }) => ($row ? 'row' : 'column')};
   gap: ${({ theme }) => theme.spacing[200]};
 
   > ${ButtonRoot} {
-    flex: 1 1 0;
-    min-width: 0;
+    ${({ $row }) => $row && 'flex: 1 1 0; min-width: 0;'}
   }
 `;
 
 const ButtonGroupSub = styled.span`
   ${({ theme: t }) => css`
-    ${t.text.footnoteWeak}
-    padding: ${t.spacing[100]} ${t.spacing[100]} 0;
+    ${t.text.footnoteRegular}
+    padding: ${t.spacing[200]} ${t.spacing[100]} 0;
     color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
 export interface ButtonGroupProps {
-  /** Buttons in order. Their size/theme/variant are fixed by the group type. */
+  /** Action: Large Accent buttons, the first one solid. Neutral: Medium gray buttons. */
+  type?: 'action' | 'neutral';
+  /** One to three buttons in order. The group sets their size, theme and variant. */
   buttons: Array<Omit<ButtonProps, 'size' | 'theme' | 'variant' | 'fullWidth'>>;
-  /** Vertical stacks each button on its own row ("Double Horizontal" in the kit). */
   direction?: 'row' | 'column';
   subLabel?: ReactNode;
   className?: string;
 }
 
-/** DIMI UI KIT "Button/ButtonGroup": Medium · Grayscale · Secondary buttons with an optional sub-label. */
+/** DIMI UI KIT "ButtonGroup". */
 export function ButtonGroup({
+  type = 'neutral',
   buttons,
   direction = 'row',
   subLabel,
   className,
 }: ButtonGroupProps) {
-  const items = buttons.map((b, i) => (
-    <Button
-      key={i}
-      size="medium"
-      theme="grayscale"
-      variant="secondary"
-      fullWidth
-      {...b}
-    />
-  ));
+  const action = type === 'action';
   return (
     <ButtonGroupRoot className={className}>
-      {direction === 'row' ? <ButtonGroupRow>{items}</ButtonGroupRow> : items}
-      {subLabel && <ButtonGroupSub>{subLabel}</ButtonGroupSub>}
-    </ButtonGroupRoot>
-  );
-}
-
-export interface ActionButtonProps {
-  primary: Omit<ButtonProps, 'size' | 'theme' | 'variant' | 'fullWidth'>;
-  secondary?: Omit<ButtonProps, 'size' | 'theme' | 'variant' | 'fullWidth'>;
-  direction?: 'row' | 'column';
-  subLabel?: ReactNode;
-  className?: string;
-}
-
-/** DIMI UI KIT "Button/ActionButton": the Large Accent call to action, optionally with a secondary. */
-export function ActionButton({
-  primary,
-  secondary,
-  direction = 'row',
-  subLabel,
-  className,
-}: ActionButtonProps) {
-  const main = (
-    <Button
-      size="large"
-      theme="accent"
-      variant="primary"
-      fullWidth
-      {...primary}
-    />
-  );
-  const alt = secondary && (
-    <Button
-      size="large"
-      theme="accent"
-      variant="secondary"
-      fullWidth
-      {...secondary}
-    />
-  );
-  return (
-    <ButtonGroupRoot className={className}>
-      {direction === 'row' && alt ? (
-        <ButtonGroupRow>
-          {main}
-          {alt}
-        </ButtonGroupRow>
-      ) : (
-        <>
-          {main}
-          {alt}
-        </>
-      )}
+      <ButtonGroupButtons $row={direction === 'row'}>
+        {buttons.map((button, index) => (
+          <Button
+            key={index}
+            size={action ? 'large' : 'medium'}
+            theme={action ? 'accent' : 'grayscale'}
+            variant={action && index === 0 ? 'primary' : 'secondary'}
+            fullWidth
+            {...button}
+          />
+        ))}
+      </ButtonGroupButtons>
       {subLabel && <ButtonGroupSub>{subLabel}</ButtonGroupSub>}
     </ButtonGroupRoot>
   );

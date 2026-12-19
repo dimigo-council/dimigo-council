@@ -34,7 +34,7 @@ export const HeadBadges = styled.div`
     flex-wrap: wrap;
     align-items: center;
     gap: ${t.spacing[200]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -49,7 +49,7 @@ export const HeadTitle = styled.h1`
 /** 등록·추가 화면 제목 */
 /** Figma "Page heading": 높이 56 (제목 34 + 아래 여백) */
 export const PageTitle = styled(HeadTitle)`
-  min-height: ${({ theme }) => theme.height[400]};
+  min-height: 56px;
 `;
 
 export const Restored = styled.div``;
@@ -94,7 +94,7 @@ export const HeadActions = styled.div`
 export const ShareStatus = styled.span`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -111,11 +111,11 @@ export const PlanList = styled.dl`
     dt,
     dd {
       padding: ${t.spacing[300]} 0;
-      border-top: 1px solid ${t.colors.core.outline};
+      border-top: 1px solid ${t.colors.core.line};
     }
     dt {
       ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
       margin: 0;
@@ -169,7 +169,7 @@ export const MiniTitle = styled.span<{ $done?: boolean }>`
     ${t.text.calloutRegular}
     flex: 1;
     min-width: 0;
-    color: ${$done ? t.colors.core.glyph.tertiary : t.colors.core.glyph.primary};
+    color: ${$done ? t.colors.core.glyph.secondary : t.colors.core.glyph.primary};
     ${$done && 'text-decoration: line-through;'}
   `}
 `;
@@ -192,7 +192,7 @@ export const MiniAside = styled.span`
   ${({ theme: t }) => css`
     ${t.text.footnoteWeak}
     flex: none;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -221,7 +221,7 @@ export const HistoryForm = styled.form`
     gap: ${t.spacing[300]};
     margin-bottom: ${t.spacing[550]};
     padding: ${t.spacing[400]};
-    border-radius: ${t.radius.l};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.secondary};
   `}
 `;
@@ -240,7 +240,7 @@ export const Empty = styled.p`
   ${({ theme: t }) => css`
     ${t.text.calloutWeak}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -326,10 +326,10 @@ export const Side = styled(Stack)`
   `}
 `;
 
-/** 이력의 연결 자료: kit Chip(Outlined) 모양 링크 */
+/** 이력의 연결 자료: kit Chip(Outline) 모양 링크 */
 export const ChipLink = styled(Link)`
   ${({ theme: t }) => css`
-    ${chipStyles(t, { theme: 'outlined' })}
+    ${chipStyles(t, { theme: 'outline' })}
     align-self: flex-start;
     text-decoration: none;
   `}
@@ -352,7 +352,7 @@ export const SurveyText = styled.span`
     }
     > span {
       ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;

@@ -1,6 +1,6 @@
 /*
  * Shared DIMI UI KIT style mixins. Values mirror the kit's component variants in Figma
- * (file uZ34cJKP9YvpxDijYhRiSZ) and all come from the theme.
+ * (file wCj7sYTqdRcF8znZ3l0dEn) and all come from the theme.
  */
 import { css, type DefaultTheme } from 'styled-components';
 

@@ -3,6 +3,8 @@ import styled, { css } from 'styled-components';
 import {
   Icon,
   chipStyles,
+  pickCardStyles,
+  pickedCardStyles,
   controlCheckedStyles,
   controlStyles,
   segmentSelectedStyles,
@@ -50,7 +52,7 @@ export const ControlBox = styled.span<{
       outline: 2px solid ${t.colors.background.primary};
     }
     ${ChoiceInput}:disabled + & {
-      opacity: 0.3;
+      opacity: ${t.disabledOpacity};
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -69,27 +71,28 @@ function ControlLookBox({ look }: { look: ControlLook }) {
   );
 }
 
+/** 선택지 옆 글자. 선택자로 쓴다 (`${ChoiceLabel}`). */
+export const ChoiceLabel = styled.span``;
+
 const ChoiceRoot = styled.label`
   ${({ theme: t }) => css`
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: ${t.spacing[200]};
-    min-height: ${t.height[200]};
+    min-height: 32px;
     color: ${t.colors.core.glyph.primary};
-    font-size: ${t.font.size.callout};
-    line-height: ${t.font.lineHeight.callout};
+    ${t.text.calloutRegular}
     cursor: pointer;
 
     &:has(${ChoiceInput}:disabled) {
-      color: ${t.colors.core.glyph.tertiary};
       cursor: not-allowed;
+    }
+    ${ChoiceInput}:disabled ~ ${ChoiceLabel} {
+      opacity: ${t.disabledOpacity};
     }
   `}
 `;
-
-/** 선택지 옆 글자. 선택자로 쓴다 (`${ChoiceLabel}`). */
-export const ChoiceLabel = styled.span``;
 
 function ChoiceBase({
   type,
@@ -175,7 +178,7 @@ const choiceFocus = css`
     box-shadow: 0 0 0 2px ${({ theme }) => theme.colors.core.status.accent};
   }
   ${ChoiceInput}:disabled + & {
-    opacity: 0.3;
+    opacity: ${({ theme }) => theme.disabledOpacity};
     cursor: not-allowed;
   }
 `;
@@ -194,10 +197,7 @@ const SegmentLook = styled.span`
 
 const ChipLook = styled.span<{ $invalid?: boolean }>`
   ${({ theme: t, $invalid }) => css`
-    ${chipStyles(t, { theme: 'outlined' })}
-    padding: ${t.spacing[200]} ${t.spacing[400]};
-    font-size: ${t.font.size.callout};
-    line-height: ${t.font.lineHeight.callout};
+    ${chipStyles(t, { theme: 'outline' })}
 
     ${ChoiceInput}:checked + & {
       background: ${t.colors.components.fill.inverted.secondary};
@@ -282,61 +282,60 @@ const OptionCardText = styled.span`
 
 const OptionCardTitle = styled.span`
   ${({ theme: t }) => css`
-    ${t.text.calloutStrong}
-    color: ${t.colors.core.glyph.primary};
+    ${t.text.bodyRegular}
+    font-weight: inherit;
   `}
 `;
 
 const OptionCardDescription = styled.span`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
 /*
- * OptionCard: Figma "Option" 줄. kit Control(Radio·CheckFill) + Callout/Strong 글자,
- * 테두리 Outline 1. 고르면 Accent 반투명 배경과 Accent 테두리.
+ * OptionCard: kit ChoiceItem 모양(Control + 글자)을 네이티브 input 위에 그린다.
+ * 고르면 Accent 테두리 2와 굵은 글자.
  */
 const OptionCardRoot = styled.label`
   ${({ theme: t }) => css`
+    ${pickCardStyles(t)}
     position: relative;
     display: flex;
     align-items: center;
     gap: ${t.spacing[300]};
-    /* Figma 좌우 14: kit Spacing에 14가 없어 값 그대로 쓴다 (Figma 쪽 토큰 누락) */
-    padding: ${t.spacing[300]} 14px;
-    border-radius: ${t.radius.m};
-    background: ${t.colors.background.primary};
-    box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
     cursor: pointer;
 
     &:has(${OptionCardDescription}) {
       align-items: flex-start;
     }
     &:has(${ChoiceInput}:checked) {
-      background: ${t.colors.core.status.translucent.accent};
-      box-shadow: inset 0 0 0 1px ${t.colors.core.status.accent};
+      ${pickedCardStyles(t)}
     }
-    &:hover:not(:has(${ChoiceInput}:disabled, ${ChoiceInput}:checked)) {
-      background: ${t.colors.components.interaction.hover};
+    &:hover:not(:has(${ChoiceInput}:disabled)) {
+      background:
+        linear-gradient(${t.colors.components.interaction.hover} 0 0),
+        ${t.colors.components.fill.primary};
     }
     &:has(${ChoiceInput}:focus-visible) {
       outline: 2px solid ${t.colors.core.status.accent};
       outline-offset: 2px;
     }
     ${ChoiceInput}:focus-visible + ${ControlBox} {
-      box-shadow: none;
       outline: none;
     }
     &:has(${ChoiceInput}:disabled) {
-      opacity: 0.5;
+      opacity: ${t.disabledOpacity};
       cursor: not-allowed;
+    }
+    ${ChoiceInput}:disabled + ${ControlBox} {
+      opacity: 1;
     }
   `}
 `;
 
-/** 설명이 붙을 수 있는 큰 선택지: kit Option 카드 + Control. */
+/** 설명이 붙을 수 있는 큰 선택지: kit ChoiceItem. */
 export function OptionCard({
   title,
   description,

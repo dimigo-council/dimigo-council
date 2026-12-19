@@ -25,7 +25,7 @@ export const SurveyCardRoot = styled.article<{ $plain?: boolean }>`
         height: 100%;
         padding: ${t.spacing[550]};
         border: 1px solid ${t.colors.core.outline};
-        border-radius: ${t.radius.m};
+        border-radius: ${t.radius.l};
         background: ${t.colors.background.primary};
       `
     }
@@ -46,46 +46,6 @@ export const SurveyCardIntro = styled.p`
     flex: 1;
     margin: 0;
     color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-export const SurveyRate = styled.div`
-  ${({ theme: t }) => css`
-    display: grid;
-    gap: ${t.spacing[200]};
-  `}
-`;
-
-export const SurveyRateHead = styled.div`
-  ${({ theme: t }) => css`
-    ${t.text.footnoteRegular}
-    display: flex;
-    justify-content: space-between;
-    color: ${t.colors.core.glyph.tertiary};
-
-    > strong {
-      ${t.text.footnoteStrong}
-      color: ${t.colors.core.glyph.primary};
-    }
-  `}
-`;
-
-export const SurveyRateTrack = styled.div`
-  ${({ theme: t }) => css`
-    height: 6px;
-    overflow: hidden;
-    border-radius: ${t.radius.circle};
-    background: ${t.colors.components.fill.secondary};
-  `}
-`;
-
-export const SurveyRateBar = styled.div<{ $closed: boolean }>`
-  ${({ theme: t, $closed }) => css`
-    height: 100%;
-    border-radius: inherit;
-    background: ${
-      $closed ? t.colors.components.fill.tertiary : t.colors.core.status.accent
-    };
   `}
 `;
 
@@ -117,7 +77,7 @@ export const SurveyInquiryCta = styled.section`
     gap: ${t.spacing[500]};
     padding: ${t.spacing[600]} ${t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
 
     h2 {
@@ -143,7 +103,7 @@ export const SurveySheet = styled.form`
     gap: ${t.spacing[500]};
     padding: ${t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
 
     @media (max-width: 600px) {
@@ -156,7 +116,7 @@ export const SurveyMeta = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -206,7 +166,7 @@ export const QuestionError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.status.negative};
+    color: ${t.colors.core.onTranslucent.negative};
   `}
 `;
 

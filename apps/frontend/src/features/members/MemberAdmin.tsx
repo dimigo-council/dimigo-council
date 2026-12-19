@@ -6,7 +6,13 @@ import {
   useSearchParams,
 } from 'react-router';
 import { useSession } from '../../app/session.ts';
-import { Badge, Button, Input, TextButton } from '../../dimi-ui-kit/index.ts';
+import {
+  Badge,
+  Banner,
+  Button,
+  Input,
+  TextButton,
+} from '../../dimi-ui-kit/index.ts';
 import { iconSearch } from '../../dimi-ui-kit/icons';
 import {
   CardTitle,
@@ -18,7 +24,6 @@ import {
   ListRowMeta,
   ListRowTitle,
   ListRowActions,
-  Notice,
   PersonAvatar,
   Select,
   Tabs,
@@ -71,9 +76,9 @@ function useAction(fallback: string) {
 function ErrorNotice({ error }: { error: string }) {
   if (!error) return null;
   return (
-    <Notice tone="warn" role="alert">
+    <Banner theme="negative" role="alert">
       {error}
-    </Notice>
+    </Banner>
   );
 }
 
@@ -266,7 +271,7 @@ function PeopleView({
                     {user.id === session.id && <Badge size="small">나</Badge>}
                     {user.isAdmin && <Badge size="small">관리자</Badge>}
                     {scope === 'all' && user.isStudentCouncil && (
-                      <Badge size="small" theme="solid">
+                      <Badge size="small" theme="info">
                         학생회
                       </Badge>
                     )}
@@ -399,7 +404,7 @@ function MemberPanel({
         <S.SectionTitle id="council-title">학생회</S.SectionTitle>
         {user.isStudentCouncil ? (
           confirmRevoke ? (
-            <Notice tone="warn" role="alert">
+            <Banner theme="warning" role="alert">
               {user.name}님을 학생회에서 빼면{' '}
               {user.department
                 ? `${user.department.name} 소속도 함께 지워져요.`
@@ -418,7 +423,7 @@ function MemberPanel({
                   학생회에서 빼기
                 </Button>
               </S.ConfirmActions>
-            </Notice>
+            </Banner>
           ) : (
             <S.Actions>
               <S.SectionText>학생회 화면을 쓸 수 있어요.</S.SectionText>
@@ -445,10 +450,10 @@ function MemberPanel({
           </S.Actions>
         )}
         <ErrorNotice error={council.error} />
-        <Notice tone="neutral">
+        <Banner>
           학생회 권한은 15분 안에 그 사람 화면에 반영돼요.
           {user.isAdmin && ' 관리자 권한은 여기서 바꿀 수 없어요.'}
-        </Notice>
+        </Banner>
       </S.Section>
 
       {user.isStudentCouncil && (
@@ -704,7 +709,7 @@ function DepartmentItem({
         </ListRowActions>
       )}
       {mode === 'delete' && (
-        <Notice tone="warn" role="alert">
+        <Banner theme="warning" role="alert">
           ‘{department.name}’ 부서를 삭제할까요?{' '}
           {members.length > 0 &&
             `구성원 ${members.length}명의 부서 배정이 풀리고, `}
@@ -724,7 +729,7 @@ function DepartmentItem({
               삭제
             </Button>
           </S.ConfirmActions>
-        </Notice>
+        </Banner>
       )}
       <ErrorNotice error={action.error} />
     </S.DepartmentRow>

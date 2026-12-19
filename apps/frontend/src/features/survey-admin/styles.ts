@@ -1,6 +1,6 @@
 /* 학생회 설문: 설문 만들기 · 설문 결과 (Figma 학생회 / 설문) */
 import styled, { css } from 'styled-components';
-import { chipStyles, InputBox } from '../../dimi-ui-kit/index.ts';
+import { InputBox } from '../../dimi-ui-kit/index.ts';
 
 /**
  * 흰 카드. Figma 문항 편집·설문 결과 카드는 안쪽 32, 설문 설정은 28.
@@ -14,7 +14,7 @@ export const Sheet = styled.section<{ $compact?: boolean }>`
     min-width: 0;
     padding: ${$compact ? t.spacing[600] : t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
 
     h2 {
@@ -58,7 +58,7 @@ export const Field = styled.div`
       color: ${t.colors.core.glyph.primary};
     }
     > p {
-      ${t.text.paragraphLarge}
+      ${t.text.footnoteRegular}
       margin: 0;
       color: ${t.colors.core.glyph.secondary};
     }
@@ -86,7 +86,7 @@ export const QuestionBlock = styled.fieldset`
     margin: 0;
     padding: ${t.spacing[500]};
     border: 0;
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.secondary};
   `}
 `;
@@ -101,20 +101,6 @@ export const QuestionHead = styled.div`
       flex: 1;
       min-width: 0;
     }
-  `}
-`;
-
-/** 문항 형식 고르기: kit Chip(Outlined) 모양의 select */
-export const TypeSelect = styled.select`
-  ${({ theme: t }) => css`
-    ${chipStyles(t, { theme: 'outlined' })}
-    flex: none;
-    padding: ${t.spacing[150]} ${t.spacing[300]};
-    border: 0;
-    font-family: ${t.font.family};
-    ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.secondary};
-    cursor: pointer;
   `}
 `;
 
@@ -140,7 +126,7 @@ export const AnswerPreview = styled.div`
     border-radius: ${t.radius.m};
     background: ${t.colors.components.fill.primary};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -184,7 +170,7 @@ export const FormError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.status.negative};
+    color: ${t.colors.core.onTranslucent.negative};
   `}
 `;
 
@@ -210,12 +196,12 @@ export const Stats = styled.dl`
       display: grid;
       gap: ${t.spacing[200]};
       padding: ${t.spacing[500]};
-      border-radius: ${t.radius.m};
+      border-radius: ${t.radius.l};
       background: ${t.colors.background.secondary};
     }
     dt {
       ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
       ${t.text.headlineStrong}
@@ -264,13 +250,13 @@ export const ResultBar = styled.span`
     display: block;
     height: 12px;
     overflow: hidden;
-    border-radius: ${t.radius.m};
-    background: ${t.colors.background.secondary};
+    border-radius: ${t.radius.circle};
+    background: ${t.colors.components.translucent.primary};
 
     > span {
       display: block;
       height: 100%;
-      border-radius: ${t.radius.s};
+      border-radius: inherit;
       background: ${t.colors.core.status.accent};
     }
   `}
@@ -303,7 +289,7 @@ export const Empty = styled.p`
   ${({ theme: t }) => css`
     ${t.text.calloutRegular}
     margin: 0;
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

@@ -5,13 +5,15 @@ import {
   useRevalidator,
   type LoaderFunctionArgs,
 } from 'react-router';
-import { Timeline } from '../../components/intranet/Timeline.tsx';
 import {
   Badge,
   Button,
+  DateTimeInput,
+  Dropdown,
   Icon,
   Input,
   type KitIcon,
+  Timeline,
 } from '../../dimi-ui-kit/index.ts';
 import {
   iconArticle,
@@ -30,12 +32,11 @@ import {
   CardHead,
   CardTitle,
   ControlMark,
-  SelectControl,
   statusTone,
   TwoColumn,
   VisuallyHidden,
 } from '../../components/ui/index.ts';
-import { formatFullDate } from '../../lib/date.ts';
+import { formatShortDate, formatFullDate } from '../../lib/date.ts';
 import { listActivities } from '../activities/api.ts';
 import { activityNo } from '../activities/format.ts';
 import * as A from '../activities/styles.ts';
@@ -158,8 +159,8 @@ function TaskDetail({
           <Timeline
             items={task.logs.map((log, index) => ({
               id: log.id,
-              at: log.at,
-              kind: log.label,
+              date: <time dateTime={log.at}>{formatShortDate(log.at)}</time>,
+              badge: log.label,
               title: log.text,
               state: index === lastIndex ? 'current' : 'done',
             }))}
@@ -262,7 +263,7 @@ function LogForm({ task }: { task: Task }) {
 
   return (
     <S.LogForm onSubmit={onSubmit} aria-label="기록 추가">
-      <SelectControl
+      <Dropdown
         aria-label="상태"
         value={status}
         onChange={(event) => {
@@ -273,7 +274,7 @@ function LogForm({ task }: { task: Task }) {
         {taskStatuses.map((item) => (
           <option key={item}>{item}</option>
         ))}
-      </SelectControl>
+      </Dropdown>
       <Input
         aria-label="바뀐 내용"
         placeholder="바뀐 내용을 한 줄로 적어 주세요"
@@ -387,7 +388,7 @@ function EditForm({
             'edit-activity',
             iconLink,
             '활동',
-            <SelectControl
+            <Dropdown
               id="edit-activity"
               value={activityId}
               onChange={(event) => setActivityId(event.target.value)}
@@ -398,7 +399,7 @@ function EditForm({
                   {activityNo(item.id)} · {item.title}
                 </option>
               ))}
-            </SelectControl>,
+            </Dropdown>,
           )}
         </S.EditRow>
         {error && <S.EditError role="alert">{error}</S.EditError>}
@@ -407,7 +408,7 @@ function EditForm({
             'edit-department',
             iconGroups,
             '담당 부서',
-            <SelectControl
+            <Dropdown
               id="edit-department"
               value={department}
               onChange={(event) => setDepartment(event.target.value)}
@@ -416,13 +417,13 @@ function EditForm({
               {departments.map((item) => (
                 <option key={item}>{item}</option>
               ))}
-            </SelectControl>,
+            </Dropdown>,
           )}
           {inline(
             'edit-assignee',
             iconPerson,
             '담당자',
-            <SelectControl
+            <Dropdown
               id="edit-assignee"
               value={assignee}
               onChange={(event) => setAssignee(event.target.value)}
@@ -433,7 +434,7 @@ function EditForm({
                   {member.name}
                 </option>
               ))}
-            </SelectControl>,
+            </Dropdown>,
           )}
           {inline(
             'edit-assigner',
@@ -452,23 +453,17 @@ function EditForm({
             'edit-start',
             iconCalendarToday,
             '시작',
-            <Input
-              id="edit-start"
-              type="date"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />,
+            <DateTimeInput id="edit-start" value={start} onChange={setStart} />,
           )}
           {inline(
             'edit-due',
             iconCalendarToday,
             '마감',
-            <Input
+            <DateTimeInput
               id="edit-due"
-              type="date"
               min={start}
               value={due}
-              onChange={(event) => setDue(event.target.value)}
+              onChange={setDue}
             />,
           )}
         </S.EditRow>

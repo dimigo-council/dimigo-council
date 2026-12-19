@@ -44,7 +44,7 @@ const Chevron = styled.span`
 const DateText = styled.span`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

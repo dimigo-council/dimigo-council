@@ -5,13 +5,20 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
-import { Button, Input, Option, TextButton } from '../../dimi-ui-kit/index.ts';
+import {
+  Button,
+  DateTimeInput,
+  Dropdown,
+  Input,
+  Option,
+  TextButton,
+} from '../../dimi-ui-kit/index.ts';
 import {
   Breadcrumbs,
   ButtonLink,
+  ChipSelect,
   ControlMark,
   OptionCard,
-  SelectControl,
 } from '../../components/ui/index.ts';
 import { ApiError, errorMessage } from '../../lib/api.ts';
 import { listActivities } from '../activities/api.ts';
@@ -225,7 +232,7 @@ function SurveyEditor({
           </S.Field>
           <S.Field>
             <label htmlFor="survey-activity">연결 활동</label>
-            <SelectControl
+            <Dropdown
               id="survey-activity"
               aria-describedby="survey-activity-hint"
               value={draft.activity?.id ?? ''}
@@ -245,7 +252,7 @@ function SurveyEditor({
                   활동 {activityNo(activity.id)} · {activity.title}
                 </option>
               ))}
-            </SelectControl>
+            </Dropdown>
             <p id="survey-activity-hint">
               연결할 활동을 선택해야 설문을 게시할 수 있어요.
             </p>
@@ -262,26 +269,24 @@ function SurveyEditor({
             <h2 id="survey-settings-title">설문 설정</h2>
             <S.Field>
               <label htmlFor="survey-opens">시작일</label>
-              <Input
+              <DateTimeInput
                 id="survey-opens"
-                type="date"
                 value={toDateInput(draft.opensAt)}
                 disabled={readOnly}
-                onChange={(event) =>
-                  update({ opensAt: fromDateInput(event.target.value, 'open') })
+                onChange={(value) =>
+                  update({ opensAt: fromDateInput(value, 'open') })
                 }
               />
             </S.Field>
             <S.Field>
               <label htmlFor="survey-closes">마감일</label>
-              <Input
+              <DateTimeInput
                 id="survey-closes"
-                type="date"
                 value={toDateInput(draft.closesAt)}
                 disabled={readOnly}
-                onChange={(event) =>
+                onChange={(value) =>
                   update({
-                    closesAt: fromDateInput(event.target.value, 'close'),
+                    closesAt: fromDateInput(value, 'close'),
                   })
                 }
               />
@@ -456,7 +461,7 @@ function QuestionEditor({
             onChange({ ...question, title: event.target.value })
           }
         />
-        <S.TypeSelect
+        <ChipSelect
           aria-label={`문항 ${number} 형식`}
           value={question.type}
           onChange={(event) =>
@@ -470,7 +475,7 @@ function QuestionEditor({
               {questionTypeLabel[type]}
             </option>
           ))}
-        </S.TypeSelect>
+        </ChipSelect>
       </S.QuestionHead>
 
       {hasChoices(question) &&

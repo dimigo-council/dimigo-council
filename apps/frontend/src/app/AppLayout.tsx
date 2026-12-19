@@ -8,7 +8,14 @@ import {
 } from 'react-router';
 import styled, { css } from 'styled-components';
 import { ButtonLink, PersonAvatar } from '../components/ui/index.ts';
-import { IconButton, Icon } from '../dimi-ui-kit/index.ts';
+import {
+  Icon,
+  IconButton,
+  interactive,
+  menuItemStyles,
+  menuStyles,
+  textButtonStyles,
+} from '../dimi-ui-kit/index.ts';
 import { BrandLogo } from './BrandMark.tsx';
 import {
   iconKeyboardArrowDown,
@@ -71,7 +78,7 @@ const Gnb = styled.header`
     position: sticky;
     top: 0;
     z-index: 5;
-    border-bottom: 1px solid ${t.colors.core.outline};
+    border-bottom: 1px solid ${t.colors.core.line};
     background: ${t.colors.background.primary};
 
     @media print {
@@ -110,8 +117,12 @@ const Brand = styled(Link)`
 
 const GnbNav = styled.nav`
   display: flex;
+  align-items: center;
   align-self: stretch;
   gap: ${({ theme }) => theme.spacing[700]};
+  /* 메뉴의 Interaction 영역은 글자보다 4px 넓다 */
+  margin-inline: -4px;
+  padding-inline: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 
@@ -127,24 +138,11 @@ const GnbNav = styled.nav`
 
 const GnbLink = styled(NavLink)`
   ${({ theme: t }) => css`
-    ${t.text.bodyRegular}
-    display: inline-flex;
+    ${textButtonStyles(t, { size: 'large' })}
     flex: none;
-    align-items: center;
-    color: ${t.colors.core.glyph.primary};
-    text-decoration: none;
-    white-space: nowrap;
 
-    &:hover {
-      color: ${t.colors.core.status.accent};
-    }
     &[aria-current='page'] {
-      ${t.text.bodyStrong}
-      color: ${t.colors.core.status.accent};
-    }
-    &:focus-visible {
-      outline: 2px solid ${t.colors.core.status.accent};
-      outline-offset: -2px;
+      color: ${t.colors.core.onTranslucent.accent};
     }
   `}
 `;
@@ -168,15 +166,11 @@ const GnbSeparator = styled.span`
   background: ${({ theme }) => theme.colors.core.line};
 `;
 
-/** Figma TopNav의 검색·알림. 검색은 kit IconButton Badged에서 점을 숨긴 모양이다. */
+/** Figma TopNav의 검색·알림 */
 const GnbIcons = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[200]};
-
-  > button:first-child > span {
-    display: none;
-  }
 `;
 
 const Profile = styled.details`
@@ -212,8 +206,8 @@ const ProfileText = styled.span`
       ${t.text.calloutStrong}
     }
     > span {
-      ${t.text.footnoteWeak}
-      color: ${t.colors.core.glyph.tertiary};
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
     }
 
     ${narrow} {
@@ -227,29 +221,15 @@ const ProfileMenu = styled.div`
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
+    z-index: 1;
     display: grid;
-    min-width: 180px;
-    padding: ${t.spacing[200]};
-    border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.l};
-    background: ${t.colors.background.primary};
-    box-shadow: 0 8px 24px ${t.colors.core.shadow};
+    min-width: 200px;
+    ${menuStyles(t)}
 
     > a,
     > button {
-      ${t.text.calloutRegular}
-      padding: ${t.spacing[200]} ${t.spacing[300]};
-      border: 0;
-      border-radius: ${t.radius.s};
-      background: none;
-      color: ${t.colors.core.glyph.primary};
-      text-align: left;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    > a:hover,
-    > button:hover {
-      background: ${t.colors.components.interaction.hover};
+      ${interactive(t)}
+      ${menuItemStyles(t)}
     }
   `}
 `;
@@ -349,7 +329,7 @@ const FooterInfo = styled.div`
       margin: 0;
     }
     p:last-child {
-      color: ${t.colors.core.glyph.tertiary};
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -393,7 +373,7 @@ const FooterBottom = styled.div`
     align-items: center;
     justify-content: space-between;
     gap: ${t.spacing[300]};
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
 
     > nav {
       display: flex;
@@ -479,7 +459,7 @@ function ProfileButton({ mode }: { mode: 'student' | 'council' }) {
             {mode === 'council' ? session.councilRole : session.affiliation}
           </span>
         </ProfileText>
-        <Icon icon={iconKeyboardArrowDown} size={20} />
+        <Icon icon={iconKeyboardArrowDown} size={24} />
       </summary>
       <ProfileMenu>
         {session.isCouncil &&
@@ -540,13 +520,14 @@ export function AppLayout({ mode }: { mode: AppMode }) {
                   <IconButton
                     icon={iconSearch}
                     label="검색 (준비 중)"
-                    theme="badged"
+                    theme="plain"
                     title="준비 중"
                   />
                   <IconButton
                     icon={iconNotifications}
                     label="알림 (준비 중)"
-                    theme="badged"
+                    theme="plain"
+                    badge="dot"
                     title="준비 중"
                   />
                 </GnbIcons>

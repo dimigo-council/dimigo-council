@@ -13,7 +13,7 @@ export const AuthCard = styled.section`
     width: min(100%, 440px);
     padding: ${t.spacing[800]} ${t.spacing[550]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.xl};
     background: ${t.colors.background.primary};
   `}
 `;
@@ -115,6 +115,6 @@ export const AuthError = styled.p`
     ${t.text.footnoteRegular}
     margin: 0;
     padding: 0 ${t.spacing[400]};
-    color: ${t.colors.core.status.negative};
+    color: ${t.colors.core.onTranslucent.negative};
   `}
 `;

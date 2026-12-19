@@ -1,4 +1,4 @@
-import { Badge, Button } from '../../dimi-ui-kit/index.ts';
+import { Badge, Button, ProgressBar } from '../../dimi-ui-kit/index.ts';
 import { ButtonLink, TextButtonLink } from '../../components/ui/index.ts';
 import { daysLeft, formatDday, participation } from './format.ts';
 import type { SurveySummary } from './types.ts';
@@ -40,24 +40,12 @@ export function SurveyCard({
         {survey.title}
       </S.SurveyCardTitle>
       <S.SurveyCardIntro>{survey.intro}</S.SurveyCardIntro>
-      <S.SurveyRate>
-        <S.SurveyRateHead>
-          <span>참여율</span>
-          <strong>{rate}%</strong>
-        </S.SurveyRateHead>
-        <S.SurveyRateTrack
-          role="progressbar"
-          aria-label={`${survey.title} 참여율`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={rate}
-        >
-          <S.SurveyRateBar
-            $closed={survey.isClosed}
-            style={{ width: `${rate}%` }}
-          />
-        </S.SurveyRateTrack>
-      </S.SurveyRate>
+      <ProgressBar
+        direction="column"
+        label="참여율"
+        aria-label={`${survey.title} 참여율`}
+        value={rate}
+      />
       {survey.isClosed ? (
         resultsTo ? (
           <ButtonLink fullWidth to={resultsTo}>

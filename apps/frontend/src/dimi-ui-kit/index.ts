@@ -1,6 +1,6 @@
 /**
  * DIMI UI KIT for React — theme, text styles, icons, brand marks, atoms and molecules,
- * copied from the kit's Figma file (uZ34cJKP9YvpxDijYhRiSZ). Styled with styled-components.
+ * copied from the kit's Figma file (wCj7sYTqdRcF8znZ3l0dEn). Styled with styled-components.
  *
  * Wrap the app once:
  *   <KitThemeProvider>
@@ -18,7 +18,6 @@ export {
   type KitTheme,
   type KitMode,
   type KitColors,
-  type KitTextScale,
   type KitTextStyle,
 } from './theme';
 export {
@@ -90,6 +89,8 @@ export {
   Divider,
   Option,
   OptionRoot,
+  pickCardStyles,
+  pickedCardStyles,
   Segment,
   SegmentRoot,
   segmentStyles,
@@ -101,29 +102,68 @@ export {
   type SegmentProps,
 } from './Misc';
 export {
-  NavigationBar,
   SegmentedControl,
   segmentedTrackStyles,
   OptionPicker,
+  ChoiceItem,
   InputField,
   InputFieldDouble,
-  Toast,
-  Header,
+  RequiredMark,
+  PageHeader,
   SectionHeader,
-  ValueList,
-  ItemList,
+  ValueItem,
+  ListItem,
+  SkeletonBar,
   ButtonGroup,
-  ActionButton,
-  type NavigationBarProps,
   type SegmentedControlProps,
   type OptionPickerProps,
+  type ChoiceItemProps,
   type InputFieldProps,
   type InputFieldDoubleProps,
-  type ToastProps,
-  type HeaderProps,
+  type PageHeaderProps,
   type SectionHeaderProps,
-  type ValueListProps,
-  type ItemListProps,
+  type ValueItemProps,
+  type ListItemProps,
   type ButtonGroupProps,
-  type ActionButtonProps,
 } from './Molecules';
+export {
+  Menu,
+  MenuItem,
+  Dropdown,
+  DropdownBox,
+  menuStyles,
+  menuItemStyles,
+  selectArrowStyles,
+  selectPickerStyles,
+  type MenuItemProps,
+  type DropdownProps,
+} from './Dropdown';
+export {
+  Calendar,
+  TimePicker,
+  DateTimeInput,
+  type CalendarProps,
+  type DateRange,
+  type TimePickerProps,
+  type DateTimeInputProps,
+} from './DateTime';
+export { Slider, type SliderProps } from './Slider';
+export {
+  ProgressBar,
+  Timeline,
+  Stepper,
+  Breadcrumb,
+  type ProgressState,
+  type ProgressBarProps,
+  type TimelineItem,
+  type StepperItem,
+  type BreadcrumbItem,
+} from './Progress';
+export {
+  Toast,
+  Banner,
+  Modal,
+  type ToastProps,
+  type BannerProps,
+  type ModalProps,
+} from './Feedback';

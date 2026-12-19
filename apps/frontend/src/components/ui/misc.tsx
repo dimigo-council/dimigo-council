@@ -17,30 +17,30 @@ export type StatusTone = NonNullable<BadgeProps['theme']>;
 
 /**
  * 도메인 상태 → kit Badge 테마 (Figma 기준).
- * grayscale: 기다리는 상태, accent(분홍): 진행·답변, solid(파랑): 끝난 상태, negative: 보류·반려.
+ * grayscale: 기다리는 상태, accent(분홍): 진행·답변, info(파랑): 끝난 상태, negative: 보류·반려.
  */
 export const statusTone = {
   activity: {
     '검토 중': 'grayscale',
     '추진 중': 'accent',
-    완료: 'solid',
+    완료: 'info',
     보류: 'negative',
   },
   inquiry: {
     접수: 'grayscale',
     '답변 완료': 'accent',
-    '처리 완료': 'solid',
+    '처리 완료': 'info',
     반려: 'negative',
   },
   task: {
     예정됨: 'grayscale',
     '진행 중': 'accent',
-    '검토 요청': 'solid',
-    완료: 'solid',
+    '검토 요청': 'info',
+    완료: 'info',
   },
   survey: {
     '작성 중': 'grayscale',
-    '진행 중': 'solid',
+    '진행 중': 'info',
     예약: 'accent',
     마감: 'grayscale',
   },
@@ -48,14 +48,14 @@ export const statusTone = {
 
 export interface CountProps extends HTMLAttributes<HTMLSpanElement> {
   value: number;
-  /** 처리할 일이 쌓였음을 알리는 채워진 숫자 (kit IconButton BadgedText의 숫자 방울) */
+  /** 처리할 일이 쌓였음을 알리는 채워진 숫자 (kit IconButton의 숫자 배지) */
   alert?: boolean;
 }
 
 /** 숫자 글자 (Count의 모양). 선택자로도 쓴다 (`${CountText}`). */
 export const CountText = styled.span<{ $alert?: boolean }>`
   ${({ theme: t, $alert }) => css`
-    color: ${t.colors.core.glyph.tertiary};
+    color: ${t.colors.core.glyph.secondary};
     font-size: ${t.font.size.footnote};
     font-weight: ${t.font.weight.weak};
     font-variant-numeric: tabular-nums;
@@ -68,7 +68,7 @@ export const CountText = styled.span<{ $alert?: boolean }>`
         height: 18px;
         padding: 0 ${t.spacing[100]};
         border-radius: ${t.radius.circle};
-        background: ${t.colors.core.status.accent};
+        background: ${t.colors.components.fill.accent};
         color: ${t.colors.core.onColor.primary};
         font-size: ${t.font.size.caption};
         line-height: ${t.font.lineHeight.caption};
@@ -183,6 +183,6 @@ export function TextButtonLink({
   size = 'medium',
   theme = 'grayscale',
   ...rest
-}: Omit<TextButtonLook, 'weight'> & LinkProps) {
+}: TextButtonLook & LinkProps) {
   return <TextButtonLinkRoot $size={size} $theme={theme} {...rest} />;
 }
