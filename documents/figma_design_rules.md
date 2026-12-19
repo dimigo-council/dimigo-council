@@ -155,8 +155,8 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - One `Title` per screen (the page title). `Headline` for section headings. `Body` for content. `Footnote`/`Caption` for meta (dates, counts, helper text).
 - Hierarchy comes from **Strong / Regular / Weak**, not from extra sizes or colors.
 - Text color: `Core/Glyph/Primary` for main text, `Core/Glyph/Secondary` for supporting text, placeholders and helper text. `Core/Glyph/Tertiary` and `Core/Glyph/Quaternary` are too faint for text in light mode. Keep them for icons. Don't use the accent color for plain text.
-  - Exception: the newest date on 활동/업무 timelines may use `Core/OnTranslucent/Accent`.
-  - Required-field asterisks (`*`) use `Core/OnTranslucent/Negative`.
+  - Exception: the newest date on 활동/업무 timelines may use `Core/Glyph/Accent`.
+  - Required-field asterisks (`*`) and error text under inputs use `Core/Glyph/Negative`.
 - Long text uses `Paragraph/*`, not `Body/*`.
 
 ---
@@ -166,8 +166,12 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - Surfaces: `Background/Primary` for the page, `Background/Secondary` and `Background/Tertiary` for raised or grouped areas. Use `Components/Fill/Primary`, `Secondary` and `Tertiary` for subtle component fills, not new grays.
 - One accent action per view. Everything else is neutral.
 - State colors (`Core/Status/Positive`, `Warning`, `Negative`, `Info`) only for state, never as decoration. Tinted backgrounds use `Core/Status/Translucent/*`, and text and icons on them use the matching `Core/OnTranslucent/*`.
+- Pick accent and negative text colors by what is behind them:
+  - Directly on a page or card background: `Core/Glyph/Accent`, `Core/Glyph/Negative` (e.g. `TextButton`, the current page in `TopNav`).
+  - On a `Core/Status/Translucent/*` tint: `Core/OnTranslucent/*` (e.g. `Badge`, `Chip`). These are one step darker in light mode because the tint lowers contrast, so they look too dark on white.
 - The checked star in `IconToggle` uses `Core/Status/Warning`, which is faint on white. That is allowed because the filled shape also shows the state.
-- Text needs a contrast of at least **4.5:1** in both modes. Disabled text is exempt.
+- Text needs a contrast of at least **4.5:1** in both modes. Disabled text is exempt. This comes from WCAG 2.2 level AA (1.4.3). WCAG allows 3:1 for large text (24px, or about 18.7px bold), but we use 4.5:1 for all sizes.
+- Icons and control outlines that carry meaning need at least **3:1** (WCAG 1.4.11).
   - Exception: white text on `Core/Status/Accent` (large and medium primary accent button, selected date, month, year or clock number) is 3.9:1, to keep the brand color. Keep that text at **14 or larger**. Smaller white text uses the darker `Components/Fill/Accent` (small primary accent button, selected accent chip).
 
 ---
