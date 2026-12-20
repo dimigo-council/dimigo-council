@@ -33,7 +33,7 @@ interface CouncilHome {
   };
 }
 
-/** 학생회 홈 (HOM-05~09). 숫자는 서버가 세고, 목록은 목록 API에서 받는다. */
+/** 학생회 홈 (HOM-02, 03, 05~07). 숫자는 서버가 세고, 목록은 목록 API에서 받는다. */
 export async function councilHomeLoader() {
   const [home, activities, surveys, myTasks] = await Promise.all([
     api<CouncilHome>('/home/council'),

@@ -22,7 +22,7 @@ type Filter = (typeof filters)[number];
 
 /**
  * 홈·랜딩의 "활동 추진 현황": 전체 · 검토 중 · 추진 중 · 완료와 "더보기".
- * 보류 상태의 활동은 보여주지 않는다 (기능 명세서 LND-03, HOM-02).
+ * 보류 상태의 활동은 보여주지 않는다 (기능 명세서 LND-02, HOM-02).
  */
 export function ActivityStatusCard({
   activities,

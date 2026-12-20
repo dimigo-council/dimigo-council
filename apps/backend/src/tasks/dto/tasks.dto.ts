@@ -10,7 +10,7 @@ export const taskListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(taskStatuses).optional(),
   activityId: queryRowId.optional(),
   departmentId: queryRowId.optional(),
-  /** HOM-09 나의 업무: tasks assigned to the viewer. */
+  /** HOM-07 나의 업무: tasks assigned to the viewer. */
   mine: queryBoolean.optional(),
 });
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;

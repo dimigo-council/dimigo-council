@@ -47,7 +47,7 @@ export const activityListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(activityStatuses).optional(),
   scope: z.enum(activityScopes).optional(),
   departmentId: queryRowId.optional(),
-  /** LND-03, HOM-02: home and landing lists leave out 보류 activities. */
+  /** LND-02, HOM-02: home and landing lists leave out 보류 activities. */
   hideOnHold: queryBoolean.optional(),
   search: z.string().trim().min(1).max(80).optional(),
 });

@@ -234,7 +234,7 @@ export class ActivitiesService {
     );
   }
 
-  /** LND-03: signed-out visitors see 전체 공개 activities except 보류, without 담당자 names. */
+  /** LND-02: signed-out visitors see 전체 공개 activities except 보류, without 담당자 names. */
   listForLanding(query: LandingQuery) {
     return this.listWhere(
       and(

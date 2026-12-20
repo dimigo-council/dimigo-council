@@ -117,7 +117,7 @@ export class TasksService {
     }));
   }
 
-  /** TSK-R1 업무 보드 and HOM-09 나의 업무, ordered by due date. */
+  /** TSK-R1 업무 보드 and HOM-07 나의 업무, ordered by due date. */
   async list(viewer: Viewer, query: TaskListQuery): Promise<Page<TaskSummary>> {
     const where: SQL | undefined = and(
       query.status ? eq(tasks.status, query.status) : undefined,

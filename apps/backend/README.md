@@ -74,7 +74,7 @@ Students see only `전체 공개` activities; `학생회` activities return 404 
 
 | Route | Who | Purpose |
 | --- | --- | --- |
-| `GET /activities/landing` | Public | Landing list (LND-03): `전체 공개` activities except `보류`, without 담당자 names. Filter with `status`. |
+| `GET /activities/landing` | Public | Landing list (LND-02): `전체 공개` activities except `보류`, without 담당자 names. Filter with `status`. |
 | `GET /activities` | Signed in | List activities. Filter with `status`, `scope`, `departmentId`, `search`, and `hideOnHold=true` for home lists (HOM-02). |
 | `GET /activities/:id` | Signed in | Detail with 활동 계획서 (`plan`), 추진 이력 (`history`), linked inquiries, surveys and tasks, and `canChangeScope`. |
 | `POST /activities` | Council | Create with `{ title, description, scope, status, departmentId, ownerId, firstRecord, inquiryIds, plan }`. The 담당자 defaults to the creator. Clears the creator's draft. |
