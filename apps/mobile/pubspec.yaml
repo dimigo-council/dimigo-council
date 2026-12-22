@@ -1,0 +1,45 @@
+name: dimigo_council
+description: "디미고 학생회 모바일 앱"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  http: ^1.7.0
+  go_router: ^18.2.1
+  flutter_svg: ^2.6.0
+  flutter_secure_storage: ^11.2.0
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  # 2.7부터는 Windows에서 테스트할 때 Visual Studio C++ 컴파일러가 있어야 한다.
+  pdfrx: 2.6.6
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/
+    - assets/records/
+    - assets/fonts/LICENSE.txt
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
