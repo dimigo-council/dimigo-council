@@ -8,8 +8,8 @@ import {
   Param,
   Patch,
   Post,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
 import { AdminOnly } from '#/auth/session.guard';
 import { departmentDtoSchema, type DepartmentDto } from '../dto/members.dto.ts';
@@ -28,10 +28,7 @@ export class DepartmentsController {
   @AdminOnly()
   @Post('/')
   create(
-    @Body({
-      schema: departmentDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(departmentDtoSchema))
     body: DepartmentDto,
   ) {
     return this.departments.create(body.name);
@@ -41,10 +38,7 @@ export class DepartmentsController {
   @Patch('/:id')
   rename(
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: departmentDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(departmentDtoSchema))
     body: DepartmentDto,
   ) {
     return this.departments.rename(id, body.name);

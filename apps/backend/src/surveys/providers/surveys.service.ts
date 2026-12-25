@@ -14,16 +14,12 @@ import {
   gt,
   inArray,
   isNotNull,
-  isNull,
   lte,
   or,
   sql,
   type SQL,
 } from 'drizzle-orm';
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  pgErrorCode,
-} from '#/common/database-errors';
+import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { daysUntil } from '#/common/dates';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import {
@@ -34,7 +30,7 @@ import {
   type PersonRef,
 } from '#/common/people';
 import { isCouncil, type Viewer } from '#/common/viewer';
-import { DatabaseService } from '#/db/database.service';
+import { DatabaseService, type Db } from '#/db/database.service';
 import {
   activities,
   departmentMembers,
@@ -50,6 +46,7 @@ import type {
   SurveyListQuery,
   SurveyResponseDto,
 } from '../dto/surveys.dto.ts';
+import { openSurveys, visibleSurveys } from '../surveys.filters.ts';
 import {
   audienceLabel,
   checkAnswers,
@@ -64,7 +61,6 @@ import {
   type SurveyStatus,
 } from '../surveys.policy.ts';
 
-type Db = DatabaseService['db'];
 type SurveyRow = typeof surveys.$inferSelect;
 type TargetGroups = {
   grade: number | null;
@@ -137,15 +133,6 @@ export class SurveysService {
     return this.database.db;
   }
 
-  /** Students see published surveys from their 시작일 on. */
-  private visibility(viewer: Viewer): SQL | undefined {
-    if (isCouncil(viewer)) return undefined;
-    return and(
-      eq(surveys.stage, 'published'),
-      lte(surveys.opensAt, new Date()),
-    );
-  }
-
   private statusFilter(status: SurveyListQuery['status']): SQL | undefined {
     const now = new Date();
     switch (status) {
@@ -154,12 +141,7 @@ export class SurveysService {
       case '예정':
         return and(eq(surveys.stage, 'published'), gt(surveys.opensAt, now));
       case '진행 중':
-        return and(
-          eq(surveys.stage, 'published'),
-          lte(surveys.opensAt, now),
-          isNull(surveys.closedAt),
-          gt(surveys.closesAt, now),
-        );
+        return openSurveys(now);
       case '마감':
         return and(
           eq(surveys.stage, 'published'),
@@ -280,7 +262,7 @@ export class SurveysService {
     viewer: Viewer,
     query: SurveyListQuery,
   ): Promise<Page<SurveySummary>> {
-    const where = and(this.visibility(viewer), this.statusFilter(query.status));
+    const where = and(visibleSurveys(viewer), this.statusFilter(query.status));
     const rows = await this.db
       .select()
       .from(surveys)
@@ -313,7 +295,7 @@ export class SurveysService {
     const [row] = await this.db
       .select()
       .from(surveys)
-      .where(and(eq(surveys.id, id), this.visibility(viewer)))
+      .where(and(eq(surveys.id, id), visibleSurveys(viewer)))
       .limit(1);
     if (!row) throw new NotFoundException('Survey not found');
     return row;
@@ -356,9 +338,11 @@ export class SurveysService {
   }
 
   private mapError(error: unknown) {
-    return pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION
-      ? new BadRequestException('Linked activity or department not found')
-      : error;
+    return mapPgError(
+      error,
+      PG_FOREIGN_KEY_VIOLATION,
+      new BadRequestException('Linked activity or department not found'),
+    );
   }
 
   /** SRV-C1, SRV-C2: every new survey starts as a draft. The department defaults to the creator's. */

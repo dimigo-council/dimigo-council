@@ -12,3 +12,12 @@ export function pgErrorCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** Returns `replacement` for the given PostgreSQL error code, and any other error unchanged. */
+export function mapPgError(
+  error: unknown,
+  code: string,
+  replacement: Error,
+): unknown {
+  return pgErrorCode(error) === code ? replacement : error;
+}

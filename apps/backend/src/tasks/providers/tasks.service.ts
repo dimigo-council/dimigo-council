@@ -4,14 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, asc, count, eq, inArray, type SQL } from 'drizzle-orm';
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  pgErrorCode,
-} from '#/common/database-errors';
+import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { todayInSeoul } from '#/common/dates';
 import { withIGa, withRo } from '#/common/korean';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import {
+  loadCouncilMember,
   loadDepartments,
   loadPeople,
   refOf,
@@ -19,14 +17,12 @@ import {
   type PersonRef,
 } from '#/common/people';
 import type { Viewer } from '#/common/viewer';
-import { DatabaseService } from '#/db/database.service';
+import { DatabaseService, type Db, type Tx } from '#/db/database.service';
 import {
   activities,
   activityHistories,
-  Permission,
   taskLogs,
   tasks,
-  users,
   type TaskLogKind,
   type TaskStatus,
 } from '#/db/schema/index';
@@ -38,8 +34,6 @@ import type {
 } from '../dto/tasks.dto.ts';
 import { logKindFor } from '../tasks.policy.ts';
 
-type Db = DatabaseService['db'];
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type TaskRow = typeof tasks.$inferSelect;
 
 export interface TaskLogEntry {
@@ -67,8 +61,8 @@ export interface TaskDetail extends TaskSummary {
   logs: TaskLogEntry[];
 }
 
-function displayName(viewer: Viewer): string {
-  return viewer.name ?? '학생회';
+function displayName(person: { name: string | null }): string {
+  return person.name ?? '학생회';
 }
 
 @Injectable()
@@ -173,17 +167,6 @@ export class TasksService {
     return { ...summary, logs };
   }
 
-  private async assigneeName(db: Db | Tx, userId: string): Promise<string> {
-    const [user] = await db
-      .select({ name: users.name, permissions: users.permissions })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    if (!user || (user.permissions & Permission.isStudentCouncil) === 0)
-      throw new BadRequestException('담당자 must be a student council member');
-    return user.name ?? '학생회';
-  }
-
   /**
    * Adds a 진행 기록, makes its status the task's current status (TSK-C2), and
    * copies it to the linked activity's 추진 이력 (기능 명세서 6장).
@@ -221,9 +204,11 @@ export class TasksService {
   }
 
   private mapError(error: unknown) {
-    return pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION
-      ? new BadRequestException('Linked activity or department not found')
-      : error;
+    return mapPgError(
+      error,
+      PG_FOREIGN_KEY_VIOLATION,
+      new BadRequestException('Linked activity or department not found'),
+    );
   }
 
   /** TSK-C1. 시작일 defaults to today in Seoul. */
@@ -236,7 +221,7 @@ export class TasksService {
         const assigneeId =
           dto.assigneeId === undefined ? viewer.id : dto.assigneeId;
         const assignee = assigneeId
-          ? await this.assigneeName(tx, assigneeId)
+          ? displayName(await loadCouncilMember(tx, assigneeId))
           : null;
         const [created] = await tx
           .insert(tasks)
@@ -320,7 +305,7 @@ export class TasksService {
                 ?.name
             : null;
           const after = dto.assigneeId
-            ? await this.assigneeName(tx, dto.assigneeId)
+            ? displayName(await loadCouncilMember(tx, dto.assigneeId))
             : null;
           changes.push(
             before && after

@@ -11,8 +11,8 @@ import {
   Put,
   Query,
   Req,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
 import {
   Public,
@@ -44,10 +44,7 @@ export class ActivitiesController {
   @Get('/')
   list(
     @Req() request: AuthenticatedRequest,
-    @Query({
-      schema: activityListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(activityListQuerySchema))
     query: ActivityListQuery,
   ) {
     return this.activities.list(request.authSession.user, query);
@@ -56,10 +53,7 @@ export class ActivitiesController {
   @Public()
   @Get('/landing')
   landing(
-    @Query({
-      schema: landingQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(landingQuerySchema))
     query: LandingQuery,
   ) {
     return this.activities.listForLanding(query);
@@ -75,10 +69,7 @@ export class ActivitiesController {
   @Put('/draft')
   saveDraft(
     @Req() request: AuthenticatedRequest,
-    @Body({
-      schema: activityDraftDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(activityDraftDtoSchema))
     body: ActivityDraftDto,
   ) {
     return this.activities.saveDraft(request.authSession.user, body);
@@ -103,10 +94,7 @@ export class ActivitiesController {
   @Post('/')
   async create(
     @Req() request: AuthenticatedRequest,
-    @Body({
-      schema: createActivityDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(createActivityDtoSchema))
     body: CreateActivityDto,
   ) {
     const id = await this.activities.create(request.authSession.user, body);
@@ -118,10 +106,7 @@ export class ActivitiesController {
   update(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: updateActivityDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(updateActivityDtoSchema))
     body: UpdateActivityDto,
   ) {
     return this.activities.update(request.authSession.user, id, body);
@@ -132,10 +117,7 @@ export class ActivitiesController {
   setScope(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: activityScopeDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(activityScopeDtoSchema))
     body: ActivityScopeDto,
   ) {
     return this.activities.setScope(request.authSession.user, id, body.scope);
@@ -153,7 +135,7 @@ export class ActivitiesController {
   addHistory(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({ schema: historyDtoSchema, pipes: [StandardSchemaValidationPipe] })
+    @Body(validated(historyDtoSchema))
     body: HistoryDto,
   ) {
     return this.activities.addHistory(request.authSession.user, id, body);

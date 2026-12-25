@@ -11,8 +11,8 @@ import {
   Post,
   Query,
   Req,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
 import {
   StudentCouncilOnly,
@@ -43,10 +43,7 @@ export class SurveysController {
   @Get('/')
   list(
     @Req() request: AuthenticatedRequest,
-    @Query({
-      schema: surveyListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(surveyListQuerySchema))
     query: SurveyListQuery,
   ) {
     return this.surveys.list(request.authSession.user, query);
@@ -70,10 +67,7 @@ export class SurveysController {
   @Post('/')
   create(
     @Req() request: AuthenticatedRequest,
-    @Body({
-      schema: surveyDraftDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(surveyDraftDtoSchema))
     body: SurveyDraftDto,
   ) {
     return this.surveys.create(request.authSession.user, body);
@@ -84,10 +78,7 @@ export class SurveysController {
   update(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: surveyDraftDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(surveyDraftDtoSchema))
     body: SurveyDraftDto,
   ) {
     return this.surveys.update(request.authSession.user, id, body);
@@ -135,7 +126,7 @@ export class SurveysController {
   setAccepting(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({ schema: acceptingDtoSchema, pipes: [StandardSchemaValidationPipe] })
+    @Body(validated(acceptingDtoSchema))
     body: AcceptingDto,
   ) {
     return this.surveys.setAccepting(
@@ -150,10 +141,7 @@ export class SurveysController {
   respond(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: surveyResponseDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(surveyResponseDtoSchema))
     body: SurveyResponseDto,
   ) {
     return this.surveys.respond(request.authSession.user, id, body);
@@ -172,10 +160,7 @@ export class SurveysController {
   @Get('/:id/responses')
   listResponses(
     @Param('id', ParseRowIdPipe) id: number,
-    @Query({
-      schema: paginationQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(paginationQuerySchema))
     query: PaginationQuery,
   ) {
     return this.surveys.listResponses(id, query);
@@ -187,7 +172,7 @@ export class SurveysController {
   async setExcluded(
     @Param('id', ParseRowIdPipe) id: number,
     @Param('responseId', ParseUUIDPipe) responseId: string,
-    @Body({ schema: excludedDtoSchema, pipes: [StandardSchemaValidationPipe] })
+    @Body(validated(excludedDtoSchema))
     body: ExcludedDto,
   ): Promise<void> {
     await this.surveys.setExcluded(id, responseId, body.excluded);

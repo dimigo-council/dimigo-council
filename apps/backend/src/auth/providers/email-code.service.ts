@@ -4,9 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import { DatabaseService } from '#/db/database.service';
 import { emailCodes } from '#/db/schema/index';
+import type { AuthPurpose } from '../helpers/auth-flow.ts';
 import { GmailService } from './gmail.service.ts';
 
-type Purpose = 'signup' | 'login';
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
 const SEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -23,7 +23,7 @@ export class EmailCodeService {
     return this.database.db;
   }
 
-  private hash(email: string, purpose: Purpose, code: string): string {
+  private hash(email: string, purpose: AuthPurpose, code: string): string {
     const secret = this.config.getOrThrow<string>('EMAIL_CODE_SECRET');
     if (Buffer.byteLength(secret) < 32)
       throw new Error('EMAIL_CODE_SECRET must contain at least 32 bytes');
@@ -32,7 +32,7 @@ export class EmailCodeService {
       .digest('hex');
   }
 
-  async send(email: string, purpose: Purpose): Promise<void> {
+  async send(email: string, purpose: AuthPurpose): Promise<void> {
     const code = randomInt(1_000_000).toString().padStart(6, '0');
     const codeHash = this.hash(email, purpose, code);
     const now = new Date();
@@ -77,7 +77,11 @@ export class EmailCodeService {
     }
   }
 
-  async consume(email: string, purpose: Purpose, code: string): Promise<void> {
+  async consume(
+    email: string,
+    purpose: AuthPurpose,
+    code: string,
+  ): Promise<void> {
     const codeHash = this.hash(email, purpose, code);
     const now = new Date();
     const [used] = await this.db

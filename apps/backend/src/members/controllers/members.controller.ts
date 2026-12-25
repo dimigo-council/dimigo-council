@@ -7,8 +7,8 @@ import {
   ParseUUIDPipe,
   Put,
   Query,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { AdminOnly, StudentCouncilOnly } from '#/auth/session.guard';
 import {
   councilDtoSchema,
@@ -29,10 +29,7 @@ export class MembersController {
   @StudentCouncilOnly()
   @Get('/')
   list(
-    @Query({
-      schema: memberListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(memberListQuerySchema))
     query: MemberListQuery,
   ) {
     return this.members.listMembers(query);
@@ -42,10 +39,7 @@ export class MembersController {
   @Put('/:userId/department')
   assignDepartment(
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body({
-      schema: membershipDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(membershipDtoSchema))
     body: MembershipDto,
   ) {
     return this.members.assignDepartment(userId, body);
@@ -61,7 +55,7 @@ export class MembersController {
   @Put('/:userId/council')
   setCouncil(
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body({ schema: councilDtoSchema, pipes: [StandardSchemaValidationPipe] })
+    @Body(validated(councilDtoSchema))
     body: CouncilDto,
   ) {
     return this.members.setCouncil(userId, body.isStudentCouncil);
@@ -75,10 +69,7 @@ export class AdminUsersController {
   @AdminOnly()
   @Get('/')
   list(
-    @Query({
-      schema: userListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(userListQuerySchema))
     query: UserListQuery,
   ) {
     return this.members.listAllUsers(query);

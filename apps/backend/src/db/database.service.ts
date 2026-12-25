@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import * as schema from './schema/index.ts';
 
+export type Db = NodePgDatabase<typeof schema>;
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
   private readonly pool: Pool;
-  readonly db: NodePgDatabase<typeof schema>;
+  readonly db: Db;
 
   constructor(config: ConfigService) {
     const connectionString = config.getOrThrow<string>('DATABASE_URL');

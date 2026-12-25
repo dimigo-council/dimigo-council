@@ -1,4 +1,8 @@
-import { Module } from '@nestjs/common';
+import {
+  Module,
+  type MiddlewareConsumer,
+  type NestModule,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.ts';
@@ -11,6 +15,7 @@ import { InquiriesModule } from './inquiries/inquiries.module.ts';
 import { MembersModule } from './members/members.module.ts';
 import { SurveysModule } from './surveys/surveys.module.ts';
 import { TasksModule } from './tasks/tasks.module.ts';
+import { RequestLoggingMiddleware } from './request-logging.ts';
 
 @Module({
   imports: [
@@ -28,4 +33,8 @@ import { TasksModule } from './tasks/tasks.module.ts';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestLoggingMiddleware).forRoutes('*');
+  }
+}

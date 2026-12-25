@@ -3,22 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  and,
-  asc,
-  count,
-  eq,
-  ilike,
-  isNotNull,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  pgErrorCode,
-} from '#/common/database-errors';
+import { and, asc, count, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
+import { containsText } from '#/common/search';
+import { isAdmin, isCouncil } from '#/common/viewer';
 import { DatabaseService } from '#/db/database.service';
 import {
   departmentMembers,
@@ -66,7 +55,7 @@ type MemberRow = {
 };
 
 export function toMember(row: MemberRow): Member {
-  const isAdmin = (row.permissions & Permission.isAdmin) !== 0;
+  const admin = isAdmin(row);
   return {
     id: row.id,
     name: row.name,
@@ -80,9 +69,9 @@ export function toMember(row: MemberRow): Member {
         : null,
     role: row.role,
     position: row.position,
-    permission: isAdmin ? '관리자' : row.role === 'head' ? '부서 관리' : '일반',
-    isAdmin,
-    isStudentCouncil: (row.permissions & Permission.isStudentCouncil) !== 0,
+    permission: admin ? '관리자' : row.role === 'head' ? '부서 관리' : '일반',
+    isAdmin: admin,
+    isStudentCouncil: isCouncil(row),
   };
 }
 
@@ -149,9 +138,6 @@ export class MembersService {
 
   /** Every onboarded user, for admins choosing whom to add to the council. */
   listAllUsers(query: UserListQuery): Promise<Page<Member>> {
-    const search = query.search
-      ? `%${query.search.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
-      : undefined;
     return this.listUsers(
       and(
         isNotNull(users.onboardingCompletedAt),
@@ -160,8 +146,11 @@ export class MembersService {
           : query.council
             ? hasCouncilBit
             : lacksCouncilBit,
-        search
-          ? or(ilike(users.name, search), ilike(users.email, search))
+        query.search
+          ? or(
+              containsText(users.name, query.search),
+              containsText(users.email, query.search),
+            )
           : undefined,
       ),
       query,
@@ -199,9 +188,11 @@ export class MembersService {
         .values({ userId, ...values })
         .onConflictDoUpdate({ target: departmentMembers.userId, set: values });
     } catch (error) {
-      if (pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION)
-        throw new NotFoundException('Department not found');
-      throw error;
+      throw mapPgError(
+        error,
+        PG_FOREIGN_KEY_VIOLATION,
+        new NotFoundException('Department not found'),
+      );
     }
     return this.getMember(userId);
   }

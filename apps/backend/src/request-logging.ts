@@ -1,4 +1,4 @@
-import { Logger, type INestApplication } from '@nestjs/common';
+import { Injectable, Logger, type NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import type { ProbablyAuthenticatedRequest } from './auth/session.guard.ts';
 import { DatabaseService } from './db/database.service.ts';
@@ -8,11 +8,13 @@ function noNewLine(value: string): string {
   return value.replace(/[\r\n]/g, ' ');
 }
 
-export function configureRequestLogging(app: INestApplication): void {
-  const logger = new Logger('CustomLoggerMiddleware');
-  const database = app.get(DatabaseService);
+@Injectable()
+export class RequestLoggingMiddleware implements NestMiddleware {
+  private readonly logger = new Logger('CustomLoggerMiddleware');
 
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  constructor(private readonly database: DatabaseService) {}
+
+  use(req: Request, res: Response, next: NextFunction): void {
     const startedAt = Date.now();
     const ip = noNewLine(
       String(
@@ -32,7 +34,9 @@ export function configureRequestLogging(app: INestApplication): void {
     const userAgent = req.headers['user-agent']
       ? noNewLine(req.headers['user-agent'])
       : null;
-    const originURL = req.path;
+    // Nest's wildcard middleware mount can replace req.path with "/", so take the
+    // path from originalUrl. The query string is left out because it can hold secrets.
+    const originURL = req.originalUrl.split('?', 1)[0];
     const httpVersion = `HTTP/${req.httpVersion}`;
 
     res.once('finish', () => {
@@ -44,11 +48,11 @@ export function configureRequestLogging(app: INestApplication): void {
           ? 'failed'
           : 'unknown';
 
-      logger.log(
+      this.logger.log(
         `From ${forwardedFor ? `${forwardedFor} through ${ip}` : ip} (${userAgent ?? 'undefined'}) - Requested "${req.method} ${originURL} ${httpVersion}" | Responded with HTTP ${res.statusCode} by uid{${authorization}} +${durationMs}ms`,
       );
 
-      void database.db
+      void this.database.db
         .insert(requests)
         .values({
           ip,
@@ -61,10 +65,10 @@ export function configureRequestLogging(app: INestApplication): void {
           durationMs,
         })
         .catch((error: unknown) =>
-          logger.error('Failed to log request to DB', error),
+          this.logger.error('Failed to log request to DB', error),
         );
     });
 
     next();
-  });
+  }
 }

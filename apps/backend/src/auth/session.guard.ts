@@ -10,23 +10,9 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { jwtVerify } from 'jose';
-import { z } from 'zod';
-import { Permission } from '../db/schema/index.ts';
-import type { AuthUser } from './providers/auth.service.ts';
-
-const TOKEN_ISSUER = 'dimigo-council';
-const authUserClaim = z.object({
-  id: z.string(),
-  email: z.string(),
-  permissions: z.number().int(),
-  name: z.string().nullable(),
-  pictureUrl: z.string().nullable(),
-  grade: z.number().int().nullable(),
-  class: z.number().int().nullable(),
-  gender: z.string().nullable(),
-  onboardingCompletedAt: z.iso.datetime().nullable(),
-  createdAt: z.iso.datetime(),
-});
+import { isAdmin, isCouncil } from '#/common/viewer';
+import { accessTokenKey, TOKEN_ISSUER } from './helpers/access-token.ts';
+import { authUserSchema, type AuthUser } from './auth-user.ts';
 
 export const Public = () => SetMetadata('public', true);
 export const AdminOnly = () => SetMetadata('adminOnly', true);
@@ -45,13 +31,19 @@ export class SessionGuard implements CanActivate {
     private readonly config: ConfigService,
   ) {}
 
+  /** Reads a route decorator's flag from the handler, then its controller. */
+  private hasMetadata(context: ExecutionContext, key: string): boolean {
+    return !!this.reflector.getAllAndOverride<boolean>(key, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+  }
+
   private async getSession(accessToken: string): Promise<AuthSession | null> {
     try {
-      const secret = this.config.getOrThrow<string>('ACCESS_TOKEN_SECRET');
-      if (Buffer.byteLength(secret) < 32) return null;
       const { payload } = await jwtVerify(
         accessToken,
-        new TextEncoder().encode(secret),
+        accessTokenKey(this.config),
         {
           issuer: TOKEN_ISSUER,
           audience: TOKEN_ISSUER,
@@ -60,17 +52,11 @@ export class SessionGuard implements CanActivate {
       );
       if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string')
         return null;
-      const parsed = authUserClaim.safeParse(payload.user);
+      const parsed = authUserSchema.safeParse(payload.user);
       if (!parsed.success || parsed.data.id !== payload.sub) return null;
       return {
         sessionId: payload.sid,
-        user: {
-          ...parsed.data,
-          onboardingCompletedAt: parsed.data.onboardingCompletedAt
-            ? new Date(parsed.data.onboardingCompletedAt)
-            : null,
-          createdAt: new Date(parsed.data.createdAt),
-        },
+        user: parsed.data,
       };
     } catch {
       return null;
@@ -78,13 +64,7 @@ export class SessionGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (
-      this.reflector.getAllAndOverride<boolean>('public', [
-        context.getHandler(),
-        context.getClass(),
-      ])
-    )
-      return true;
+    if (this.hasMetadata(context, 'public')) return true;
 
     // authenticate
     const request = context
@@ -99,28 +79,16 @@ export class SessionGuard implements CanActivate {
     request.authSession = session;
 
     // permission check
-    if (
-      this.reflector.getAllAndOverride<boolean>('adminOnly', [
-        context.getHandler(),
-        context.getClass(),
-      ]) &&
-      (session.user.permissions & Permission.isAdmin) === 0
-    )
+    if (this.hasMetadata(context, 'adminOnly') && !isAdmin(session.user))
       throw new ForbiddenException();
     if (
-      this.reflector.getAllAndOverride<boolean>('studentCouncilOnly', [
-        context.getHandler(),
-        context.getClass(),
-      ]) &&
-      (session.user.permissions & Permission.isStudentCouncil) === 0
+      this.hasMetadata(context, 'studentCouncilOnly') &&
+      !isCouncil(session.user)
     )
       throw new ForbiddenException();
     if (
       !session.user.onboardingCompletedAt &&
-      !this.reflector.getAllAndOverride<boolean>('allowPending', [
-        context.getHandler(),
-        context.getClass(),
-      ])
+      !this.hasMetadata(context, 'allowPending')
     )
       throw new ForbiddenException('Complete onboarding first');
 

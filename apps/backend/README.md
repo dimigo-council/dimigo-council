@@ -34,7 +34,7 @@ All routes are under `/auth`. Email sign-up and login use a school email address
 | `POST /signup/email/callback` and `POST /login/email/callback` | Exchange `{ "email": "...", "code": "123456" }` for tokens. |
 | `GET /signup/onboarding` | Read the current user data. |
 | `POST /signup/onboarding` | Complete onboarding and return `{ user, accessToken, tokenType, expiresIn }`. |
-| `GET /profile` | Read the user snapshot in the access token. |
+| `GET /profile` | Read the current user from the database, with the same fields as the access token. |
 | `GET /ping` | Check that the bearer token is recognized. |
 | `POST /refresh` | Rotate the refresh token and return a new access token. |
 | `POST /logout` | Revoke the current session. |

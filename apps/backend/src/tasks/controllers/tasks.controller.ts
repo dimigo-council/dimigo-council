@@ -10,8 +10,8 @@ import {
   Post,
   Query,
   Req,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
 import {
   StudentCouncilOnly,
@@ -38,10 +38,7 @@ export class TasksController {
   @Get('/')
   list(
     @Req() request: AuthenticatedRequest,
-    @Query({
-      schema: taskListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(taskListQuerySchema))
     query: TaskListQuery,
   ) {
     return this.tasks.list(request.authSession.user, query);
@@ -55,10 +52,7 @@ export class TasksController {
   @Post('/')
   create(
     @Req() request: AuthenticatedRequest,
-    @Body({
-      schema: createTaskDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(createTaskDtoSchema))
     body: CreateTaskDto,
   ) {
     return this.tasks.create(request.authSession.user, body);
@@ -68,10 +62,7 @@ export class TasksController {
   update(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: updateTaskDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(updateTaskDtoSchema))
     body: UpdateTaskDto,
   ) {
     return this.tasks.update(request.authSession.user, id, body);
@@ -81,7 +72,7 @@ export class TasksController {
   addLog(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({ schema: taskLogDtoSchema, pipes: [StandardSchemaValidationPipe] })
+    @Body(validated(taskLogDtoSchema))
     body: TaskLogDto,
   ) {
     return this.tasks.addLog(request.authSession.user, id, body);

@@ -1,4 +1,4 @@
-import type { AuthUser } from '#/auth/providers/auth.service';
+import type { AuthUser } from '#/auth/auth-user';
 import { Permission } from '#/db/schema/index';
 
 /** The signed-in user as the access token describes them. */

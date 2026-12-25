@@ -12,35 +12,31 @@ import { DatabaseService } from '#/db/database.service';
 import { oauthFlows, sessions, users } from '#/db/schema/index';
 import { EmailCodeService } from './email-code.service.ts';
 import type { GoogleCallbackDto, OnboardingDto } from '../dto/auth.dto.ts';
+import { authUserColumns, type AuthUser } from '../auth-user.ts';
+import { accessTokenKey, TOKEN_ISSUER } from '../helpers/access-token.ts';
+import { OAUTH_LIFETIME_MS, type AuthPurpose } from '../helpers/auth-flow.ts';
 import {
   SCHOOL_DOMAIN,
   schoolEmail,
   verifiedSchoolGoogleIdentity,
 } from '../helpers/school-identity.ts';
 
-type Purpose = 'signup' | 'login';
 const ACCESS_LIFETIME_SECONDS = 15 * 60;
-const OAUTH_LIFETIME_MS = 10 * 60 * 1000;
 const REFRESH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const TOKEN_ISSUER = 'dimigo-council';
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export type AuthUser = Pick<
-  typeof users.$inferSelect,
-  | 'id'
-  | 'email'
-  | 'permissions'
-  | 'name'
-  | 'pictureUrl'
-  | 'grade'
-  | 'class'
-  | 'gender'
-  | 'onboardingCompletedAt'
-  | 'createdAt'
->;
+export interface IssuedTokens {
+  accessToken: string;
+  refreshToken: string;
+  /** Access token lifetime in seconds. */
+  expiresIn: number;
+  /** Refresh token lifetime in milliseconds. */
+  refreshMaxAge: number;
+}
+
 @Injectable()
 export class AuthService {
   private googleConfig?: oidc.Configuration;
@@ -55,39 +51,16 @@ export class AuthService {
     return this.database.db;
   }
 
-  private accessKey(): Uint8Array {
-    const secret = this.config.getOrThrow<string>('ACCESS_TOKEN_SECRET');
-    if (Buffer.byteLength(secret) < 32)
-      throw new Error('ACCESS_TOKEN_SECRET must contain at least 32 bytes');
-    return new TextEncoder().encode(secret);
-  }
-
   private async signAccessToken(userId: string, sessionId: string) {
     const [user] = await this.db
-      .select({
-        id: users.id,
-        email: users.email,
-        permissions: users.permissions,
-        name: users.name,
-        pictureUrl: users.pictureUrl,
-        grade: users.grade,
-        class: users.class,
-        gender: users.gender,
-        onboardingCompletedAt: users.onboardingCompletedAt,
-        createdAt: users.createdAt,
-      })
+      .select(authUserColumns)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
     if (!user) throw new UnauthorizedException();
     return new SignJWT({
       sid: sessionId,
-      user: {
-        ...user,
-        onboardingCompletedAt:
-          user.onboardingCompletedAt?.toISOString() ?? null,
-        createdAt: user.createdAt.toISOString(),
-      },
+      user,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(userId)
@@ -95,10 +68,10 @@ export class AuthService {
       .setAudience(TOKEN_ISSUER)
       .setIssuedAt()
       .setExpirationTime(`${ACCESS_LIFETIME_SECONDS}s`)
-      .sign(this.accessKey());
+      .sign(accessTokenKey(this.config));
   }
 
-  private async issueTokens(userId: string) {
+  private async issueTokens(userId: string): Promise<IssuedTokens> {
     const refreshToken = randomBytes(32).toString('base64url');
     const [session] = await this.db
       .insert(sessions)
@@ -116,7 +89,7 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string): Promise<IssuedTokens> {
     const newRefreshToken = randomBytes(32).toString('base64url');
     const [session] = await this.db
       .update(sessions)
@@ -166,18 +139,7 @@ export class AuthService {
         onboardingCompletedAt: new Date(),
       })
       .where(and(eq(users.id, userId), isNull(users.onboardingCompletedAt)))
-      .returning({
-        id: users.id,
-        email: users.email,
-        permissions: users.permissions,
-        name: users.name,
-        pictureUrl: users.pictureUrl,
-        grade: users.grade,
-        class: users.class,
-        gender: users.gender,
-        onboardingCompletedAt: users.onboardingCompletedAt,
-        createdAt: users.createdAt,
-      });
+      .returning(authUserColumns);
     if (!user) throw new ConflictException('Onboarding is already complete');
     return {
       user,
@@ -197,7 +159,7 @@ export class AuthService {
   }
 
   async startGoogle(
-    purpose: Purpose,
+    purpose: AuthPurpose,
     redirectUri: string,
   ): Promise<{ url: string; state: string }> {
     const config = await this.configuration();
@@ -228,7 +190,7 @@ export class AuthService {
   }
 
   async finishGoogle(
-    purpose: Purpose,
+    purpose: AuthPurpose,
     callback: GoogleCallbackDto,
     cookieState: string | undefined,
   ) {
@@ -298,7 +260,10 @@ export class AuthService {
     return user;
   }
 
-  async requestEmailCode(emailInput: string, purpose: Purpose): Promise<void> {
+  async requestEmailCode(
+    emailInput: string,
+    purpose: AuthPurpose,
+  ): Promise<void> {
     const email = schoolEmail(emailInput);
     const [user] = await this.db
       .select({ id: users.id })
@@ -310,7 +275,11 @@ export class AuthService {
     await this.emailCodes.send(email, purpose);
   }
 
-  async finishEmailCode(emailInput: string, purpose: Purpose, code: string) {
+  async finishEmailCode(
+    emailInput: string,
+    purpose: AuthPurpose,
+    code: string,
+  ) {
     const email = schoolEmail(emailInput);
     await this.emailCodes.consume(email, purpose, code);
     if (purpose === 'signup') {

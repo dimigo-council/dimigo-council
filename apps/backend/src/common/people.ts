@@ -1,5 +1,7 @@
-import { inArray } from 'drizzle-orm';
-import type { DatabaseService } from '#/db/database.service';
+import { BadRequestException } from '@nestjs/common';
+import { eq, inArray } from 'drizzle-orm';
+import { isCouncil } from '#/common/viewer';
+import type { Db } from '#/db/database.service';
 import { departments, users } from '#/db/schema/index';
 
 export interface PersonRef {
@@ -11,11 +13,11 @@ export interface DepartmentRef {
   name: string;
 }
 
-type Db = Pick<DatabaseService['db'], 'select'>;
+type Reader = Pick<Db, 'select'>;
 
 /** Loads display names for council members shown on activities, tasks and surveys. */
 export async function loadPeople(
-  db: Db,
+  db: Reader,
   ids: Iterable<string | null | undefined>,
 ): Promise<Map<string, PersonRef>> {
   const unique = [...new Set([...ids].filter((id): id is string => !!id))];
@@ -27,8 +29,23 @@ export async function loadPeople(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** Loads a 담당자, who must be a council member. */
+export async function loadCouncilMember(
+  db: Reader,
+  userId: string,
+): Promise<{ name: string | null }> {
+  const [user] = await db
+    .select({ name: users.name, permissions: users.permissions })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!user || !isCouncil(user))
+    throw new BadRequestException('담당자 must be a student council member');
+  return { name: user.name };
+}
+
 export async function loadDepartments(
-  db: Db,
+  db: Reader,
   ids: Iterable<number | null | undefined>,
 ): Promise<Map<number, DepartmentRef>> {
   const unique = [

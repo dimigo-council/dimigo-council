@@ -1,9 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '#/db/database.service';
+import { authUserColumns, type AuthUser } from '../auth-user.ts';
 import { users } from '#/db/schema/index';
 import { eq } from 'drizzle-orm';
-import { NotFoundException } from '@nestjs/common';
-import { Users } from '../../db/schema/index.ts';
 
 @Injectable()
 export class UserService {
@@ -13,9 +12,9 @@ export class UserService {
     return this.database.db;
   }
 
-  async getProfile(userId: string): Promise<Users> {
+  async getProfile(userId: string): Promise<AuthUser> {
     const [profile] = await this.db
-      .select()
+      .select(authUserColumns)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);

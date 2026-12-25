@@ -11,37 +11,33 @@ import {
   count,
   desc,
   eq,
-  ilike,
   inArray,
-  lte,
   ne,
-  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  pgErrorCode,
-} from '#/common/database-errors';
+import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import {
+  loadCouncilMember,
   loadDepartments,
   loadPeople,
   refOf,
   type DepartmentRef,
   type PersonRef,
 } from '#/common/people';
+import { containsText } from '#/common/search';
 import { isCouncil, type Viewer } from '#/common/viewer';
-import { DatabaseService } from '#/db/database.service';
+import { DatabaseService, type Db, type Tx } from '#/db/database.service';
+import { visibleInquiries } from '#/inquiries/inquiries.filters';
+import { visibleSurveys } from '#/surveys/surveys.filters';
 import {
   activities,
   activityDrafts,
   activityHistories,
   inquiries,
-  Permission,
   surveys,
   tasks,
-  users,
   type ActivityHistoryKind,
   type ActivityPlan,
   type ActivityScope,
@@ -63,8 +59,6 @@ import type {
   UpdateActivityDto,
 } from '../dto/activities.dto.ts';
 
-type Db = DatabaseService['db'];
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type ActivityRow = typeof activities.$inferSelect;
 
 export interface ActivitySummary {
@@ -120,23 +114,6 @@ export class ActivitiesService {
     return this.database.db;
   }
 
-  /** SQL filter for linked inquiries the viewer may see. */
-  private inquiryVisibility(viewer: MaybeViewer): SQL | undefined {
-    if (viewer && isCouncil(viewer)) return undefined;
-    return viewer
-      ? or(eq(inquiries.scope, '전체 공개'), eq(inquiries.authorId, viewer.id))
-      : eq(inquiries.scope, '전체 공개');
-  }
-
-  /** Drafts and scheduled surveys stay hidden from students. */
-  private surveyVisibility(viewer: MaybeViewer): SQL | undefined {
-    if (viewer && isCouncil(viewer)) return undefined;
-    return and(
-      eq(surveys.stage, 'published'),
-      lte(surveys.opensAt, new Date()),
-    );
-  }
-
   private async summaries(
     rows: ActivityRow[],
     viewer: MaybeViewer,
@@ -159,21 +136,13 @@ export class ActivitiesService {
           .select({ id: inquiries.id, activityId: inquiries.activityId })
           .from(inquiries)
           .where(
-            and(
-              inArray(inquiries.activityId, ids),
-              this.inquiryVisibility(viewer),
-            ),
+            and(inArray(inquiries.activityId, ids), visibleInquiries(viewer)),
           )
           .orderBy(asc(inquiries.id)),
         this.db
           .select({ id: surveys.id, activityId: surveys.activityId })
           .from(surveys)
-          .where(
-            and(
-              inArray(surveys.activityId, ids),
-              this.surveyVisibility(viewer),
-            ),
-          )
+          .where(and(inArray(surveys.activityId, ids), visibleSurveys(viewer)))
           .orderBy(asc(surveys.id)),
       ]);
     return rows.map((row) => ({
@@ -215,9 +184,6 @@ export class ActivitiesService {
 
   /** AGD-R1. Students only get 전체 공개 activities. */
   list(viewer: Viewer, query: ActivityListQuery) {
-    const search = query.search
-      ? `%${query.search.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
-      : undefined;
     return this.listWhere(
       and(
         isCouncil(viewer) ? undefined : eq(activities.scope, '전체 공개'),
@@ -227,7 +193,7 @@ export class ActivitiesService {
         query.departmentId != null
           ? eq(activities.departmentId, query.departmentId)
           : undefined,
-        search ? ilike(activities.title, search) : undefined,
+        query.search ? containsText(activities.title, query.search) : undefined,
       ),
       query,
       viewer,
@@ -286,9 +252,7 @@ export class ActivitiesService {
             status: inquiries.status,
           })
           .from(inquiries)
-          .where(
-            and(eq(inquiries.activityId, id), this.inquiryVisibility(viewer)),
-          )
+          .where(and(eq(inquiries.activityId, id), visibleInquiries(viewer)))
           .orderBy(asc(inquiries.id)),
         this.db
           .select({
@@ -297,7 +261,7 @@ export class ActivitiesService {
             closesAt: sql<Date | null>`coalesce(${surveys.closedAt}, ${surveys.closesAt})`,
           })
           .from(surveys)
-          .where(and(eq(surveys.activityId, id), this.surveyVisibility(viewer)))
+          .where(and(eq(surveys.activityId, id), visibleSurveys(viewer)))
           .orderBy(asc(surveys.id)),
         this.db
           .select({
@@ -332,17 +296,6 @@ export class ActivitiesService {
     };
   }
 
-  /** 담당자 must be a council member. */
-  private async assertCouncilMember(db: Db | Tx, userId: string) {
-    const [user] = await db
-      .select({ permissions: users.permissions })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    if (!user || (user.permissions & Permission.isStudentCouncil) === 0)
-      throw new BadRequestException('담당자 must be a student council member');
-  }
-
   /** AGD-C1. Links the chosen inquiries and, by default, clears the creator's draft. */
   async create(
     viewer: Viewer,
@@ -351,7 +304,7 @@ export class ActivitiesService {
   ): Promise<number> {
     const run = async (db: Tx) => {
       const ownerId = dto.ownerId === undefined ? viewer.id : dto.ownerId;
-      if (ownerId) await this.assertCouncilMember(db, ownerId);
+      if (ownerId) await loadCouncilMember(db, ownerId);
       const now = new Date();
       let created: { id: number } | undefined;
       try {
@@ -370,9 +323,11 @@ export class ActivitiesService {
           })
           .returning({ id: activities.id });
       } catch (error) {
-        if (pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION)
-          throw new BadRequestException('Department not found');
-        throw error;
+        throw mapPgError(
+          error,
+          PG_FOREIGN_KEY_VIOLATION,
+          new BadRequestException('Department not found'),
+        );
       }
       const id = created!.id;
       // Frontend rule: the first record is a 질의 entry when the activity starts from inquiries.
@@ -428,16 +383,18 @@ export class ActivitiesService {
   async update(viewer: Viewer, id: number, dto: UpdateActivityDto) {
     await this.db.transaction(async (tx) => {
       const row = await this.findRow(id, tx);
-      if (dto.ownerId) await this.assertCouncilMember(tx, dto.ownerId);
+      if (dto.ownerId) await loadCouncilMember(tx, dto.ownerId);
       const changes: Partial<typeof activities.$inferInsert> = { ...dto };
       if (dto.status) changes.completedAt = completedAtFor(row, dto.status);
       if (Object.keys(changes).length === 0) return;
       try {
         await tx.update(activities).set(changes).where(eq(activities.id, id));
       } catch (error) {
-        if (pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION)
-          throw new BadRequestException('Department not found');
-        throw error;
+        throw mapPgError(
+          error,
+          PG_FOREIGN_KEY_VIOLATION,
+          new BadRequestException('Department not found'),
+        );
       }
     });
     return this.get(viewer, id);

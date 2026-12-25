@@ -1,15 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  and,
-  count,
-  eq,
-  gt,
-  gte,
-  isNull,
-  lte,
-  ne,
-  notExists,
-} from 'drizzle-orm';
+import { and, count, eq, gte, lte, ne, notExists, type SQL } from 'drizzle-orm';
 import { addDays, startOfSeoulMonth, todayInSeoul } from '#/common/dates';
 import type { Viewer } from '#/common/viewer';
 import { DatabaseService } from '#/db/database.service';
@@ -20,6 +10,7 @@ import {
   surveys,
   tasks,
 } from '#/db/schema/index';
+import { openSurveys } from '#/surveys/surveys.filters';
 import { isEligible } from '#/surveys/surveys.policy';
 
 const DAY_MS = 86_400_000;
@@ -36,19 +27,21 @@ export class HomeService {
     return this.database.db;
   }
 
-  private openSurveys(now: Date) {
-    return and(
-      eq(surveys.stage, 'published'),
-      lte(surveys.opensAt, now),
-      isNull(surveys.closedAt),
-      gt(surveys.closesAt, now),
-    );
+  private async countRows(
+    table: typeof tasks | typeof inquiries | typeof surveys | typeof activities,
+    where: SQL | undefined,
+  ): Promise<number> {
+    const [{ total }] = await this.db
+      .select({ total: count() })
+      .from(table)
+      .where(where);
+    return total;
   }
 
   /** HOM-01: surveys the viewer can still answer, and their inquiries that got an answer. */
   async student(viewer: Viewer) {
     const now = new Date();
-    const [candidates, [{ answered }]] = await Promise.all([
+    const [candidates, answered] = await Promise.all([
       this.db
         .select({
           grades: surveys.grades,
@@ -57,7 +50,7 @@ export class HomeService {
         .from(surveys)
         .where(
           and(
-            this.openSurveys(now),
+            openSurveys(now),
             notExists(
               this.db
                 .select({ surveyId: surveyParticipants.surveyId })
@@ -71,15 +64,13 @@ export class HomeService {
             ),
           ),
         ),
-      this.db
-        .select({ answered: count() })
-        .from(inquiries)
-        .where(
-          and(
-            eq(inquiries.authorId, viewer.id),
-            eq(inquiries.status, '답변 완료'),
-          ),
+      this.countRows(
+        inquiries,
+        and(
+          eq(inquiries.authorId, viewer.id),
+          eq(inquiries.status, '답변 완료'),
         ),
+      ),
     ]);
     return {
       name: viewer.name,
@@ -98,85 +89,48 @@ export class HomeService {
       eq(tasks.assigneeId, viewer.id),
       ne(tasks.status, '완료'),
     );
-    const total = async (query: Promise<{ total: number }[]>) =>
-      (await query)[0].total;
     const [
       checkToday,
       dueToday,
       myTasks,
       pendingInquiries,
       newInquiries,
-      openSurveys,
+      openSurveyCount,
       startedThisWeek,
       activeActivities,
       completedThisMonth,
     ] = await Promise.all([
       // 오늘 확인할 업무: open tasks due within three days, overdue included (frontend rule).
-      total(
-        this.db
-          .select({ total: count() })
-          .from(tasks)
-          .where(and(myOpenTasks, lte(tasks.dueAt, addDays(today, 3)))),
+      this.countRows(
+        tasks,
+        and(myOpenTasks, lte(tasks.dueAt, addDays(today, 3))),
       ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(tasks)
-          .where(and(myOpenTasks, eq(tasks.dueAt, today))),
+      this.countRows(tasks, and(myOpenTasks, eq(tasks.dueAt, today))),
+      this.countRows(tasks, myOpenTasks),
+      this.countRows(inquiries, eq(inquiries.status, '접수')),
+      this.countRows(
+        inquiries,
+        and(eq(inquiries.status, '접수'), gte(inquiries.createdAt, weekAgo)),
       ),
-      total(this.db.select({ total: count() }).from(tasks).where(myOpenTasks)),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(inquiries)
-          .where(eq(inquiries.status, '접수')),
+      this.countRows(surveys, openSurveys(now)),
+      this.countRows(
+        surveys,
+        and(openSurveys(now), gte(surveys.opensAt, weekAgo)),
       ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(inquiries)
-          .where(
-            and(
-              eq(inquiries.status, '접수'),
-              gte(inquiries.createdAt, weekAgo),
-            ),
-          ),
-      ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(surveys)
-          .where(this.openSurveys(now)),
-      ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(surveys)
-          .where(and(this.openSurveys(now), gte(surveys.opensAt, weekAgo))),
-      ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(activities)
-          .where(eq(activities.status, '추진 중')),
-      ),
-      total(
-        this.db
-          .select({ total: count() })
-          .from(activities)
-          .where(
-            and(
-              eq(activities.status, '완료'),
-              gte(activities.completedAt, startOfSeoulMonth(now)),
-            ),
-          ),
+      this.countRows(activities, eq(activities.status, '추진 중')),
+      this.countRows(
+        activities,
+        and(
+          eq(activities.status, '완료'),
+          gte(activities.completedAt, startOfSeoulMonth(now)),
+        ),
       ),
     ]);
     return {
       name: viewer.name,
       summary: { checkToday, newInquiries },
       metrics: {
-        openSurveys: { value: openSurveys, startedThisWeek },
+        openSurveys: { value: openSurveyCount, startedThisWeek },
         pendingInquiries: {
           value: pendingInquiries,
           receivedLast7Days: newInquiries,

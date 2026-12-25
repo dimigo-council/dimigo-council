@@ -5,16 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, count, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { ActivitiesService } from '#/activities/providers/activities.service';
-import {
-  PG_FOREIGN_KEY_VIOLATION,
-  pgErrorCode,
-} from '#/common/database-errors';
+import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import { loadDepartments, refOf, type DepartmentRef } from '#/common/people';
 import { isCouncil, type Viewer } from '#/common/viewer';
-import { DatabaseService } from '#/db/database.service';
+import { DatabaseService, type Db } from '#/db/database.service';
 import {
   activities,
   inquiries,
@@ -31,6 +28,7 @@ import type {
   InquiryListQuery,
   InquiryScopeDto,
 } from '../dto/inquiries.dto.ts';
+import { visibleInquiries } from '../inquiries.filters.ts';
 import {
   canLikeInquiry,
   canSeeAnswer,
@@ -38,8 +36,6 @@ import {
   canTransitionInquiry,
   canViewInquiry,
 } from '../inquiries.policy.ts';
-
-type Db = DatabaseService['db'];
 
 /** A row as loaded for one viewer. Author columns are already blank when the viewer may not see them. */
 export interface InquiryRow {
@@ -160,14 +156,6 @@ export class InquiriesService {
     return this.database.db;
   }
 
-  private visibility(viewer: Viewer): SQL | undefined {
-    if (isCouncil(viewer)) return undefined;
-    return or(
-      eq(inquiries.scope, '전체 공개'),
-      eq(inquiries.authorId, viewer.id),
-    );
-  }
-
   /** Author columns come back NULL for anonymous inquiries the viewer did not write. */
   private select(viewer: Viewer) {
     const hidden = sql`${inquiries.anonymous} AND ${inquiries.authorId} <> ${viewer.id}`;
@@ -225,7 +213,7 @@ export class InquiriesService {
     query: InquiryListQuery,
   ): Promise<Page<InquiryView>> {
     const where = and(
-      this.visibility(viewer),
+      visibleInquiries(viewer),
       query.status ? eq(inquiries.status, query.status) : undefined,
       query.mine ? eq(inquiries.authorId, viewer.id) : undefined,
       query.departmentId != null
@@ -331,9 +319,11 @@ export class InquiriesService {
         .set({ departmentId })
         .where(eq(inquiries.id, id));
     } catch (error) {
-      if (pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION)
-        throw new BadRequestException('Department not found');
-      throw error;
+      throw mapPgError(
+        error,
+        PG_FOREIGN_KEY_VIOLATION,
+        new BadRequestException('Department not found'),
+      );
     }
     return this.get(viewer, id);
   }
@@ -380,9 +370,11 @@ export class InquiriesService {
         .where(and(eq(inquiries.id, id), eq(inquiries.status, row.status)))
         .returning({ id: inquiries.id });
     } catch (error) {
-      if (pgErrorCode(error) === PG_FOREIGN_KEY_VIOLATION)
-        throw new BadRequestException('Department not found');
-      throw error;
+      throw mapPgError(
+        error,
+        PG_FOREIGN_KEY_VIOLATION,
+        new BadRequestException('Department not found'),
+      );
     }
     if (updated.length === 0)
       throw new ConflictException('The inquiry changed; reload and try again');

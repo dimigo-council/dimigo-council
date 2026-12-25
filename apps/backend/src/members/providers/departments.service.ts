@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
-import { PG_UNIQUE_VIOLATION, pgErrorCode } from '#/common/database-errors';
+import { mapPgError, PG_UNIQUE_VIOLATION } from '#/common/database-errors';
 import { DatabaseService } from '#/db/database.service';
 import { departments } from '#/db/schema/index';
 
@@ -61,8 +61,10 @@ export class DepartmentsService {
   }
 
   private mapError(error: unknown) {
-    return pgErrorCode(error) === PG_UNIQUE_VIOLATION
-      ? new ConflictException('Department name already exists')
-      : error;
+    return mapPgError(
+      error,
+      PG_UNIQUE_VIOLATION,
+      new ConflictException('Department name already exists'),
+    );
   }
 }

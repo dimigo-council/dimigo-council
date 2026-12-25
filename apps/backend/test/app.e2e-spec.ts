@@ -7,7 +7,6 @@ import { AppModule } from './../src/app.module.ts';
 import { DatabaseService } from './../src/db/database.service.ts';
 import { requests } from './../src/db/schema/index.ts';
 import { configureCors } from './../src/cors.ts';
-import { configureRequestLogging } from './../src/request-logging.ts';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -25,7 +24,6 @@ describe('AppController (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
-    configureRequestLogging(app);
     configureCors(app, 'https://frontend.example.test');
     await app.init();
   });
@@ -78,6 +76,14 @@ describe('AppController (e2e)', () => {
     await request(app.getHttpServer()).get('/').expect(200);
 
     expect(logError).toHaveBeenCalledWith('Failed to log request to DB', error);
+  });
+
+  it('logs unmatched routes', async () => {
+    await request(app.getHttpServer()).get('/missing').expect(404);
+
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({ originURL: '/missing', statusCode: 404 }),
+    );
   });
 
   it('allows credentialed preflight requests from the configured frontend only', async () => {

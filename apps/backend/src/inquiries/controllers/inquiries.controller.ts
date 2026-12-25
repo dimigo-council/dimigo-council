@@ -11,8 +11,8 @@ import {
   Put,
   Query,
   Req,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
 import {
   StudentCouncilOnly,
@@ -43,10 +43,7 @@ export class InquiriesController {
   @Get('/')
   list(
     @Req() request: AuthenticatedRequest,
-    @Query({
-      schema: inquiryListQuerySchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Query(validated(inquiryListQuerySchema))
     query: InquiryListQuery,
   ) {
     return this.inquiries.list(request.authSession.user, query);
@@ -63,10 +60,7 @@ export class InquiriesController {
   @Post('/')
   create(
     @Req() request: AuthenticatedRequest,
-    @Body({
-      schema: createInquiryDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(createInquiryDtoSchema))
     body: CreateInquiryDto,
   ) {
     return this.inquiries.create(request.authSession.user, body);
@@ -77,10 +71,7 @@ export class InquiriesController {
   setScope(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: inquiryScopeDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(inquiryScopeDtoSchema))
     body: InquiryScopeDto,
   ) {
     return this.inquiries.setScope(request.authSession.user, id, body);
@@ -100,10 +91,7 @@ export class InquiriesController {
   setDepartment(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: inquiryDepartmentDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(inquiryDepartmentDtoSchema))
     body: InquiryDepartmentDto,
   ) {
     return this.inquiries.setDepartment(
@@ -119,10 +107,7 @@ export class InquiriesController {
   answer(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: answerInquiryDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(answerInquiryDtoSchema))
     body: AnswerInquiryDto,
   ) {
     return this.inquiries.answer(request.authSession.user, id, body);
@@ -133,10 +118,7 @@ export class InquiriesController {
   linkActivity(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: linkActivityDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(linkActivityDtoSchema))
     body: LinkActivityDto,
   ) {
     return this.inquiries.linkActivity(
@@ -151,10 +133,7 @@ export class InquiriesController {
   createActivity(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseRowIdPipe) id: number,
-    @Body({
-      schema: activityFromInquiryDtoSchema,
-      pipes: [StandardSchemaValidationPipe],
-    })
+    @Body(validated(activityFromInquiryDtoSchema))
     body: ActivityFromInquiryDto,
   ) {
     return this.inquiries.createActivity(request.authSession.user, id, body);
