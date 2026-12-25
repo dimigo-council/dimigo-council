@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -19,17 +18,11 @@ import {
   type AuthenticatedRequest,
 } from '#/auth/session.guard';
 import {
-  paginationQuerySchema,
-  type PaginationQuery,
-} from '#/common/pagination';
-import {
   acceptingDtoSchema,
-  excludedDtoSchema,
   surveyDraftDtoSchema,
   surveyListQuerySchema,
   surveyResponseDtoSchema,
   type AcceptingDto,
-  type ExcludedDto,
   type SurveyDraftDto,
   type SurveyListQuery,
   type SurveyResponseDto,
@@ -93,16 +86,6 @@ export class SurveysController {
 
   @StudentCouncilOnly()
   @HttpCode(HttpStatus.OK)
-  @Post('/:id/review-request')
-  requestReview(
-    @Req() request: AuthenticatedRequest,
-    @Param('id', ParseRowIdPipe) id: number,
-  ) {
-    return this.surveys.requestReview(request.authSession.user, id);
-  }
-
-  @StudentCouncilOnly()
-  @HttpCode(HttpStatus.OK)
   @Post('/:id/publish')
   publish(
     @Req() request: AuthenticatedRequest,
@@ -136,7 +119,7 @@ export class SurveysController {
     );
   }
 
-  /** Students and council members respond the same way (SRV-C3). */
+  /** Visitors and council members respond the same way (SRV-C3). */
   @Post('/:id/responses')
   respond(
     @Req() request: AuthenticatedRequest,
@@ -154,37 +137,5 @@ export class SurveysController {
     @Param('id', ParseRowIdPipe) id: number,
   ) {
     return this.surveys.results(request.authSession.user, id);
-  }
-
-  @StudentCouncilOnly()
-  @Get('/:id/responses')
-  listResponses(
-    @Param('id', ParseRowIdPipe) id: number,
-    @Query(validated(paginationQuerySchema))
-    query: PaginationQuery,
-  ) {
-    return this.surveys.listResponses(id, query);
-  }
-
-  @StudentCouncilOnly()
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Patch('/:id/responses/:responseId')
-  async setExcluded(
-    @Param('id', ParseRowIdPipe) id: number,
-    @Param('responseId', ParseUUIDPipe) responseId: string,
-    @Body(validated(excludedDtoSchema))
-    body: ExcludedDto,
-  ): Promise<void> {
-    await this.surveys.setExcluded(id, responseId, body.excluded);
-  }
-
-  @StudentCouncilOnly()
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Delete('/:id/responses/:responseId')
-  async deleteResponse(
-    @Param('id', ParseRowIdPipe) id: number,
-    @Param('responseId', ParseUUIDPipe) responseId: string,
-  ): Promise<void> {
-    await this.surveys.deleteResponse(id, responseId);
   }
 }

@@ -1,4 +1,4 @@
-import { isCouncil, type Viewer } from '#/common/viewer';
+import { isAdmin, isCouncil, type Viewer } from '#/common/viewer';
 import type { ActivityScope, ActivityStatus } from '#/db/schema/index';
 
 /** 공개 범위: 전체 공개 activities are visible to everyone, 학생회 ones only to council members. */
@@ -17,7 +17,10 @@ export function canChangeActivityScope(
   viewer: Pick<Viewer, 'id' | 'permissions'>,
   ownerId: string | null,
 ): boolean {
-  return isCouncil(viewer) && (ownerId === null || ownerId === viewer.id);
+  return (
+    isAdmin(viewer) ||
+    (isCouncil(viewer) && (ownerId === null || ownerId === viewer.id))
+  );
 }
 
 /** Keeps the time the activity became 완료, for the home "이번 달 완료" count. */

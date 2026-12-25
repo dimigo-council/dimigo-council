@@ -10,6 +10,7 @@ export type DepartmentDto = z.infer<typeof departmentDtoSchema>;
 
 export const memberListQuerySchema = paginationQuerySchema.extend({
   departmentId: queryRowId.optional(),
+  search: z.string().trim().min(1).max(80).optional(),
 });
 export type MemberListQuery = z.infer<typeof memberListQuerySchema>;
 
@@ -31,3 +32,8 @@ export const councilDtoSchema = z.object({
   isStudentCouncil: z.boolean(),
 });
 export type CouncilDto = z.infer<typeof councilDtoSchema>;
+
+export const memberChangeQuerySchema = paginationQuerySchema.extend({
+  userId: z.uuid().optional(),
+});
+export type MemberChangeQuery = z.infer<typeof memberChangeQuerySchema>;

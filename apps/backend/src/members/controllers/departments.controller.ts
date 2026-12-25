@@ -8,10 +8,14 @@ import {
   Param,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
 import { validated } from '#/common/validation';
 import { ParseRowIdPipe } from '#/common/ids';
-import { AdminOnly } from '#/auth/session.guard';
+import {
+  RosterAdminOnly,
+  type AuthenticatedRequest,
+} from '#/auth/session.guard';
 import { departmentDtoSchema, type DepartmentDto } from '../dto/members.dto.ts';
 import { DepartmentsService } from '../providers/departments.service.ts';
 
@@ -25,7 +29,7 @@ export class DepartmentsController {
     return this.departments.list();
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Post('/')
   create(
     @Body(validated(departmentDtoSchema))
@@ -34,7 +38,7 @@ export class DepartmentsController {
     return this.departments.create(body.name);
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Patch('/:id')
   rename(
     @Param('id', ParseRowIdPipe) id: number,
@@ -44,10 +48,13 @@ export class DepartmentsController {
     return this.departments.rename(id, body.name);
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete('/:id')
-  async remove(@Param('id', ParseRowIdPipe) id: number): Promise<void> {
-    await this.departments.remove(id);
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseRowIdPipe) id: number,
+  ): Promise<void> {
+    await this.departments.remove(request.authSession.user, id);
   }
 }

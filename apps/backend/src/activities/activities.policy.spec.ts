@@ -15,7 +15,7 @@ describe('activity visibility', () => {
     expect(canViewActivity(student, '전체 공개')).toBe(true);
     expect(canViewActivity(null, '학생회')).toBe(false);
     expect(canViewActivity(student, '학생회')).toBe(false);
-    expect(canViewActivity(admin, '학생회')).toBe(false);
+    expect(canViewActivity(admin, '학생회')).toBe(true);
     expect(canViewActivity(council, '학생회')).toBe(true);
   });
 
@@ -23,6 +23,7 @@ describe('activity visibility', () => {
     expect(canChangeActivityScope(council, 'council')).toBe(true);
     expect(canChangeActivityScope(council, 'someone-else')).toBe(false);
     expect(canChangeActivityScope(council, null)).toBe(true);
+    expect(canChangeActivityScope(admin, 'someone-else')).toBe(true);
     expect(canChangeActivityScope(student, 'student')).toBe(false);
   });
 });

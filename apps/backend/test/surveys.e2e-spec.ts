@@ -17,15 +17,11 @@ describe('survey routes (e2e)', () => {
     create: vi.fn().mockResolvedValue({ id: 7 }),
     update: vi.fn().mockResolvedValue({ id: 7 }),
     remove: vi.fn().mockResolvedValue(undefined),
-    requestReview: vi.fn().mockResolvedValue({ id: 7 }),
     publish: vi.fn().mockResolvedValue({ id: 7 }),
     unpublish: vi.fn().mockResolvedValue({ id: 7 }),
     setAccepting: vi.fn().mockResolvedValue({ id: 7 }),
     respond: vi.fn().mockResolvedValue({ myStatus: 'submitted' }),
     results: vi.fn().mockResolvedValue({ respondents: 0 }),
-    listResponses: vi.fn().mockResolvedValue(page),
-    setExcluded: vi.fn().mockResolvedValue(undefined),
-    deleteResponse: vi.fn().mockResolvedValue(undefined),
   };
 
   beforeAll(async () => {
@@ -47,7 +43,7 @@ describe('survey routes (e2e)', () => {
       .expect(200);
     expect(surveys.list).toHaveBeenCalledWith(
       expect.objectContaining({ id: ids.student }),
-      { status: '진행 중', page: 1, pageSize: 20 },
+      { status: '진행 중', sort: 'closing', page: 1, pageSize: 20 },
     );
     await request(app.getHttpServer())
       .get('/surveys/7')
@@ -76,7 +72,6 @@ describe('survey routes (e2e)', () => {
       ['post', '/surveys/7/publish'],
       ['patch', '/surveys/7/accepting'],
       ['get', '/surveys/7/results'],
-      ['get', '/surveys/7/responses'],
       ['get', '/surveys/drafts/latest'],
     ] as const)
       await request(app.getHttpServer())
@@ -154,10 +149,13 @@ describe('survey routes (e2e)', () => {
       .get('/surveys/7/results')
       .set('Authorization', tokens.council)
       .expect(200);
-    await request(app.getHttpServer())
-      .patch('/surveys/7/responses/not-a-uuid')
-      .set('Authorization', tokens.council)
-      .send({ excluded: true })
-      .expect(400);
+  });
+
+  it('has no way to read single responses', async () => {
+    for (const token of [tokens.council, tokens.admin])
+      await request(app.getHttpServer())
+        .get('/surveys/7/responses')
+        .set('Authorization', token)
+        .expect(404);
   });
 });

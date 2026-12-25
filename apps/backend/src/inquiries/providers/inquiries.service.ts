@@ -9,9 +9,16 @@ import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { ActivitiesService } from '#/activities/providers/activities.service';
 import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
-import { loadDepartments, refOf, type DepartmentRef } from '#/common/people';
-import { isCouncil, type Viewer } from '#/common/viewer';
-import { DatabaseService, type Db } from '#/db/database.service';
+import {
+  councilMembers,
+  departmentIdOf,
+  loadDepartments,
+  membersOf,
+  refOf,
+  type DepartmentRef,
+} from '#/common/people';
+import { inMode, isAdmin, isCouncil, type Viewer } from '#/common/viewer';
+import { DatabaseService, type Db, type Tx } from '#/db/database.service';
 import {
   activities,
   inquiries,
@@ -21,6 +28,7 @@ import {
   type InquiryScope,
   type InquiryStatus,
 } from '#/db/schema/index';
+import { notify } from '#/notifications/notify';
 import type {
   ActivityFromInquiryDto,
   AnswerInquiryDto,
@@ -30,11 +38,10 @@ import type {
 } from '../dto/inquiries.dto.ts';
 import { visibleInquiries } from '../inquiries.filters.ts';
 import {
-  canLikeInquiry,
-  canSeeAnswer,
   canSeeAuthor,
   canTransitionInquiry,
   canViewInquiry,
+  isDisclosed,
 } from '../inquiries.policy.ts';
 
 /** A row as loaded for one viewer. Author columns are already blank when the viewer may not see them. */
@@ -76,7 +83,6 @@ export interface InquiryView {
   authorClass: string | null;
   status: InquiryStatus;
   department: DepartmentRef | null;
-  /** Only the author and the council see the answer and the rejection reason. */
   answer: { department: DepartmentRef | null; body: string; at: Date } | null;
   rejectReason: string | null;
   statusDates: Partial<Record<InquiryStatus, Date>>;
@@ -102,7 +108,6 @@ export function toInquiryView(
   departmentRefs: Map<number, DepartmentRef>,
 ): InquiryView {
   const showAuthor = canSeeAuthor(viewer, row);
-  const showAnswer = canSeeAnswer(viewer, row);
   const showActivity =
     row.activityId != null &&
     row.activityTitle != null &&
@@ -126,14 +131,14 @@ export function toInquiryView(
     status: row.status,
     department: refOf(departmentRefs, row.departmentId),
     answer:
-      showAnswer && row.answerBody && row.answeredAt
+      row.answerBody && row.answeredAt
         ? {
             department: refOf(departmentRefs, row.answerDepartmentId),
             body: row.answerBody,
             at: row.answeredAt,
           }
         : null,
-    rejectReason: showAnswer ? row.rejectReason : null,
+    rejectReason: row.rejectReason,
     statusDates,
     submittedAt: row.createdAt,
     likes: row.scope === '전체 공개' ? row.likes : 0,
@@ -156,9 +161,11 @@ export class InquiriesService {
     return this.database.db;
   }
 
-  /** Author columns come back NULL for anonymous inquiries the viewer did not write. */
+  /** Author columns come back NULL when canSeeAuthor says no. */
   private select(viewer: Viewer) {
-    const hidden = sql`${inquiries.anonymous} AND ${inquiries.authorId} <> ${viewer.id}`;
+    const hidden = isAdmin(viewer)
+      ? sql`false`
+      : sql`${inquiries.anonymous} AND ${inquiries.authorId} <> ${viewer.id}`;
     return this.db
       .select({
         id: inquiries.id,
@@ -207,11 +214,12 @@ export class InquiriesService {
     return rows.map((row) => toInquiryView(row, viewer, departmentRefs));
   }
 
-  /** SGT-R1, SGT-R2 (students), SGT-R3 (council) */
+  /** SGT-R1, SGT-R2 (방문자), SGT-R3 (학생회) */
   async list(
-    viewer: Viewer,
+    user: Viewer,
     query: InquiryListQuery,
   ): Promise<Page<InquiryView>> {
+    const viewer = inMode(user, query.mode);
     const where = and(
       visibleInquiries(viewer),
       query.status ? eq(inquiries.status, query.status) : undefined,
@@ -248,22 +256,32 @@ export class InquiriesService {
 
   /** SGT-C1. 익명 needs 전체 공개; the DTO and a CHECK constraint both enforce it. */
   async create(viewer: Viewer, dto: CreateInquiryDto): Promise<InquiryView> {
-    const [created] = await this.db
-      .insert(inquiries)
-      .values({
-        title: dto.title,
-        body: dto.body,
-        scope: dto.scope,
-        anonymous: dto.scope === '전체 공개' && dto.anonymous,
-        authorId: viewer.id,
-      })
-      .returning({ id: inquiries.id });
-    return this.get(viewer, created.id);
+    const id = await this.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(inquiries)
+        .values({
+          title: dto.title,
+          body: dto.body,
+          scope: dto.scope,
+          anonymous: dto.scope === '전체 공개' && dto.anonymous,
+          authorId: viewer.id,
+        })
+        .returning({ id: inquiries.id });
+      await notify(tx, {
+        type: '새 질의',
+        to: councilMembers,
+        actorId: viewer.id,
+        summary: `새 질의가 접수되었어요: ${dto.title}`,
+        target: { type: 'inquiry', id: created.id },
+      });
+      return created.id;
+    });
+    return this.get(viewer, id);
   }
 
   /**
-   * 2장: only the author sets and changes the 공개 범위. Moving to 학생회만
-   * clears 익명, because 익명 is only offered with 전체 공개.
+   * SGT-U3: only the author changes the 공개 범위. Moving to 학생회만 clears
+   * 익명, because 익명 is only offered with 전체 공개.
    */
   async setScope(
     viewer: Viewer,
@@ -271,7 +289,7 @@ export class InquiriesService {
     dto: InquiryScopeDto,
   ): Promise<InquiryView> {
     const row = await this.findRow(viewer, id);
-    if (row.authorId !== viewer.id)
+    if (row.authorId !== viewer.id && !isAdmin(viewer))
       throw new ForbiddenException('Only the author can change the scope');
     await this.db
       .update(inquiries)
@@ -283,11 +301,11 @@ export class InquiriesService {
     return this.get(viewer, id);
   }
 
-  /** SGT-R2 공감 on and off. Returns the new state. */
+  /** SGT-U4 공감 on and off. Returns the new state. */
   async toggleLike(viewer: Viewer, id: number) {
     const row = await this.findRow(viewer, id);
-    if (!canLikeInquiry(viewer, row))
-      throw new BadRequestException('Only 전체 공개 inquiries take 공감');
+    if (!isDisclosed(row))
+      throw new BadRequestException('Only disclosed inquiries take 공감');
     const removed = await this.db
       .delete(inquiryLikes)
       .where(
@@ -312,12 +330,15 @@ export class InquiriesService {
     id: number,
     departmentId: number | null,
   ): Promise<InquiryView> {
-    await this.findRow(viewer, id);
+    const row = await this.findRow(viewer, id);
     try {
-      await this.db
-        .update(inquiries)
-        .set({ departmentId })
-        .where(eq(inquiries.id, id));
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(inquiries)
+          .set({ departmentId })
+          .where(eq(inquiries.id, id));
+        await this.notifyDepartment(tx, viewer, row, departmentId);
+      });
     } catch (error) {
       throw mapPgError(
         error,
@@ -328,9 +349,27 @@ export class InquiriesService {
     return this.get(viewer, id);
   }
 
+  /** Tells the 담당 부서 when it changes to another department. */
+  private async notifyDepartment(
+    tx: Tx,
+    viewer: Viewer,
+    inquiry: Pick<InquiryRow, 'id' | 'title' | 'departmentId'>,
+    departmentId: number | null,
+  ): Promise<void> {
+    if (departmentId === null || departmentId === inquiry.departmentId) return;
+    await notify(tx, {
+      type: '질의 담당 부서 지정',
+      to: membersOf(tx, departmentId),
+      actorId: viewer.id,
+      summary: `우리 부서가 질의의 담당 부서로 지정되었어요: ${inquiry.title}`,
+      target: { type: 'inquiry', id: inquiry.id },
+    });
+  }
+
   /**
    * SGT-U1 처리. 답변 완료 needs an answer; 처리 완료 needs one sent now or
-   * earlier; 반려 needs a reason. Final states do not change.
+   * earlier; 반려 needs a reason. Final states do not change. The 담당 부서
+   * defaults to the department of whoever processes the inquiry.
    */
   async answer(
     viewer: Viewer,
@@ -343,7 +382,10 @@ export class InquiriesService {
         `Cannot change an inquiry from ${row.status} to ${dto.status}`,
       );
     const now = new Date();
-    const departmentId = dto.departmentId ?? row.departmentId;
+    const departmentId =
+      dto.departmentId ??
+      row.departmentId ??
+      (await departmentIdOf(this.db, viewer.id));
     const changes: Partial<typeof inquiries.$inferInsert> = {
       status: dto.status,
       departmentId,
@@ -363,12 +405,28 @@ export class InquiriesService {
     }
     let updated: { id: number }[];
     try {
-      // Matching the status read above keeps two council members from racing past the transition rules.
-      updated = await this.db
-        .update(inquiries)
-        .set(changes)
-        .where(and(eq(inquiries.id, id), eq(inquiries.status, row.status)))
-        .returning({ id: inquiries.id });
+      updated = await this.db.transaction(async (tx) => {
+        // Matching the status read above keeps two council members from racing past the transition rules.
+        const rows = await tx
+          .update(inquiries)
+          .set(changes)
+          .where(and(eq(inquiries.id, id), eq(inquiries.status, row.status)))
+          .returning({ id: inquiries.id });
+        if (rows.length === 0) return rows;
+        if (dto.body)
+          await notify(tx, {
+            type: '질의 답변',
+            to: [row.authorId],
+            actorId: viewer.id,
+            summary:
+              dto.status === '반려'
+                ? `‘${row.title}’ 질의가 반려되었어요.`
+                : `‘${row.title}’ 질의에 답변이 달렸어요.`,
+            target: { type: 'inquiry', id },
+          });
+        await this.notifyDepartment(tx, viewer, row, departmentId);
+        return rows;
+      });
     } catch (error) {
       throw mapPgError(
         error,
@@ -401,9 +459,9 @@ export class InquiriesService {
   }
 
   /**
-   * SGT-U2 제안을 활동으로 등록. The new activity is 학생회 only unless chosen
-   * otherwise, and copies the inquiry's text only from 전체 공개 inquiries so a
-   * 학생회만 inquiry is not exposed if the activity is later made public.
+   * SGT-U2 새 활동으로 등록. The title and the 첫 추진 기록 default to the
+   * inquiry's text only when it is a 공개된 질의. Otherwise the text is not
+   * copied, and the activity is 학생회 only unless chosen otherwise.
    */
   async createActivity(
     viewer: Viewer,
@@ -411,8 +469,8 @@ export class InquiriesService {
     dto: ActivityFromInquiryDto,
   ): Promise<InquiryView> {
     const row = await this.findRow(viewer, id);
-    const isPublic = row.scope === '전체 공개';
-    const title = dto.title ?? (isPublic ? row.title : undefined);
+    const disclosed = isDisclosed(row);
+    const title = dto.title ?? (disclosed ? row.title : undefined);
     if (!title) throw new BadRequestException('Give the activity a title');
     await this.db.transaction((tx) =>
       this.activities.create(
@@ -420,8 +478,10 @@ export class InquiriesService {
         {
           ...dto,
           title,
-          description: dto.description || (isPublic ? row.body : ''),
-          scope: dto.scope ?? '학생회',
+          firstRecord:
+            dto.firstRecord ??
+            (disclosed ? row.body.slice(0, 100).trim() : undefined),
+          scope: dto.scope ?? (disclosed ? '전체 공개' : '학생회'),
           inquiryIds: [id],
         },
         { tx, clearDraft: false },

@@ -21,7 +21,7 @@ describe('DatabaseService', () => {
       );
       expect(query).toHaveBeenCalledWith('SELECT 1');
     } finally {
-      await service.onModuleDestroy();
+      await service.onApplicationShutdown();
     }
   });
 
@@ -44,7 +44,7 @@ describe('DatabaseService', () => {
         expect.stringContaining('connection lost'),
       );
     } finally {
-      await service.onModuleDestroy();
+      await service.onApplicationShutdown();
       logError.mockRestore();
     }
   });

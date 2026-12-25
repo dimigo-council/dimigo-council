@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { SignJWT } from 'jose';
 import type { App } from 'supertest/types.js';
+import { UserService } from '../src/auth/providers/user.service.ts';
 import { SessionGuard } from '../src/auth/session.guard.ts';
 import { Permission } from '../src/db/schema/index.ts';
 
@@ -13,6 +14,8 @@ export const ids = {
   student: '00000000-0000-4000-8000-000000000001',
   council: '00000000-0000-4000-8000-000000000002',
   admin: '00000000-0000-4000-8000-000000000003',
+  roster: '00000000-0000-4000-8000-000000000004',
+  pending: '00000000-0000-4000-8000-000000000005',
 };
 
 export function userClaim(id: string, permissions: number) {
@@ -30,6 +33,23 @@ export function userClaim(id: string, permissions: number) {
   };
 }
 
+/** The accounts as the database has them, which is what SessionGuard goes by. */
+const accounts = {
+  student: userClaim(ids.student, 0),
+  council: userClaim(ids.council, Permission.isStudentCouncil),
+  admin: userClaim(ids.admin, Permission.isAdmin),
+  roster: userClaim(ids.roster, Permission.isRosterAdmin),
+  pending: {
+    ...userClaim(ids.pending, 0),
+    onboardingCompletedAt: null as never,
+  },
+};
+
+const users = {
+  find: async (id: string) =>
+    Object.values(accounts).find((account) => account.id === id) ?? null,
+};
+
 async function sign(user: ReturnType<typeof userClaim>): Promise<string> {
   const token = await new SignJWT({ sid: 'session-id', user })
     .setProtectedHeader({ alg: 'HS256' })
@@ -41,16 +61,14 @@ async function sign(user: ReturnType<typeof userClaim>): Promise<string> {
   return `Bearer ${token}`;
 }
 
-/** Bearer headers for a student, a council member, an admin, and a pending account. */
+/** Bearer headers for each account. */
 export async function bearerTokens() {
   return {
-    student: await sign(userClaim(ids.student, 0)),
-    council: await sign(userClaim(ids.council, Permission.isStudentCouncil)),
-    admin: await sign(userClaim(ids.admin, Permission.isAdmin)),
-    pending: await sign({
-      ...userClaim(ids.student, 0),
-      onboardingCompletedAt: null as never,
-    }),
+    student: await sign(accounts.student),
+    council: await sign(accounts.council),
+    admin: await sign(accounts.admin),
+    roster: await sign(accounts.roster),
+    pending: await sign(accounts.pending),
   };
 }
 
@@ -70,6 +88,7 @@ export async function createApp(
           getOrThrow: () => ACCESS_TOKEN_SECRET,
         },
       },
+      { provide: UserService, useValue: users },
       { provide: APP_GUARD, useClass: SessionGuard },
     ],
   }).compile();

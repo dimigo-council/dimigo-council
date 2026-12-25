@@ -1,4 +1,4 @@
-import { getTableName, type Table } from 'drizzle-orm';
+import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import type { DatabaseService } from '../src/db/database.service.ts';
 
 type Operation = 'select' | 'insert' | 'update' | 'delete';
@@ -20,6 +20,7 @@ export interface RecordedQuery {
 export function mockDatabase() {
   const queued = new Map<string, unknown[]>();
   const recorded: RecordedQuery[] = [];
+  const executed: SQL[] = [];
 
   function chain(operation: Operation, table?: Table, args: unknown[] = []) {
     const query: RecordedQuery = {
@@ -64,6 +65,10 @@ export function mockDatabase() {
     insert: (table: Table) => chain('insert', table),
     update: (table: Table) => chain('update', table),
     delete: (table: Table) => chain('delete', table),
+    execute: async (query: SQL) => {
+      executed.push(query);
+      return { rows: [] };
+    },
     transaction: async <T>(run: (tx: unknown) => Promise<T>) => run(db),
   };
 
@@ -75,6 +80,8 @@ export function mockDatabase() {
       queued.set(key, [...(queued.get(key) ?? []), result]);
       return this;
     },
+    /** Raw statements, such as the inserts of notify(). */
+    executed,
     queries(operation?: Operation, table?: string) {
       return recorded.filter(
         (query) =>

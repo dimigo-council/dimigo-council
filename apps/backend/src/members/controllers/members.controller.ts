@@ -7,15 +7,22 @@ import {
   ParseUUIDPipe,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import { validated } from '#/common/validation';
-import { AdminOnly, StudentCouncilOnly } from '#/auth/session.guard';
+import {
+  RosterAdminOnly,
+  StudentCouncilOnly,
+  type AuthenticatedRequest,
+} from '#/auth/session.guard';
 import {
   councilDtoSchema,
+  memberChangeQuerySchema,
   memberListQuerySchema,
   membershipDtoSchema,
   userListQuerySchema,
   type CouncilDto,
+  type MemberChangeQuery,
   type MemberListQuery,
   type MembershipDto,
   type UserListQuery,
@@ -35,30 +42,43 @@ export class MembersController {
     return this.members.listMembers(query);
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Put('/:userId/department')
   assignDepartment(
+    @Req() request: AuthenticatedRequest,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body(validated(membershipDtoSchema))
     body: MembershipDto,
   ) {
-    return this.members.assignDepartment(userId, body);
+    return this.members.assignDepartment(
+      request.authSession.user,
+      userId,
+      body,
+    );
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Delete('/:userId/department')
-  removeFromDepartment(@Param('userId', ParseUUIDPipe) userId: string) {
-    return this.members.removeFromDepartment(userId);
+  removeFromDepartment(
+    @Req() request: AuthenticatedRequest,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.members.removeFromDepartment(request.authSession.user, userId);
   }
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Put('/:userId/council')
   setCouncil(
+    @Req() request: AuthenticatedRequest,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body(validated(councilDtoSchema))
     body: CouncilDto,
   ) {
-    return this.members.setCouncil(userId, body.isStudentCouncil);
+    return this.members.setCouncil(
+      request.authSession.user,
+      userId,
+      body.isStudentCouncil,
+    );
   }
 }
 
@@ -66,12 +86,26 @@ export class MembersController {
 export class AdminUsersController {
   constructor(private readonly members: MembersService) {}
 
-  @AdminOnly()
+  @RosterAdminOnly()
   @Get('/')
   list(
     @Query(validated(userListQuerySchema))
     query: UserListQuery,
   ) {
     return this.members.listAllUsers(query);
+  }
+}
+
+@Controller('/admin/member-changes')
+export class MemberChangesController {
+  constructor(private readonly members: MembersService) {}
+
+  @RosterAdminOnly()
+  @Get('/')
+  list(
+    @Query(validated(memberChangeQuerySchema))
+    query: MemberChangeQuery,
+  ) {
+    return this.members.listChanges(query);
   }
 }

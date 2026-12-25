@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { queryRowId, rowId } from '#/common/ids';
 import { createActivityDtoSchema } from '#/activities/dto/activities.dto';
 import { paginationQuerySchema, queryBoolean } from '#/common/pagination';
+import { viewMode } from '#/common/viewer';
 import { inquiryScopes, inquiryStatuses } from '#/db/schema/index';
 
 const anonymousNeedsPublic = {
@@ -14,15 +15,16 @@ export const inquiryListQuerySchema = paginationQuerySchema.extend({
   /** 내 질의만 보기 */
   mine: queryBoolean.optional(),
   departmentId: queryRowId.optional(),
+  mode: viewMode.optional(),
 });
 export type InquiryListQuery = z.infer<typeof inquiryListQuerySchema>;
 
 /** SGT-C1 */
 export const createInquiryDtoSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(60),
     body: z.string().trim().min(1).max(1000),
-    scope: z.enum(inquiryScopes),
+    scope: z.enum(inquiryScopes).default('학생회만'),
     anonymous: z.boolean().default(false),
   })
   .refine(
@@ -31,7 +33,7 @@ export const createInquiryDtoSchema = z
   );
 export type CreateInquiryDto = z.infer<typeof createInquiryDtoSchema>;
 
-/** Only the author sets the 공개 범위 (2장). */
+/** SGT-U3 */
 export const inquiryScopeDtoSchema = z
   .object({
     scope: z.enum(inquiryScopes),
@@ -54,7 +56,7 @@ export type InquiryDepartmentDto = z.infer<typeof inquiryDepartmentDtoSchema>;
  */
 export const answerInquiryDtoSchema = z.object({
   status: z.enum(['답변 완료', '처리 완료', '반려']),
-  body: z.string().trim().min(1).max(2000).optional(),
+  body: z.string().trim().min(1).max(1000).optional(),
   departmentId: rowId.optional(),
 });
 export type AnswerInquiryDto = z.infer<typeof answerInquiryDtoSchema>;
@@ -64,10 +66,13 @@ export const linkActivityDtoSchema = z.object({
 });
 export type LinkActivityDto = z.infer<typeof linkActivityDtoSchema>;
 
-/** SGT-U2 제안을 활동으로 등록. Title and description default to the inquiry's. */
+/** SGT-U2 새 활동으로 등록. What is left out is filled in by InquiriesService.createActivity. */
 export const activityFromInquiryDtoSchema = createActivityDtoSchema
   .omit({ inquiryIds: true })
-  .partial({ title: true, scope: true });
+  .extend({
+    title: createActivityDtoSchema.shape.title.optional(),
+    scope: createActivityDtoSchema.shape.scope.unwrap().optional(),
+  });
 export type ActivityFromInquiryDto = z.infer<
   typeof activityFromInquiryDtoSchema
 >;

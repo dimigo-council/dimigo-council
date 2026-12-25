@@ -1,4 +1,4 @@
-import type { SurveyQuestion } from '#/db/schema/index';
+import type { SurveyAnswers, SurveyQuestion } from '#/db/schema/index';
 import {
   audienceLabel,
   checkAnswers,
@@ -106,7 +106,7 @@ describe('publishProblems', () => {
   const ready = {
     title: '설문',
     activityId: 1,
-    opensAt: null,
+    opensAt: now,
     closesAt: future,
     questions,
   };
@@ -115,11 +115,14 @@ describe('publishProblems', () => {
     expect(publishProblems(ready, now)).toEqual([]);
   });
 
-  it('requires a linked activity, a deadline and filled questions', () => {
+  it('requires a linked activity, both dates and filled questions', () => {
     expect(publishProblems({ ...ready, activityId: null }, now)).toContain(
       '연결 활동을 골라야 설문을 게시할 수 있습니다.',
     );
-    expect(publishProblems({ ...ready, closesAt: past }, now)).toHaveLength(1);
+    expect(publishProblems({ ...ready, closesAt: past }, now)).not.toEqual([]);
+    expect(publishProblems({ ...ready, opensAt: null }, now)).toEqual([
+      '시작일을 정하세요.',
+    ]);
     expect(publishProblems({ ...ready, questions: [] }, now)).toHaveLength(1);
     expect(
       publishProblems(
@@ -176,12 +179,22 @@ describe('checkAnswers', () => {
 });
 
 describe('summarizeQuestions', () => {
-  it('counts choices and lists text answers', () => {
-    const [single, multiple, short, long] = summarizeQuestions(questions, [
-      { answers: { q1: '예', q2: ['A', 'B'], q3: '좋음' } },
-      { answers: { q1: '예', q2: ['A'] } },
-      { answers: { q1: '아니요', q3: '별로' } },
-    ]);
+  it('counts choices, by class when collected, and sorts text answers', () => {
+    const from = (
+      answers: SurveyAnswers,
+      grade: number | null = null,
+      classNumber: number | null = null,
+    ) => ({ answers, grade, classNumber });
+    const responses = [
+      from({ q1: '예', q2: ['A', 'B'], q3: '좋음' }, 2, 1),
+      from({ q1: '예', q2: ['A'] }, 1, 3),
+      from({ q1: '아니요', q3: '별로' }, 2, 1),
+    ];
+    const [single, multiple, short, long] = summarizeQuestions(
+      questions,
+      responses,
+      false,
+    );
     expect(single).toEqual({
       id: 'q1',
       title: '좋아요?',
@@ -200,7 +213,20 @@ describe('summarizeQuestions', () => {
         { label: 'C', count: 0, ratio: 0 },
       ],
     });
-    expect(short).toMatchObject({ answered: 2, answers: ['좋음', '별로'] });
+    expect(short).toMatchObject({ answered: 2, answers: ['별로', '좋음'] });
     expect(long).toMatchObject({ answered: 0, answers: [] });
+
+    const [byClass] = summarizeQuestions(questions, responses, true);
+    expect(byClass).toMatchObject({
+      rows: [
+        {
+          byClass: [
+            { grade: 1, classNumber: 3, count: 1 },
+            { grade: 2, classNumber: 1, count: 1 },
+          ],
+        },
+        { byClass: [{ grade: 2, classNumber: 1, count: 1 }] },
+      ],
+    });
   });
 });

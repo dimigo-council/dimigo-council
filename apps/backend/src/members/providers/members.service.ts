@@ -3,20 +3,45 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import {
+  aliasedTable,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { grantedPermissions } from '#/auth/helpers/granted-permissions';
+import { leaveAllRooms, syncDepartmentRoom } from '#/chat/membership';
 import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
+import { councilMembers, type PersonRef } from '#/common/people';
 import { containsText } from '#/common/search';
-import { isAdmin, isCouncil } from '#/common/viewer';
-import { DatabaseService } from '#/db/database.service';
+import {
+  isAdmin,
+  isCouncilMember,
+  isRosterAdmin,
+  type Viewer,
+} from '#/common/viewer';
+import { DatabaseService, type Db, type Tx } from '#/db/database.service';
 import {
   departmentMembers,
   departments,
+  memberChanges,
   Permission,
   users,
   type DepartmentRole,
+  type MemberSnapshot,
 } from '#/db/schema/index';
+import { RealtimeService } from '#/realtime/providers/realtime.service';
 import type {
+  MemberChangeQuery,
   MemberListQuery,
   MembershipDto,
   UserListQuery,
@@ -25,19 +50,36 @@ import type {
 /** The frontend's member permission labels. */
 export type MemberPermission = '관리자' | '부서 관리' | '일반';
 
-export interface Member {
+/** ORG-R2: what the council sees of each other. */
+export interface CouncilMember {
   id: string;
   name: string | null;
-  email: string;
   pictureUrl: string | null;
-  grade: number | null;
-  class: number | null;
   department: { id: number; name: string } | null;
   role: DepartmentRole | null;
   position: string | null;
   permission: MemberPermission;
+}
+
+/** ORG-R1: what the 목록 관리자 sees. */
+export interface Member extends CouncilMember {
+  email: string;
+  grade: number | null;
+  class: number | null;
   isAdmin: boolean;
+  isRosterAdmin: boolean;
   isStudentCouncil: boolean;
+}
+
+/** ORG-R3 */
+export interface MemberChange {
+  id: number;
+  user: PersonRef;
+  /** Null when the account was deleted. */
+  actor: PersonRef | null;
+  before: MemberSnapshot;
+  after: MemberSnapshot;
+  at: Date;
 }
 
 type MemberRow = {
@@ -71,7 +113,8 @@ export function toMember(row: MemberRow): Member {
     position: row.position,
     permission: admin ? '관리자' : row.role === 'head' ? '부서 관리' : '일반',
     isAdmin: admin,
-    isStudentCouncil: isCouncil(row),
+    isRosterAdmin: isRosterAdmin(row),
+    isStudentCouncil: isCouncilMember(row),
   };
 }
 
@@ -89,17 +132,27 @@ const memberColumns = {
   position: departmentMembers.position,
 };
 
-// Constants are inlined so PostgreSQL types the bit operators as integer.
+// The constant is inlined so PostgreSQL types the bit operators as integer.
 const COUNCIL_BIT = sql.raw(String(Permission.isStudentCouncil));
-const hasCouncilBit = sql`(${users.permissions} & ${COUNCIL_BIT}) <> 0`;
-const lacksCouncilBit = sql`(${users.permissions} & ${COUNCIL_BIT}) = 0`;
 
 @Injectable()
 export class MembersService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly config: ConfigService,
+    private readonly realtime: RealtimeService,
+  ) {}
 
-  private get db(): DatabaseService['db'] {
+  private get db(): Db {
     return this.database.db;
+  }
+
+  /** 서비스 관리자 and 목록 관리자 come from ENV, not from the row. */
+  private toMember(row: MemberRow): Member {
+    return toMember({
+      ...row,
+      permissions: grantedPermissions(this.config, row),
+    });
   }
 
   private async listUsers(
@@ -120,23 +173,42 @@ export class MembersService {
       .from(users)
       .leftJoin(departmentMembers, eq(departmentMembers.userId, users.id))
       .where(where);
-    return pageOf(rows.map(toMember), total, query);
-  }
-
-  /** 학생회 구성원: users with the isStudentCouncil bit. */
-  listMembers(query: MemberListQuery): Promise<Page<Member>> {
-    return this.listUsers(
-      and(
-        hasCouncilBit,
-        query.departmentId != null
-          ? eq(departmentMembers.departmentId, query.departmentId)
-          : undefined,
-      ),
+    return pageOf(
+      rows.map((row) => this.toMember(row)),
+      total,
       query,
     );
   }
 
-  /** Every onboarded user, for admins choosing whom to add to the council. */
+  /** ORG-R2. Email, grade and class are only for the 유저 목록 (ORG-R1). */
+  async listMembers(query: MemberListQuery): Promise<Page<CouncilMember>> {
+    const page = await this.listUsers(
+      and(
+        councilMembers,
+        query.departmentId != null
+          ? eq(departmentMembers.departmentId, query.departmentId)
+          : undefined,
+        query.search ? containsText(users.name, query.search) : undefined,
+      ),
+      query,
+    );
+    return {
+      ...page,
+      items: page.items.map(
+        ({ id, name, pictureUrl, department, role, position, permission }) => ({
+          id,
+          name,
+          pictureUrl,
+          department,
+          role,
+          position,
+          permission,
+        }),
+      ),
+    };
+  }
+
+  /** ORG-R1: every onboarded user. */
   listAllUsers(query: UserListQuery): Promise<Page<Member>> {
     return this.listUsers(
       and(
@@ -144,8 +216,8 @@ export class MembersService {
         query.council === undefined
           ? undefined
           : query.council
-            ? hasCouncilBit
-            : lacksCouncilBit,
+            ? councilMembers
+            : not(councilMembers),
         query.search
           ? or(
               containsText(users.name, query.search),
@@ -166,27 +238,78 @@ export class MembersService {
       .where(eq(users.id, userId))
       .limit(1);
     if (!row) throw new NotFoundException('User not found');
-    return toMember(row);
+    return this.toMember(row);
   }
 
-  /** Only council members can belong to a department. */
+  /**
+   * Runs a change to one user's 학생회 권한 or 부서 with the user locked, and
+   * records what changed (ORG-R3).
+   */
+  private async change(
+    actor: Viewer,
+    userId: string,
+    run: (tx: Tx, before: MemberSnapshot) => Promise<void>,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!user) throw new NotFoundException('User not found');
+      const before = await this.snapshot(tx, userId);
+      await run(tx, before);
+      const after = await this.snapshot(tx, userId);
+      if (JSON.stringify(before) !== JSON.stringify(after))
+        await tx
+          .insert(memberChanges)
+          .values({ userId, actorId: actor.id, before, after });
+    });
+  }
+
+  private async snapshot(tx: Tx, userId: string): Promise<MemberSnapshot> {
+    const [row] = await tx
+      .select({
+        permissions: users.permissions,
+        department: departments.name,
+        role: departmentMembers.role,
+        position: departmentMembers.position,
+      })
+      .from(users)
+      .leftJoin(departmentMembers, eq(departmentMembers.userId, users.id))
+      .leftJoin(departments, eq(departments.id, departmentMembers.departmentId))
+      .where(eq(users.id, userId));
+    const { permissions, ...membership } = row;
+    return {
+      isStudentCouncil: isCouncilMember({ permissions }),
+      ...membership,
+    };
+  }
+
+  /** ORG-U2. Only council members belong to a department, and to its 채팅방 with it. */
   async assignDepartment(
+    actor: Viewer,
     userId: string,
     membership: MembershipDto,
   ): Promise<Member> {
-    const member = await this.getMember(userId);
-    if (!member.isStudentCouncil)
-      throw new BadRequestException('User is not a student council member');
     const values = {
       departmentId: membership.departmentId,
       role: membership.role,
       position: membership.position ?? null,
     };
     try {
-      await this.db
-        .insert(departmentMembers)
-        .values({ userId, ...values })
-        .onConflictDoUpdate({ target: departmentMembers.userId, set: values });
+      await this.change(actor, userId, async (tx, before) => {
+        if (!before.isStudentCouncil)
+          throw new BadRequestException('User is not a student council member');
+        await tx
+          .insert(departmentMembers)
+          .values({ userId, ...values })
+          .onConflictDoUpdate({
+            target: departmentMembers.userId,
+            set: values,
+          });
+        await syncDepartmentRoom(tx, userId, membership.departmentId);
+      });
     } catch (error) {
       throw mapPgError(
         error,
@@ -197,36 +320,71 @@ export class MembersService {
     return this.getMember(userId);
   }
 
-  async removeFromDepartment(userId: string): Promise<Member> {
-    await this.getMember(userId);
-    await this.db
-      .delete(departmentMembers)
-      .where(eq(departmentMembers.userId, userId));
+  async removeFromDepartment(actor: Viewer, userId: string): Promise<Member> {
+    await this.change(actor, userId, async (tx) => {
+      await tx
+        .delete(departmentMembers)
+        .where(eq(departmentMembers.userId, userId));
+      await syncDepartmentRoom(tx, userId, null);
+    });
     return this.getMember(userId);
   }
 
   /**
-   * Grants or revokes the isStudentCouncil bit. Revoking also removes the
-   * department membership. The change reaches the user's access token at the
-   * next refresh (up to 15 minutes later).
+   * ORG-U1. Revoking also takes the user out of their department and every
+   * 채팅방. It applies from the user's next request, because SessionGuard reads
+   * permissions from the database.
    */
-  async setCouncil(userId: string, isStudentCouncil: boolean): Promise<Member> {
-    await this.db.transaction(async (tx) => {
-      const [updated] = await tx
+  async setCouncil(
+    actor: Viewer,
+    userId: string,
+    isStudentCouncil: boolean,
+  ): Promise<Member> {
+    await this.change(actor, userId, async (tx) => {
+      await tx
         .update(users)
         .set({
           permissions: isStudentCouncil
             ? sql`${users.permissions} | ${COUNCIL_BIT}`
             : sql`${users.permissions} & ~${COUNCIL_BIT}`,
         })
-        .where(eq(users.id, userId))
-        .returning({ id: users.id });
-      if (!updated) throw new NotFoundException('User not found');
-      if (!isStudentCouncil)
-        await tx
-          .delete(departmentMembers)
-          .where(eq(departmentMembers.userId, userId));
+        .where(eq(users.id, userId));
+      if (isStudentCouncil) return;
+      await tx
+        .delete(departmentMembers)
+        .where(eq(departmentMembers.userId, userId));
+      await leaveAllRooms(tx, userId);
     });
+    if (!isStudentCouncil) this.realtime.disconnect(userId);
     return this.getMember(userId);
+  }
+
+  /** ORG-R3, newest first. */
+  async listChanges(query: MemberChangeQuery): Promise<Page<MemberChange>> {
+    const actors = aliasedTable(users, 'actors');
+    const where = query.userId
+      ? eq(memberChanges.userId, query.userId)
+      : undefined;
+    const rows = await this.db
+      .select({
+        id: memberChanges.id,
+        user: { id: users.id, name: users.name },
+        actor: { id: actors.id, name: actors.name },
+        before: memberChanges.before,
+        after: memberChanges.after,
+        at: memberChanges.at,
+      })
+      .from(memberChanges)
+      .innerJoin(users, eq(users.id, memberChanges.userId))
+      .leftJoin(actors, eq(actors.id, memberChanges.actorId))
+      .where(where)
+      .orderBy(desc(memberChanges.id))
+      .limit(query.pageSize)
+      .offset(offsetOf(query));
+    const [{ total }] = await this.db
+      .select({ total: count() })
+      .from(memberChanges)
+      .where(where);
+    return pageOf(rows, total, query);
   }
 }

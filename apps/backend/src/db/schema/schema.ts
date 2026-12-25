@@ -1,4 +1,4 @@
-import { relations, sql, type AnyColumn } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -12,6 +12,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { createdAt, oneOf, updatedAt } from './columns.ts';
 import {
   activityHistoryKinds,
   activityScopes,
@@ -27,11 +28,24 @@ import {
   type SurveyQuestion,
 } from './values.ts';
 
+/**
+ * 사용자 권한 bits. users.permissions stores only the bits in
+ * STORED_PERMISSIONS; the other two come from the server's environment (see
+ * auth/helpers/granted-permissions.ts).
+ */
 export const Permission = {
+  /** 서비스 관리자 (`admin`). Granted by ENV only, and includes every other permission. */
   isAdmin: 1 << 0,
-  isTeacher: 1 << 1,
+  /** 학교 운영자 (`schoolLeadership`) */
+  isSchoolLeadership: 1 << 1,
+  /** 학생회 (`council`) */
   isStudentCouncil: 1 << 2,
+  /** 목록 관리자 (`rosterAdmin`). Granted by ENV only. */
+  isRosterAdmin: 1 << 3,
 } as const;
+
+export const STORED_PERMISSIONS =
+  Permission.isSchoolLeadership | Permission.isStudentCouncil;
 
 export const users = pgTable(
   'users',
@@ -53,7 +67,10 @@ export const users = pgTable(
       .defaultNow(),
   },
   (table) => [
-    check('users_permissions_range', sql`${table.permissions} BETWEEN 0 AND 7`),
+    check(
+      'users_permissions_stored',
+      sql`(${table.permissions} & ~${sql.raw(String(STORED_PERMISSIONS))}) = 0`,
+    ),
     check(
       'users_grade_range',
       sql`${table.grade} BETWEEN 1 AND 3 OR ${table.grade} IS NULL`,
@@ -132,22 +149,6 @@ export const requests = pgTable('requests', {
   durationMs: integer('duration_ms').notNull(),
 });
 
-/** Builds `column IN ('a', 'b')` for a CHECK constraint from a list of allowed values. */
-function oneOf(column: AnyColumn, values: readonly string[]) {
-  return sql`${column} IN (${sql.join(
-    values.map((value) => sql.raw(`'${value.replaceAll("'", "''")}'`)),
-    sql`, `,
-  )})`;
-}
-
-const createdAt = () =>
-  timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
-const updatedAt = () =>
-  timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date());
-
 /** 학생회 부서 (회장단, 총무부, …). 활동·업무·질의·설문의 담당 부서로 쓴다. */
 export const departments = pgTable('departments', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
@@ -178,7 +179,7 @@ export const departmentMembers = pgTable(
   ],
 );
 
-/** 활동 (기능 명세서 5.1) */
+/** 활동 (기능 명세서 5.3) */
 export const activities = pgTable(
   'activities',
   {
@@ -188,7 +189,9 @@ export const activities = pgTable(
     status: text('status', { enum: activityStatuses })
       .notNull()
       .default('검토 중'),
-    scope: text('scope', { enum: activityScopes }).notNull().default('학생회'),
+    scope: text('scope', { enum: activityScopes })
+      .notNull()
+      .default('전체 공개'),
     departmentId: integer('department_id').references(() => departments.id, {
       onDelete: 'set null',
     }),
@@ -220,12 +223,13 @@ export const activityDrafts = pgTable('activity_drafts', {
   savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** 업무 (기능 명세서 5.2). 업무 자체에는 공개 범위가 없다. */
+/** 업무 (기능 명세서 5.4). 업무 자체에는 공개 범위가 없다. */
 export const tasks = pgTable(
   'tasks',
   {
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
     title: text('title').notNull(),
+    description: text('description').notNull().default(''),
     tag: text('tag'),
     activityId: integer('activity_id').references(() => activities.id, {
       onDelete: 'set null',
@@ -239,8 +243,14 @@ export const tasks = pgTable(
     assigneeId: uuid('assignee_id').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /** 검토자 (TSK-U2) */
+    reviewerId: uuid('reviewer_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     startAt: date('start_at', { mode: 'string' }).notNull(),
     dueAt: date('due_at', { mode: 'string' }).notNull(),
+    /** The 마감일 the one-day-left notification was sent for. */
+    dueNotifiedFor: date('due_notified_for', { mode: 'string' }),
     status: text('status', { enum: taskStatuses }).notNull().default('예정됨'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -250,6 +260,7 @@ export const tasks = pgTable(
     check('tasks_due_after_start', sql`${table.dueAt} >= ${table.startAt}`),
     index('tasks_activity_idx').on(table.activityId),
     index('tasks_assignee_idx').on(table.assigneeId),
+    index('tasks_due_at_idx').on(table.dueAt),
   ],
 );
 
@@ -314,7 +325,7 @@ export const activityHistories = pgTable(
   ],
 );
 
-/** 질문과 건의 (기능 명세서 5.4) */
+/** 질문과 건의 (기능 명세서 5.6) */
 export const inquiries = pgTable(
   'inquiries',
   {
@@ -373,7 +384,7 @@ export const inquiryLikes = pgTable(
 );
 
 /**
- * 설문 (기능 명세서 5.3). stage가 draft면 임시 저장, published면 게시된 설문이다.
+ * 설문 (기능 명세서 5.5). stage가 draft면 임시 저장, published면 게시된 설문이다.
  * 게시된 설문의 진행 중·마감은 opensAt, closesAt, closedAt으로 정해진다.
  */
 export const surveys = pgTable(
@@ -403,7 +414,12 @@ export const surveys = pgTable(
     closesAt: timestamp('closes_at', { withTimezone: true }),
     /** 마감일 전에 응답 받기를 끈 시각 */
     closedAt: timestamp('closed_at', { withTimezone: true }),
-    reviewRequested: boolean('review_requested').notNull().default(false),
+    /** When each scheduled notification went out. closedNotifiedAt is cleared when the survey reopens. */
+    startNotifiedAt: timestamp('start_notified_at', { withTimezone: true }),
+    deadlineNotifiedAt: timestamp('deadline_notified_at', {
+      withTimezone: true,
+    }),
+    closedNotifiedAt: timestamp('closed_notified_at', { withTimezone: true }),
     createdAt: createdAt(),
     savedAt: timestamp('saved_at', { withTimezone: true })
       .notNull()
@@ -424,8 +440,8 @@ export const surveys = pgTable(
 );
 
 /**
- * 설문 응답. 응답자를 알 수 있는 값(사용자 id 등)을 두지 않는다.
- * grade와 classNumber는 학년/반을 수집하는 설문에서만 채운다.
+ * 설문 응답. userId는 작성자이며 (기능 명세서 5.5 익명성) 어떤 API로도 돌려주지 않는다.
+ * 작성자를 저장하기 전에 받은 응답은 userId가 없다. grade와 classNumber는 학년/반을 수집하는 설문에서만 채운다.
  */
 export const surveyResponses = pgTable(
   'survey_responses',
@@ -434,11 +450,12 @@ export const surveyResponses = pgTable(
     surveyId: integer('survey_id')
       .notNull()
       .references(() => surveys.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     answers: jsonb('answers').$type<SurveyAnswers>().notNull(),
     grade: integer('grade'),
     classNumber: integer('class_number'),
-    durationSeconds: integer('duration_seconds'),
-    excluded: boolean('excluded').notNull().default(false),
     submittedAt: timestamp('submitted_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -447,8 +464,7 @@ export const surveyResponses = pgTable(
 );
 
 /**
- * 설문 참여 여부. 중복 응답을 막는 데만 쓴다.
- * 응답과 연결할 수 없도록 응답 id도 시각도 저장하지 않으며, 결과 조회에서 이 표를 조인하지 않는다.
+ * 설문 참여 여부. 기본 키로 중복 응답을 막는다. 작성자를 저장하기 전의 응답도 여기에는 남아 있다.
  */
 export const surveyParticipants = pgTable(
   'survey_participants',

@@ -10,13 +10,17 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { jwtVerify } from 'jose';
-import { isAdmin, isCouncil } from '#/common/viewer';
+import { isAdmin, isCouncil, isRosterAdmin } from '#/common/viewer';
 import { accessTokenKey, TOKEN_ISSUER } from './helpers/access-token.ts';
 import { authUserSchema, type AuthUser } from './auth-user.ts';
+import { UserService } from './providers/user.service.ts';
 
 export const Public = () => SetMetadata('public', true);
+/** 서비스 관리자 only. */
 export const AdminOnly = () => SetMetadata('adminOnly', true);
-/** Requires the isStudentCouncil bit. The admin bit alone does not pass. */
+/** 목록 관리자 or 서비스 관리자. */
+export const RosterAdminOnly = () => SetMetadata('rosterAdminOnly', true);
+/** 학생회 or 서비스 관리자. */
 export const StudentCouncilOnly = () => SetMetadata('studentCouncilOnly', true);
 export const AllowPending = () => SetMetadata('allowPending', true);
 export type AuthSession = { user: AuthUser; sessionId: string };
@@ -29,6 +33,7 @@ export class SessionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
+    private readonly users: UserService,
   ) {}
 
   /** Reads a route decorator's flag from the handler, then its controller. */
@@ -39,7 +44,8 @@ export class SessionGuard implements CanActivate {
     ]);
   }
 
-  private async getSession(accessToken: string): Promise<AuthSession | null> {
+  /** What a valid access token says: its session and the user it was issued to. */
+  private async readToken(accessToken: string): Promise<AuthSession | null> {
     try {
       const { payload } = await jwtVerify(
         accessToken,
@@ -74,12 +80,21 @@ export class SessionGuard implements CanActivate {
     if (!authorization || !authorization.startsWith('Bearer '))
       throw new UnauthorizedException();
     const token = authorization.slice('Bearer '.length);
-    const session = await this.getSession(token);
-    if (!session) throw new UnauthorizedException();
+    const claims = await this.readToken(token);
+    if (!claims) throw new UnauthorizedException();
+    // The database decides, not the token, so a revoked permission stops working at once.
+    const user = await this.users.find(claims.user.id);
+    if (!user) throw new UnauthorizedException();
+    const session = { sessionId: claims.sessionId, user };
     request.authSession = session;
 
     // permission check
     if (this.hasMetadata(context, 'adminOnly') && !isAdmin(session.user))
+      throw new ForbiddenException();
+    if (
+      this.hasMetadata(context, 'rosterAdminOnly') &&
+      !isRosterAdmin(session.user)
+    )
       throw new ForbiddenException();
     if (
       this.hasMetadata(context, 'studentCouncilOnly') &&

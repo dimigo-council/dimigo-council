@@ -90,6 +90,16 @@ export class ActivitiesController {
     return this.activities.get(request.authSession.user, id);
   }
 
+  /** AGD-R4 */
+  @StudentCouncilOnly()
+  @Get('/:id/internal')
+  getInternalContext(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseRowIdPipe) id: number,
+  ) {
+    return this.activities.getInternalContext(request.authSession.user, id);
+  }
+
   @StudentCouncilOnly()
   @Post('/')
   async create(

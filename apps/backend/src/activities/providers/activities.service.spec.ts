@@ -108,6 +108,7 @@ describe('ActivitiesService', () => {
   it('links inquiries with a 질의 entry that names only the number', async () => {
     const mock = mockDatabase()
       .on('select', 'users', [{ permissions: Permission.isStudentCouncil }])
+      .on('select', 'department_members', [{ departmentId: 5 }])
       .on('insert', 'activities', [{ id: 28 }])
       .on('insert', 'activity_histories', [])
       .on('select', 'inquiries', [{ activityId: null }])
@@ -119,7 +120,6 @@ describe('ActivitiesService', () => {
         title: '디미체전 운영 개선',
         description: '',
         scope: '전체 공개',
-        status: '검토 중',
         firstRecord: '학생 질의 접수',
         inquiryIds: [128],
       }),

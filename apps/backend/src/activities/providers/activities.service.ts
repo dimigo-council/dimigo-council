@@ -19,6 +19,7 @@ import {
 import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import {
+  departmentIdOf,
   loadCouncilMember,
   loadDepartments,
   loadPeople,
@@ -27,14 +28,18 @@ import {
   type PersonRef,
 } from '#/common/people';
 import { containsText } from '#/common/search';
-import { isCouncil, type Viewer } from '#/common/viewer';
+import { inMode, isAdmin, isCouncil, type Viewer } from '#/common/viewer';
 import { DatabaseService, type Db, type Tx } from '#/db/database.service';
 import { visibleInquiries } from '#/inquiries/inquiries.filters';
+import { notify } from '#/notifications/notify';
 import { visibleSurveys } from '#/surveys/surveys.filters';
+import { visibleActivities } from '../activities.filters.ts';
+import { attachmentsOf, type AttachedFile } from '#/files/attachments';
 import {
   activities,
   activityDrafts,
   activityHistories,
+  chatRooms,
   inquiries,
   surveys,
   tasks,
@@ -92,7 +97,7 @@ export interface ActivityDetail extends ActivitySummary {
   history: ActivityHistoryEntry[];
   inquiries: { id: number; title: string; status: InquiryStatus }[];
   surveys: { id: number; title: string; closesAt: Date | null }[];
-  /** 5.2: tasks linked to an activity are shown with it. */
+  /** Linked tasks. Empty for visitors, who never see 업무. */
   tasks: {
     id: number;
     title: string;
@@ -101,6 +106,17 @@ export interface ActivityDetail extends ActivitySummary {
     department: DepartmentRef | null;
   }[];
   canChangeScope: boolean;
+}
+
+/** AGD-R4: what only the council sees of an activity's tasks. */
+export interface InternalContext {
+  tasks: {
+    id: number;
+    title: string;
+    chatRoomId: number;
+    /** Only for the 담당자 and the 담당 부서; null for others. */
+    attachments: AttachedFile[] | null;
+  }[];
 }
 
 /** `null` stands for a signed-out visitor on the landing page. */
@@ -182,11 +198,12 @@ export class ActivitiesService {
     return pageOf(await this.summaries(rows, viewer), total, query);
   }
 
-  /** AGD-R1. Students only get 전체 공개 activities. */
-  list(viewer: Viewer, query: ActivityListQuery) {
+  /** AGD-R1. Visitors, and the council in 방문자 mode, only get 전체 공개 activities. */
+  list(user: Viewer, query: ActivityListQuery) {
+    const viewer = inMode(user, query.mode);
     return this.listWhere(
       and(
-        isCouncil(viewer) ? undefined : eq(activities.scope, '전체 공개'),
+        visibleActivities(viewer),
         query.scope ? eq(activities.scope, query.scope) : undefined,
         query.status ? eq(activities.status, query.status) : undefined,
         query.hideOnHold ? ne(activities.status, '보류') : undefined,
@@ -234,6 +251,7 @@ export class ActivitiesService {
   /** AGD-R2 */
   async get(viewer: Viewer, id: number): Promise<ActivityDetail> {
     const row = await this.findVisible(viewer, id);
+    const council = isCouncil(viewer);
     const [[summary], history, linkedInquiries, linkedSurveys, linkedTasks] =
       await Promise.all([
         this.summaries([row], viewer),
@@ -263,17 +281,19 @@ export class ActivitiesService {
           .from(surveys)
           .where(and(eq(surveys.activityId, id), visibleSurveys(viewer)))
           .orderBy(asc(surveys.id)),
-        this.db
-          .select({
-            id: tasks.id,
-            title: tasks.title,
-            status: tasks.status,
-            dueAt: tasks.dueAt,
-            departmentId: tasks.departmentId,
-          })
-          .from(tasks)
-          .where(eq(tasks.activityId, id))
-          .orderBy(asc(tasks.dueAt), asc(tasks.id)),
+        council
+          ? this.db
+              .select({
+                id: tasks.id,
+                title: tasks.title,
+                status: tasks.status,
+                dueAt: tasks.dueAt,
+                departmentId: tasks.departmentId,
+              })
+              .from(tasks)
+              .where(eq(tasks.activityId, id))
+              .orderBy(asc(tasks.dueAt), asc(tasks.id))
+          : Promise.resolve([]),
       ]);
     const taskDepartments = await loadDepartments(
       this.db,
@@ -282,7 +302,10 @@ export class ActivitiesService {
     return {
       ...summary,
       plan: row.plan ?? null,
-      history: history.map(toHistoryEntry),
+      // Visitors see the record a task left, but not that a task is linked.
+      history: history.map((entry) =>
+        toHistoryEntry(council ? entry : { ...entry, taskId: null }),
+      ),
       inquiries: linkedInquiries,
       surveys: linkedSurveys.map((survey) => ({
         ...survey,
@@ -296,6 +319,41 @@ export class ActivitiesService {
     };
   }
 
+  /** AGD-R4 */
+  async getInternalContext(
+    viewer: Viewer,
+    id: number,
+  ): Promise<InternalContext> {
+    const row = await this.findRow(id);
+    const linked = await this.db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        chatRoomId: chatRooms.id,
+      })
+      .from(tasks)
+      .innerJoin(chatRooms, eq(chatRooms.taskId, tasks.id))
+      .where(eq(tasks.activityId, id))
+      .orderBy(asc(tasks.dueAt), asc(tasks.id));
+    const seesFiles =
+      isAdmin(viewer) ||
+      row.ownerId === viewer.id ||
+      (row.departmentId != null &&
+        (await departmentIdOf(this.db, viewer.id)) === row.departmentId);
+    const attachments = seesFiles
+      ? await attachmentsOf(
+          this.db,
+          linked.map((task) => task.id),
+        )
+      : null;
+    return {
+      tasks: linked.map((task) => ({
+        ...task,
+        attachments: attachments ? (attachments.get(task.id) ?? []) : null,
+      })),
+    };
+  }
+
   /** AGD-C1. Links the chosen inquiries and, by default, clears the creator's draft. */
   async create(
     viewer: Viewer,
@@ -303,8 +361,12 @@ export class ActivitiesService {
     { tx, clearDraft = true }: { tx?: Tx; clearDraft?: boolean } = {},
   ): Promise<number> {
     const run = async (db: Tx) => {
-      const ownerId = dto.ownerId === undefined ? viewer.id : dto.ownerId;
-      if (ownerId) await loadCouncilMember(db, ownerId);
+      const ownerId = dto.ownerId ?? viewer.id;
+      await loadCouncilMember(db, ownerId, viewer);
+      const departmentId =
+        dto.departmentId === undefined
+          ? await departmentIdOf(db, viewer.id)
+          : dto.departmentId;
       const now = new Date();
       let created: { id: number } | undefined;
       try {
@@ -314,12 +376,9 @@ export class ActivitiesService {
             title: dto.title,
             description: dto.description,
             scope: dto.scope,
-            status: dto.status,
-            completedAt: dto.status === '완료' ? now : null,
-            departmentId: dto.departmentId ?? null,
+            departmentId,
             ownerId,
             createdById: viewer.id,
-            plan: dto.plan ?? null,
           })
           .returning({ id: activities.id });
       } catch (error) {
@@ -331,14 +390,14 @@ export class ActivitiesService {
       }
       const id = created!.id;
       // Frontend rule: the first record is a 질의 entry when the activity starts from inquiries.
-      if (dto.firstRecord)
-        await db.insert(activityHistories).values({
-          activityId: id,
-          kind: dto.inquiryIds.length > 0 ? '질의' : '추진',
-          title: dto.firstRecord,
-          at: now,
-          createdById: viewer.id,
-        });
+      await db.insert(activityHistories).values({
+        activityId: id,
+        kind: dto.inquiryIds.length > 0 ? '질의' : '추진',
+        title: dto.firstRecord || '활동을 등록했어요.',
+        at: now,
+        createdById: viewer.id,
+      });
+      await this.notifyOwner(db, viewer, { id, title: dto.title, ownerId });
       for (const inquiryId of dto.inquiryIds)
         await this.linkInquiry(db, viewer, id, inquiryId);
       if (clearDraft)
@@ -348,6 +407,20 @@ export class ActivitiesService {
       return id;
     };
     return tx ? run(tx) : this.db.transaction(run);
+  }
+
+  private notifyOwner(
+    db: Tx,
+    viewer: Viewer,
+    activity: { id: number; title: string; ownerId: string },
+  ): Promise<void> {
+    return notify(db, {
+      type: '활동 담당자 지정',
+      to: [activity.ownerId],
+      actorId: viewer.id,
+      summary: `‘${activity.title}’ 활동의 담당자로 지정되었어요.`,
+      target: { type: 'activity', id: activity.id },
+    });
   }
 
   /**
@@ -383,7 +456,14 @@ export class ActivitiesService {
   async update(viewer: Viewer, id: number, dto: UpdateActivityDto) {
     await this.db.transaction(async (tx) => {
       const row = await this.findRow(id, tx);
-      if (dto.ownerId) await loadCouncilMember(tx, dto.ownerId);
+      if (dto.ownerId && dto.ownerId !== row.ownerId)
+        await loadCouncilMember(tx, dto.ownerId, viewer);
+      if (
+        dto.scope &&
+        dto.scope !== row.scope &&
+        !canChangeActivityScope(viewer, row.ownerId)
+      )
+        throw new ForbiddenException('Only the 담당자 can change the scope');
       const changes: Partial<typeof activities.$inferInsert> = { ...dto };
       if (dto.status) changes.completedAt = completedAtFor(row, dto.status);
       if (Object.keys(changes).length === 0) return;
@@ -396,6 +476,12 @@ export class ActivitiesService {
           new BadRequestException('Department not found'),
         );
       }
+      if (dto.ownerId && dto.ownerId !== row.ownerId)
+        await this.notifyOwner(tx, viewer, {
+          id,
+          title: dto.title ?? row.title,
+          ownerId: dto.ownerId,
+        });
     });
     return this.get(viewer, id);
   }

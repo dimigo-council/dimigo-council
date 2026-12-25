@@ -3,9 +3,14 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { vi } from 'vitest';
 import { Permission, type SurveyQuestion } from '#/db/schema/index';
+import type { RealtimeService } from '#/realtime/providers/realtime.service';
 import { mockDatabase } from '../../../test/mock-db.ts';
 import { SurveysService } from './surveys.service.ts';
+
+const publish = vi.fn();
+const realtime = { publish } as unknown as RealtimeService;
 
 const questions: SurveyQuestion[] = [
   {
@@ -39,7 +44,6 @@ function surveyRow(overrides: Record<string, unknown> = {}) {
     opensAt: new Date(Date.now() - 86_400_000),
     closesAt: new Date(Date.now() + 86_400_000),
     closedAt: null,
-    reviewRequested: false,
     createdAt: new Date(),
     savedAt: new Date(),
     ...overrides,
@@ -47,17 +51,16 @@ function surveyRow(overrides: Record<string, unknown> = {}) {
 }
 
 describe('SurveysService responses', () => {
-  it('stores an answer without anything that identifies the respondent', async () => {
+  it('stores the author with the answer and tells the results screen without content', async () => {
     const mock = mockDatabase()
       .on('select', 'surveys', [surveyRow()])
       .on('insert', 'survey_participants', [{ surveyId: 7 }])
       .on('insert', 'survey_responses', []);
-    const service = new SurveysService(mock.database);
+    const service = new SurveysService(mock.database, realtime);
 
     await expect(
       service.respond(student, 7, {
         answers: { q1: '예' },
-        durationSeconds: 30,
       }),
     ).resolves.toEqual({ myStatus: 'submitted' });
 
@@ -72,12 +75,15 @@ describe('SurveysService responses', () => {
       .arg('values');
     expect(response).toEqual({
       surveyId: 7,
+      userId: student.id,
       answers: { q1: '예' },
       grade: null,
       classNumber: null,
-      durationSeconds: 30,
     });
-    expect(JSON.stringify(response)).not.toContain(student.id);
+    expect(publish).toHaveBeenCalledWith('council', {
+      type: 'survey.results',
+      surveyId: 7,
+    });
   });
 
   it('keeps 학년/반 only for surveys that collect them', async () => {
@@ -85,7 +91,7 @@ describe('SurveysService responses', () => {
       .on('select', 'surveys', [surveyRow({ collectsClass: true })])
       .on('insert', 'survey_participants', [{ surveyId: 7 }])
       .on('insert', 'survey_responses', []);
-    await new SurveysService(mock.database).respond(student, 7, {
+    await new SurveysService(mock.database, realtime).respond(student, 7, {
       answers: { q1: '예' },
     });
     expect(
@@ -98,7 +104,7 @@ describe('SurveysService responses', () => {
       .on('select', 'surveys', [surveyRow()])
       .on('insert', 'survey_participants', []);
     await expect(
-      new SurveysService(mock.database).respond(student, 7, {
+      new SurveysService(mock.database, realtime).respond(student, 7, {
         answers: { q1: '예' },
       }),
     ).rejects.toBeInstanceOf(ConflictException);
@@ -110,7 +116,7 @@ describe('SurveysService responses', () => {
       surveyRow({ closedAt: new Date() }),
     ]);
     await expect(
-      new SurveysService(closed.database).respond(student, 7, {
+      new SurveysService(closed.database, realtime).respond(student, 7, {
         answers: { q1: '예' },
       }),
     ).rejects.toBeInstanceOf(ConflictException);
@@ -119,14 +125,16 @@ describe('SurveysService responses', () => {
       surveyRow({ grades: [1] }),
     ]);
     await expect(
-      new SurveysService(firstGrade.database).respond(student, 7, {
+      new SurveysService(firstGrade.database, realtime).respond(student, 7, {
         answers: { q1: '예' },
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     const invalid = mockDatabase().on('select', 'surveys', [surveyRow()]);
     await expect(
-      new SurveysService(invalid.database).respond(student, 7, { answers: {} }),
+      new SurveysService(invalid.database, realtime).respond(student, 7, {
+        answers: {},
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -136,7 +144,7 @@ describe('SurveysService responses', () => {
       .on('insert', 'survey_participants', [{ surveyId: 7 }])
       .on('insert', 'survey_responses', []);
     await expect(
-      new SurveysService(mock.database).respond(
+      new SurveysService(mock.database, realtime).respond(
         { ...student, permissions: Permission.isStudentCouncil },
         7,
         { answers: { q1: '아니요' } },
@@ -151,7 +159,7 @@ describe('SurveysService publishing', () => {
       surveyRow({ stage: 'draft', activityId: null }),
     ]);
     await expect(
-      new SurveysService(mock.database).publish(student, 7),
+      new SurveysService(mock.database, realtime).publish(student, 7),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(mock.queries('update')).toHaveLength(0);
   });
@@ -159,7 +167,7 @@ describe('SurveysService publishing', () => {
   it('does not edit published surveys', async () => {
     const mock = mockDatabase().on('select', 'surveys', [surveyRow()]);
     await expect(
-      new SurveysService(mock.database).update(student, 7, {
+      new SurveysService(mock.database, realtime).update(student, 7, {
         title: '새 제목',
       }),
     ).rejects.toBeInstanceOf(ConflictException);

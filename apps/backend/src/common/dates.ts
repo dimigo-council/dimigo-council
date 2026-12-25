@@ -29,3 +29,13 @@ export function daysUntil(at: Date, now: Date = new Date()): number {
   const today = new Date(`${todayInSeoul(now)}T00:00:00Z`).getTime();
   return Math.round((target - today) / 86_400_000);
 }
+
+/** The instant a `YYYY-MM-DD` date starts in Seoul. */
+export function startOfDay(day: string): Date {
+  return new Date(`${day}T00:00:00+09:00`);
+}
+
+/** The instant the day after a `YYYY-MM-DD` date starts in Seoul. */
+export function startOfNextDay(day: string): Date {
+  return startOfDay(addDays(day, 1));
+}

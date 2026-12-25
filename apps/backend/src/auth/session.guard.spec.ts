@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { SignJWT } from 'jose';
 import { vi } from 'vitest';
 import { Permission } from '../db/schema/index.ts';
+import type { UserService } from './providers/user.service.ts';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard.ts';
 
 const secret = 'a'.repeat(32);
@@ -33,22 +34,18 @@ function context(authorization?: string): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-function reflector(
-  adminOnly = false,
-  allowPending = false,
-  studentCouncilOnly = false,
-): Reflector {
+/** Route metadata with one flag set. */
+function reflector(flag?: string): Reflector {
   return {
-    getAllAndOverride: vi.fn((key: string) =>
-      key === 'adminOnly'
-        ? adminOnly
-        : key === 'allowPending'
-          ? allowPending
-          : key === 'studentCouncilOnly'
-            ? studentCouncilOnly
-            : false,
-    ),
+    getAllAndOverride: vi.fn((key: string) => key === flag),
   } as unknown as Reflector;
+}
+
+/** The user as the database has them now. */
+function stored(changes: object | null = {}): UserService {
+  return {
+    find: async () => changes && { ...user, ...changes },
+  } as unknown as UserService;
 }
 
 function config(): ConfigService {
@@ -72,7 +69,7 @@ async function tokenFor(
 
 describe('SessionGuard', () => {
   it('requires a valid bearer access token', async () => {
-    const guard = new SessionGuard(reflector(), config());
+    const guard = new SessionGuard(reflector(), config(), stored());
     await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -87,68 +84,78 @@ describe('SessionGuard', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('loads the signed user snapshot without a database lookup', async () => {
+  it('uses the user in the database, not the one in the token', async () => {
     const requestContext = context(`Bearer ${await tokenFor()}`);
     await expect(
-      new SessionGuard(reflector(), config()).canActivate(requestContext),
+      new SessionGuard(
+        reflector(),
+        config(),
+        stored({ name: 'New name' }),
+      ).canActivate(requestContext),
     ).resolves.toBe(true);
     const request = requestContext
       .switchToHttp()
       .getRequest<AuthenticatedRequest>();
     expect(request.authSession).toEqual({
-      user: {
-        ...user,
-        onboardingCompletedAt: new Date(user.onboardingCompletedAt),
-        createdAt: new Date(user.createdAt),
-      },
+      user: { ...user, name: 'New name' },
       sessionId: 'session',
     });
+    await expect(
+      new SessionGuard(reflector(), config(), stored(null)).canActivate(
+        context(`Bearer ${await tokenFor()}`),
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('limits pending accounts to routes that allow onboarding', async () => {
     const token = await tokenFor({ ...user, onboardingCompletedAt: null });
+    const pending = stored({ onboardingCompletedAt: null });
     await expect(
-      new SessionGuard(reflector(), config()).canActivate(
+      new SessionGuard(reflector(), config(), pending).canActivate(
         context(`Bearer ${token}`),
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
-      new SessionGuard(reflector(false, true), config()).canActivate(
-        context(`Bearer ${token}`),
-      ),
+      new SessionGuard(
+        reflector('allowPending'),
+        config(),
+        pending,
+      ).canActivate(context(`Bearer ${token}`)),
     ).resolves.toBe(true);
   });
 
-  it('checks the admin permission bit', async () => {
-    await expect(
-      new SessionGuard(reflector(true), config()).canActivate(
-        context(`Bearer ${await tokenFor()}`),
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      new SessionGuard(reflector(true), config()).canActivate(
-        context(
-          `Bearer ${await tokenFor({ ...user, permissions: Permission.isAdmin })}`,
-        ),
-      ),
-    ).resolves.toBe(true);
+  it.each([
+    ['adminOnly', Permission.isAdmin, true],
+    ['adminOnly', Permission.isRosterAdmin, false],
+    ['adminOnly', Permission.isStudentCouncil, false],
+    ['rosterAdminOnly', Permission.isRosterAdmin, true],
+    ['rosterAdminOnly', Permission.isAdmin, true],
+    ['rosterAdminOnly', Permission.isStudentCouncil, false],
+    ['studentCouncilOnly', Permission.isStudentCouncil, true],
+    ['studentCouncilOnly', Permission.isAdmin, true],
+    ['studentCouncilOnly', Permission.isRosterAdmin, false],
+    ['studentCouncilOnly', 0, false],
+  ])('%s with permissions %i: %s', async (flag, permissions, allowed) => {
+    const result = new SessionGuard(
+      reflector(flag),
+      config(),
+      stored({ permissions }),
+    ).canActivate(context(`Bearer ${await tokenFor()}`));
+    if (allowed) await expect(result).resolves.toBe(true);
+    else await expect(result).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('checks the student council permission bit', async () => {
-    const councilOnly = reflector(false, false, true);
+  it('refuses a revoked permission the token still carries', async () => {
+    const token = await tokenFor({
+      ...user,
+      permissions: Permission.isStudentCouncil,
+    });
     await expect(
-      new SessionGuard(councilOnly, config()).canActivate(
-        context(
-          `Bearer ${await tokenFor({ ...user, permissions: Permission.isAdmin })}`,
-        ),
-      ),
+      new SessionGuard(
+        reflector('studentCouncilOnly'),
+        config(),
+        stored({ permissions: 0 }),
+      ).canActivate(context(`Bearer ${token}`)),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      new SessionGuard(councilOnly, config()).canActivate(
-        context(
-          `Bearer ${await tokenFor({ ...user, permissions: Permission.isStudentCouncil })}`,
-        ),
-      ),
-    ).resolves.toBe(true);
   });
 });

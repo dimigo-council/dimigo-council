@@ -98,26 +98,16 @@ describe('toInquiryView anonymity', () => {
     });
   });
 
-  it('shows the answer and reason only to the author and the council', () => {
+  it('shows the answer with the inquiry', () => {
     const answered = row({
-      status: '반려',
+      status: '답변 완료',
       answerBody: '답변',
       answeredAt: new Date(),
-      rejectReason: '사유',
-      rejectedAt: new Date(),
     });
-    expect(toInquiryView(answered, other, new Map())).toMatchObject({
-      answer: null,
-      rejectReason: null,
-    });
-    expect(toInquiryView(answered, author, new Map())).toMatchObject({
-      answer: { body: '답변' },
-      rejectReason: '사유',
-    });
-    expect(toInquiryView(answered, council, new Map())).toMatchObject({
-      answer: { body: '답변' },
-      rejectReason: '사유',
-    });
+    for (const viewer of [other, author, council])
+      expect(toInquiryView(answered, viewer, new Map())).toMatchObject({
+        answer: { body: '답변' },
+      });
   });
 
   it('hides a 학생회 activity link from students', () => {
@@ -154,13 +144,18 @@ describe('InquiriesService', () => {
     }
   });
 
-  it('hides 학생회만 inquiries from other students', async () => {
-    const mock = mockDatabase().on('select', 'inquiries', [
-      row({ scope: '학생회만' }),
-    ]);
-    await expect(
-      new InquiriesService(mock.database, activities).get(other, 131),
-    ).rejects.toBeInstanceOf(NotFoundException);
+  it('hides inquiries that are not disclosed from other students', async () => {
+    for (const hidden of [
+      row({ scope: '학생회만', status: '답변 완료' }),
+      row({ status: '접수' }),
+      row({ status: '반려' }),
+    ])
+      await expect(
+        new InquiriesService(
+          mockDatabase().on('select', 'inquiries', [hidden]).database,
+          activities,
+        ).get(other, 131),
+      ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('lets only the author change the scope and clears 익명 for 학생회만', async () => {
@@ -194,7 +189,9 @@ describe('InquiriesService', () => {
   it('writes an answer and moves 접수 to 답변 완료', async () => {
     const mock = mockDatabase()
       .on('select', 'inquiries', [row()])
+      .on('select', 'department_members', [{ departmentId: 5 }])
       .on('update', 'inquiries', [{ id: 131 }])
+      .on('select', 'department_members', [])
       .on('select', 'inquiries', [row({ status: '답변 완료' })]);
     await new InquiriesService(mock.database, activities).answer(council, 131, {
       status: '답변 완료',
@@ -204,13 +201,18 @@ describe('InquiriesService', () => {
       status: '답변 완료',
       answerBody: '확인했어요.',
       answeredAt: expect.any(Date),
+      departmentId: 5,
     });
+    // The author and the department hear of it.
+    expect(mock.executed).toHaveLength(2);
   });
 
   it('enforces the 처리 흐름', async () => {
     const service = (current: Partial<InquiryRow>) =>
       new InquiriesService(
-        mockDatabase().on('select', 'inquiries', [row(current)]).database,
+        mockDatabase()
+          .on('select', 'inquiries', [row(current)])
+          .on('select', 'department_members', []).database,
         activities,
       );
     await expect(
@@ -242,6 +244,7 @@ describe('InquiriesService', () => {
           answeredAt: new Date(),
         }),
       ])
+      .on('select', 'department_members', [])
       .on('update', 'inquiries', [{ id: 131 }])
       .on('select', 'inquiries', [row({ status: '반려' })]);
     await new InquiriesService(mock.database, activities).answer(council, 131, {
@@ -256,7 +259,7 @@ describe('InquiriesService', () => {
     expect(set).not.toHaveProperty('answerBody');
   });
 
-  it('toggles 공감 only on 전체 공개 inquiries', async () => {
+  it('toggles 공감 only on disclosed inquiries', async () => {
     const closed = mockDatabase().on('select', 'inquiries', [
       row({ scope: '학생회만' }),
     ]);
@@ -265,7 +268,7 @@ describe('InquiriesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     const mock = mockDatabase()
-      .on('select', 'inquiries', [row()])
+      .on('select', 'inquiries', [row({ status: '답변 완료' })])
       .on('delete', 'inquiry_likes', [])
       .on('insert', 'inquiry_likes', [])
       .on('select', 'inquiry_likes', [{ likes: 4 }]);
@@ -274,7 +277,7 @@ describe('InquiriesService', () => {
     ).resolves.toEqual({ liked: true, likes: 4 });
 
     const unlike = mockDatabase()
-      .on('select', 'inquiries', [row({ liked: true })])
+      .on('select', 'inquiries', [row({ status: '답변 완료', liked: true })])
       .on('delete', 'inquiry_likes', [{ inquiryId: 131 }])
       .on('select', 'inquiry_likes', [{ likes: 3 }]);
     await expect(

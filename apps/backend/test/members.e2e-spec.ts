@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import {
   AdminUsersController,
   DepartmentsController,
+  MemberChangesController,
   MembersController,
 } from '../src/members/controllers/index.ts';
 import {
@@ -28,13 +29,19 @@ describe('members and departments routes (e2e)', () => {
     listAllUsers: vi.fn().mockResolvedValue(page),
     assignDepartment: vi.fn().mockResolvedValue({ id: ids.student }),
     removeFromDepartment: vi.fn().mockResolvedValue({ id: ids.student }),
+    listChanges: vi.fn().mockResolvedValue(page),
     setCouncil: vi.fn().mockResolvedValue({ id: ids.student }),
   };
 
   beforeAll(async () => {
     tokens = await bearerTokens();
     app = await createApp(
-      [DepartmentsController, MembersController, AdminUsersController],
+      [
+        DepartmentsController,
+        MembersController,
+        AdminUsersController,
+        MemberChangesController,
+      ],
       [
         { provide: DepartmentsService, useValue: departments },
         { provide: MembersService, useValue: members },
@@ -59,7 +66,7 @@ describe('members and departments routes (e2e)', () => {
     expect(response.body).toEqual([{ id: 1, name: 'IT부' }]);
   });
 
-  it('limits department changes to admins', async () => {
+  it('limits department changes to roster admins', async () => {
     await request(app.getHttpServer())
       .post('/departments')
       .set('Authorization', tokens.council)
@@ -67,23 +74,23 @@ describe('members and departments routes (e2e)', () => {
       .expect(403);
     await request(app.getHttpServer())
       .post('/departments')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .send({ name: ' ' })
       .expect(400);
     await request(app.getHttpServer())
       .post('/departments')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .send({ name: '홍보부' })
       .expect(201);
     await request(app.getHttpServer())
       .patch('/departments/2')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .send({ name: '홍보·기록부' })
       .expect(200);
     expect(departments.rename).toHaveBeenCalledWith(2, '홍보·기록부');
     await request(app.getHttpServer())
       .delete('/departments/2')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .expect(204);
   });
 
@@ -107,18 +114,18 @@ describe('members and departments routes (e2e)', () => {
       .expect(400);
   });
 
-  it('lets admins manage council membership', async () => {
+  it('lets roster admins manage council membership', async () => {
     await request(app.getHttpServer())
       .get('/admin/users?search=kim')
       .set('Authorization', tokens.council)
       .expect(403);
     await request(app.getHttpServer())
       .get('/admin/users?search=kim')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .expect(200);
     await request(app.getHttpServer())
       .get('/admin/users?council=true&pageSize=100')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .expect(200);
     expect(members.listAllUsers).toHaveBeenLastCalledWith({
       council: true,
@@ -127,24 +134,36 @@ describe('members and departments routes (e2e)', () => {
     });
     await request(app.getHttpServer())
       .get('/admin/users?council=yes')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .expect(400);
     await request(app.getHttpServer())
       .put(`/members/${ids.student}/council`)
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .send({ isStudentCouncil: true })
       .expect(200);
-    expect(members.setCouncil).toHaveBeenCalledWith(ids.student, true);
+    expect(members.setCouncil).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ids.roster }),
+      ids.student,
+      true,
+    );
     await request(app.getHttpServer())
       .put(`/members/${ids.student}/department`)
       .set('Authorization', tokens.admin)
       .send({ departmentId: 1, role: 'head', position: '부장' })
       .expect(200);
-    expect(members.assignDepartment).toHaveBeenCalledWith(ids.student, {
-      departmentId: 1,
-      role: 'head',
-      position: '부장',
-    });
+    expect(members.assignDepartment).toHaveBeenCalledWith(
+      expect.anything(),
+      ids.student,
+      { departmentId: 1, role: 'head', position: '부장' },
+    );
+    await request(app.getHttpServer())
+      .get('/admin/member-changes')
+      .set('Authorization', tokens.council)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/admin/member-changes')
+      .set('Authorization', tokens.roster)
+      .expect(200);
     await request(app.getHttpServer())
       .put(`/members/${ids.student}/department`)
       .set('Authorization', tokens.admin)

@@ -9,7 +9,7 @@ export type DepartmentRole = (typeof departmentRoles)[number];
 export const activityStatuses = ['검토 중', '추진 중', '완료', '보류'] as const;
 export type ActivityStatus = (typeof activityStatuses)[number];
 
-/** 전체 공개: every signed-in user; 학생회: only users with the isStudentCouncil bit. */
+/** 전체 공개: every signed-in user; 학생회: only the council. */
 export const activityScopes = ['전체 공개', '학생회'] as const;
 export type ActivityScope = (typeof activityScopes)[number];
 
@@ -25,7 +25,14 @@ export type ActivityHistoryKind = (typeof activityHistoryKinds)[number];
 export const taskStatuses = ['예정됨', '진행 중', '검토 요청', '완료'] as const;
 export type TaskStatus = (typeof taskStatuses)[number];
 
-export const taskLogKinds = ['배정', '진행 중', '수정', '완료'] as const;
+export const taskLogKinds = [
+  '배정',
+  '진행 중',
+  '수정',
+  '검토 요청',
+  '보완 요청',
+  '완료',
+] as const;
 export type TaskLogKind = (typeof taskLogKinds)[number];
 
 export const inquiryStatuses = [
@@ -85,4 +92,38 @@ export interface ActivityPlan {
   staff: { role: string; name: string }[];
   cost: string;
   concerns: string;
+}
+
+/** Features whose notifications a user can turn on and off (NTF-U1). */
+export const notificationFeatures = [
+  '활동',
+  '업무',
+  '설문',
+  '질문과 건의',
+  '활동 기록',
+  '채팅',
+  '일정',
+] as const;
+export type NotificationFeature = (typeof notificationFeatures)[number];
+
+/** What a notification opens. `calendar` has no id. */
+export const notificationTargets = [
+  'activity',
+  'task',
+  'survey',
+  'surveyResults',
+  'inquiry',
+  'record',
+  'chatMessage',
+  'event',
+  'calendar',
+] as const;
+export type NotificationTarget = (typeof notificationTargets)[number];
+
+/** A member's 학생회 권한 and 부서 at one moment (ORG-R3). Names are copied so the history outlives a department. */
+export interface MemberSnapshot {
+  isStudentCouncil: boolean;
+  department: string | null;
+  role: DepartmentRole | null;
+  position: string | null;
 }

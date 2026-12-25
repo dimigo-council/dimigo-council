@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { queryRowId, rowId } from '#/common/ids';
 import { paginationQuerySchema, queryBoolean } from '#/common/pagination';
+import { viewMode } from '#/common/viewer';
 import {
   activityHistoryKinds,
   activityScopes,
   activityStatuses,
 } from '#/db/schema/index';
 
-const title = z.string().trim().min(1).max(200);
-const description = z.string().trim().max(5000);
+const title = z.string().trim().min(1).max(60);
+const description = z.string().trim().max(500);
 const shortText = z.string().trim().max(2000);
 
 /** A path inside the app (`/records/r3`) or an http(s) URL. */
@@ -50,6 +51,7 @@ export const activityListQuerySchema = paginationQuerySchema.extend({
   /** LND-02, HOM-02: home and landing lists leave out 보류 activities. */
   hideOnHold: queryBoolean.optional(),
   search: z.string().trim().min(1).max(80).optional(),
+  mode: viewMode.optional(),
 });
 export type ActivityListQuery = z.infer<typeof activityListQuerySchema>;
 
@@ -61,15 +63,14 @@ export type LandingQuery = z.infer<typeof landingQuerySchema>;
 export const createActivityDtoSchema = z.object({
   title,
   description: description.default(''),
-  scope: z.enum(activityScopes),
-  status: z.enum(activityStatuses).default('검토 중'),
+  scope: z.enum(activityScopes).default('전체 공개'),
+  /** Defaults to the creator's department; null for none. */
   departmentId: rowId.nullable().optional(),
   /** 담당자. Defaults to the creator. */
-  ownerId: z.uuid().nullable().optional(),
-  /** 첫 추진 기록 */
-  firstRecord: z.string().trim().max(200).optional(),
+  ownerId: z.uuid().optional(),
+  /** 첫 추진 기록. Written automatically when left out. */
+  firstRecord: z.string().trim().max(100).optional(),
   inquiryIds: z.array(rowId).max(50).default([]),
-  plan: activityPlanSchema.nullable().optional(),
 });
 export type CreateActivityDto = z.infer<typeof createActivityDtoSchema>;
 
@@ -79,7 +80,9 @@ export const updateActivityDtoSchema = z
     description,
     status: z.enum(activityStatuses),
     departmentId: rowId.nullable(),
-    ownerId: z.uuid().nullable(),
+    ownerId: z.uuid(),
+    /** Follows the same rule as `PATCH /activities/:id/scope`. */
+    scope: z.enum(activityScopes),
     plan: activityPlanSchema.nullable(),
   })
   .partial();
@@ -93,7 +96,7 @@ export type ActivityScopeDto = z.infer<typeof activityScopeDtoSchema>;
 export const historyDtoSchema = z.object({
   kind: z.enum(activityHistoryKinds),
   title,
-  body: shortText.optional(),
+  body: z.string().trim().max(200).optional(),
   /** Leave out for a planned entry. */
   at: z.iso.datetime({ offset: true }).nullable().optional(),
   link: z

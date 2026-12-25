@@ -116,6 +116,7 @@ describe('AuthService tokens', () => {
     const service = new AuthService(
       { db } as unknown as DatabaseService,
       {
+        get: () => undefined,
         getOrThrow: () => 'a'.repeat(32),
       } as unknown as ConfigService,
       {} as EmailCodeService,
@@ -185,6 +186,7 @@ describe('AuthService tokens', () => {
       }),
     };
     const config = {
+      get: () => undefined,
       getOrThrow: (key: string) => {
         if (key === 'ACCESS_TOKEN_SECRET') return 'a'.repeat(32);
         throw new Error(`Unexpected config: ${key}`);

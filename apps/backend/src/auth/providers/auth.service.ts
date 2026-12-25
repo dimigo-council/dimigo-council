@@ -14,6 +14,7 @@ import { EmailCodeService } from './email-code.service.ts';
 import type { GoogleCallbackDto, OnboardingDto } from '../dto/auth.dto.ts';
 import { authUserColumns, type AuthUser } from '../auth-user.ts';
 import { accessTokenKey, TOKEN_ISSUER } from '../helpers/access-token.ts';
+import { grantedPermissions } from '../helpers/granted-permissions.ts';
 import { OAUTH_LIFETIME_MS, type AuthPurpose } from '../helpers/auth-flow.ts';
 import {
   SCHOOL_DOMAIN,
@@ -60,7 +61,7 @@ export class AuthService {
     if (!user) throw new UnauthorizedException();
     return new SignJWT({
       sid: sessionId,
-      user,
+      user: { ...user, permissions: grantedPermissions(this.config, user) },
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(userId)
@@ -142,7 +143,7 @@ export class AuthService {
       .returning(authUserColumns);
     if (!user) throw new ConflictException('Onboarding is already complete');
     return {
-      user,
+      user: { ...user, permissions: grantedPermissions(this.config, user) },
       accessToken: await this.signAccessToken(userId, sessionId),
       tokenType: 'Bearer',
       expiresIn: ACCESS_LIFETIME_SECONDS,

@@ -134,7 +134,7 @@ describe('inquiry routes (e2e)', () => {
     expect(inquiries.createActivity).toHaveBeenCalledWith(
       expect.anything(),
       131,
-      { scope: '전체 공개', description: '', status: '검토 중' },
+      { scope: '전체 공개', description: '' },
     );
   });
 });

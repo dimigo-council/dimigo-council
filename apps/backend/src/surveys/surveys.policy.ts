@@ -15,7 +15,7 @@ interface SurveyTiming {
 
 /**
  * 상태값 (2장) is 진행 중 or 마감 for published surveys. Drafts are 작성 중 and
- * published surveys whose 시작일 has not come yet are 예정; students never see either.
+ * published surveys whose 시작일 has not come yet are 예정; visitors never see either.
  */
 export function surveyStatus(
   survey: SurveyTiming,
@@ -100,6 +100,7 @@ export function publishProblems(
   if (!survey.title.trim()) problems.push('제목을 입력하세요.');
   if (survey.activityId == null)
     problems.push('연결 활동을 골라야 설문을 게시할 수 있습니다.');
+  if (!survey.opensAt) problems.push('시작일을 정하세요.');
   if (!survey.closesAt) problems.push('마감일을 정하세요.');
   else if (survey.closesAt <= (survey.opensAt ?? now))
     problems.push('마감일은 시작일과 지금보다 뒤여야 합니다.');
@@ -194,6 +195,13 @@ export function checkAnswers(
   return { answers: cleaned, problems };
 }
 
+/** Votes from one 반. */
+export interface ClassCount {
+  grade: number;
+  classNumber: number;
+  count: number;
+}
+
 export type QuestionResult =
   | {
       id: string;
@@ -201,21 +209,49 @@ export type QuestionResult =
       type: 'single' | 'multiple';
       answered: number;
       /** ratio is per respondent who answered, so 복수 선택 ratios can add up past 1. */
-      rows: { label: string; count: number; ratio: number }[];
+      rows: {
+        label: string;
+        count: number;
+        ratio: number;
+        /** Votes by 학년 and 반, only for surveys that collect them. */
+        byClass?: ClassCount[];
+      }[];
     }
   | {
       id: string;
       title: string;
       type: 'short' | 'long';
       answered: number;
-      /** In submission order. */
+      /** Sorted by text, so answers to different questions cannot be matched to one person. */
       answers: string[];
     };
 
-/** SRV-R2 문항별 결과 */
+interface CountedResponse {
+  answers: SurveyAnswers;
+  grade: number | null;
+  classNumber: number | null;
+}
+
+/** Counts responses by 학년 and 반, in class order. */
+export function countByClass(responses: CountedResponse[]): ClassCount[] {
+  const counts = new Map<string, ClassCount>();
+  for (const { grade, classNumber } of responses) {
+    if (grade == null || classNumber == null) continue;
+    const key = `${grade}-${classNumber}`;
+    const entry = counts.get(key) ?? { grade, classNumber, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  return [...counts.values()].sort(
+    (a, b) => a.grade - b.grade || a.classNumber - b.classNumber,
+  );
+}
+
+/** SRV-R2 문항별 결과. Only totals leave this function, never one person's set of answers. */
 export function summarizeQuestions(
   questions: SurveyQuestion[],
-  responses: { answers: SurveyAnswers }[],
+  responses: CountedResponse[],
+  collectsClass: boolean,
 ): QuestionResult[] {
   return questions.map((question) => {
     const values = responses
@@ -232,13 +268,18 @@ export function summarizeQuestions(
         type: question.type,
         answered: values.length,
         rows: question.options.map((option) => {
-          const count = values.filter((value) =>
-            Array.isArray(value) ? value.includes(option) : value === option,
-          ).length;
+          const voters = responses.filter(({ answers }) => {
+            const value = answers[question.id];
+            return Array.isArray(value)
+              ? value.includes(option)
+              : value === option;
+          });
+          const count = voters.length;
           return {
             label: option,
             count,
             ratio: values.length === 0 ? 0 : count / values.length,
+            ...(collectsClass && { byClass: countByClass(voters) }),
           };
         }),
       };
@@ -247,9 +288,9 @@ export function summarizeQuestions(
       title: question.title,
       type: question.type,
       answered: values.length,
-      answers: values.filter(
-        (value): value is string => typeof value === 'string',
-      ),
+      answers: values
+        .filter((value): value is string => typeof value === 'string')
+        .sort((a, b) => a.localeCompare(b, 'ko')),
     };
   });
 }

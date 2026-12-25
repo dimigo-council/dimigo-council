@@ -17,6 +17,10 @@ describe('task routes (e2e)', () => {
     create: vi.fn().mockResolvedValue({ id: 3 }),
     update: vi.fn().mockResolvedValue({ id: 3 }),
     addLog: vi.fn().mockResolvedValue({ id: 3 }),
+    requestReview: vi.fn().mockResolvedValue({ id: 3 }),
+    review: vi.fn().mockResolvedValue({ id: 3 }),
+    addFiles: vi.fn().mockResolvedValue({ id: 3 }),
+    removeFile: vi.fn().mockResolvedValue(undefined),
     remove: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -39,6 +43,9 @@ describe('task routes (e2e)', () => {
       ['post', '/tasks'],
       ['patch', '/tasks/3'],
       ['post', '/tasks/3/logs'],
+      ['post', '/tasks/3/review-request'],
+      ['post', '/tasks/3/review'],
+      ['post', '/tasks/3/files'],
       ['delete', '/tasks/3'],
     ] as const)
       await request(app.getHttpServer())
@@ -73,8 +80,14 @@ describe('task routes (e2e)', () => {
       title: '포스터',
       dueAt: '2026-11-25',
       activityId: 25,
+      description: '',
       status: '예정됨',
     });
+    await request(app.getHttpServer())
+      .post('/tasks')
+      .set('Authorization', tokens.council)
+      .send({ title: '포스터', status: '완료' })
+      .expect(400);
     await request(app.getHttpServer())
       .patch('/tasks/3')
       .set('Authorization', tokens.council)
@@ -94,5 +107,32 @@ describe('task routes (e2e)', () => {
       text: '시안 완료',
       status: '검토 요청',
     });
+  });
+
+  it('needs a reason for 보완 요청', async () => {
+    await request(app.getHttpServer())
+      .post('/tasks/3/review-request')
+      .set('Authorization', tokens.council)
+      .send({ summary: '' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/tasks/3/review-request')
+      .set('Authorization', tokens.council)
+      .send({ summary: '포스터를 붙였어요.' })
+      .expect(200);
+    expect(tasks.requestReview).toHaveBeenCalledWith(expect.anything(), 3, {
+      summary: '포스터를 붙였어요.',
+      fileIds: [],
+    });
+    await request(app.getHttpServer())
+      .post('/tasks/3/review')
+      .set('Authorization', tokens.council)
+      .send({ decision: '보완 요청' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/tasks/3/review')
+      .set('Authorization', tokens.council)
+      .send({ decision: '완료' })
+      .expect(200);
   });
 });

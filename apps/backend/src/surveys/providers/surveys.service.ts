@@ -7,13 +7,13 @@ import {
 } from '@nestjs/common';
 import {
   and,
-  asc,
   count,
   desc,
   eq,
   gt,
   inArray,
   isNotNull,
+  isNull,
   lte,
   or,
   sql,
@@ -23,33 +23,39 @@ import { PG_FOREIGN_KEY_VIOLATION, mapPgError } from '#/common/database-errors';
 import { daysUntil } from '#/common/dates';
 import { offsetOf, pageOf, type Page } from '#/common/pagination';
 import {
+  departmentIdOf,
   loadDepartments,
   loadPeople,
   refOf,
   type DepartmentRef,
   type PersonRef,
 } from '#/common/people';
-import { isCouncil, type Viewer } from '#/common/viewer';
+import { inMode, isCouncil, type Viewer } from '#/common/viewer';
 import { DatabaseService, type Db } from '#/db/database.service';
 import {
   activities,
-  departmentMembers,
   surveyParticipants,
   surveyResponses,
   surveys,
   users,
-  type SurveyAnswers,
   type SurveyQuestion,
 } from '#/db/schema/index';
+import { RealtimeService } from '#/realtime/providers/realtime.service';
 import type {
   SurveyDraftDto,
   SurveyListQuery,
   SurveyResponseDto,
 } from '../dto/surveys.dto.ts';
-import { openSurveys, visibleSurveys } from '../surveys.filters.ts';
+import { notifySurveyClosed } from '../surveys.notifications.ts';
+import {
+  openSurveys,
+  participationOrder,
+  visibleSurveys,
+} from '../surveys.filters.ts';
 import {
   audienceLabel,
   checkAnswers,
+  countByClass,
   isEligible,
   participationRate,
   publishProblems,
@@ -57,6 +63,7 @@ import {
   surveyStageLabel,
   surveyStatus,
   targetCount,
+  type ClassCount,
   type QuestionResult,
   type SurveyStatus,
 } from '../surveys.policy.ts';
@@ -78,7 +85,7 @@ export interface SurveySummary {
   grades: number[];
   audience: string;
   collectsClass: boolean;
-  /** Hidden from students when the activity is 학생회 only. */
+  /** Hidden from visitors when the activity is 학생회 only. */
   activity: { id: number; title: string } | null;
   opensAt: Date | null;
   /** When responses stop: the early close time, or the deadline. */
@@ -92,7 +99,8 @@ export interface SurveySummary {
   participationRate: number;
   myStatus: 'none' | 'submitted';
   canRespond: boolean;
-  reviewRequested: boolean;
+  /** Why the viewer cannot respond; null when they can. */
+  blockedReason: BlockedReason | null;
   savedAt: Date;
 }
 
@@ -105,29 +113,43 @@ export interface SurveyDetail extends SurveySummary {
 export interface SurveyResults {
   survey: SurveySummary;
   questionCount: number;
-  /** Responses counted in the analysis (not excluded). */
   respondents: number;
-  excluded: number;
+  /** Only for surveys that collect 학년 and 반. */
+  respondentsByClass?: ClassCount[];
   target: number;
   participationRate: number;
   daysLeft: number | null;
   questions: QuestionResult[];
 }
 
-/** An anonymous response for the 개별 보기 list. No user is linked to it. */
-export interface SurveyResponseView {
-  id: string;
-  submittedAt: Date;
-  durationSeconds: number | null;
-  grade: number | null;
-  classNumber: number | null;
-  answers: SurveyAnswers;
-  excluded: boolean;
+type BlockedReason =
+  '시작 전' | '마감' | '응답 완료' | '대상 학년 아님' | '학년/반 정보 없음';
+
+/** SRV-C3: the reason shown when only the questions can be seen. */
+function blockedReasonFor(
+  status: SurveyStatus,
+  submitted: boolean,
+  viewer: Viewer,
+  row: SurveyRow,
+): BlockedReason | null {
+  if (submitted) return '응답 완료';
+  if (status === '마감') return '마감';
+  if (status !== '진행 중') return '시작 전';
+  if (isEligible(viewer, row)) return null;
+  return row.collectsClass && (viewer.grade == null || viewer.class == null)
+    ? '학년/반 정보 없음'
+    : '대상 학년 아님';
 }
+
+/** When responses stop. */
+const closes = sql`coalesce(${surveys.closedAt}, ${surveys.closesAt})`;
 
 @Injectable()
 export class SurveysService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly realtime: RealtimeService,
+  ) {}
 
   private get db(): Db {
     return this.database.db;
@@ -149,7 +171,7 @@ export class SurveysService {
           or(isNotNull(surveys.closedAt), lte(surveys.closesAt, now)),
         );
       default:
-        return undefined;
+        return eq(surveys.stage, 'published');
     }
   }
 
@@ -226,6 +248,7 @@ export class SurveysService {
       const responses = responseCounts.get(row.id) ?? 0;
       const target = targetCount(groups, row);
       const submitted = answered.has(row.id);
+      const blockedReason = blockedReasonFor(status, submitted, viewer, row);
       return {
         id: row.id,
         title: row.title,
@@ -249,27 +272,31 @@ export class SurveysService {
         target,
         participationRate: participationRate(responses, target),
         myStatus: submitted ? 'submitted' : 'none',
-        canRespond:
-          status === '진행 중' && !submitted && isEligible(viewer, row),
-        reviewRequested: row.reviewRequested,
+        canRespond: blockedReason === null,
+        blockedReason,
         savedAt: row.savedAt,
       };
     });
   }
 
-  /** SRV-R1. Open surveys come first, closest deadline first (HOM-03 마감 임박). */
+  /** SRV-R1. Closed surveys come after the others. */
   async list(
-    viewer: Viewer,
+    user: Viewer,
     query: SurveyListQuery,
   ): Promise<Page<SurveySummary>> {
+    const viewer = inMode(user, query.mode);
     const where = and(visibleSurveys(viewer), this.statusFilter(query.status));
     const rows = await this.db
       .select()
       .from(surveys)
       .where(where)
       .orderBy(
-        sql`coalesce(${surveys.closedAt}, ${surveys.closesAt}) <= now() ASC`,
-        sql`coalesce(${surveys.closedAt}, ${surveys.closesAt}) ASC NULLS LAST`,
+        sql`${closes} <= now() ASC`,
+        ...(query.sort === 'participation'
+          ? [sql`${participationOrder} DESC NULLS LAST`]
+          : []),
+        sql`CASE WHEN ${closes} > now() THEN ${closes} END ASC NULLS LAST`,
+        sql`${closes} DESC`,
         desc(surveys.id),
       )
       .limit(query.pageSize)
@@ -347,15 +374,10 @@ export class SurveysService {
 
   /** SRV-C1, SRV-C2: every new survey starts as a draft. The department defaults to the creator's. */
   async create(viewer: Viewer, dto: SurveyDraftDto): Promise<SurveyDetail> {
-    let departmentId = dto.departmentId;
-    if (departmentId === undefined) {
-      const [membership] = await this.db
-        .select({ departmentId: departmentMembers.departmentId })
-        .from(departmentMembers)
-        .where(eq(departmentMembers.userId, viewer.id))
-        .limit(1);
-      departmentId = membership?.departmentId ?? null;
-    }
+    const departmentId =
+      dto.departmentId === undefined
+        ? await departmentIdOf(this.db, viewer.id)
+        : dto.departmentId;
     let created: { id: number };
     try {
       [created] = await this.db
@@ -399,17 +421,7 @@ export class SurveysService {
     return this.get(viewer, id);
   }
 
-  /** 부서장 검토 요청 */
-  async requestReview(viewer: Viewer, id: number): Promise<SurveyDetail> {
-    await this.findDraft(id);
-    await this.db
-      .update(surveys)
-      .set({ reviewRequested: true })
-      .where(eq(surveys.id, id));
-    return this.get(viewer, id);
-  }
-
-  /** SRV-C1 게시. Without a 시작일 the survey opens now; a later 시작일 schedules it. */
+  /** SRV-C1 게시. A later 시작일 schedules the survey. */
   async publish(viewer: Viewer, id: number): Promise<SurveyDetail> {
     const row = await this.findDraft(id);
     const problems = publishProblems(row);
@@ -417,7 +429,12 @@ export class SurveysService {
     try {
       await this.db
         .update(surveys)
-        .set({ stage: 'published', opensAt: row.opensAt ?? new Date() })
+        .set({
+          stage: 'published',
+          startNotifiedAt: null,
+          deadlineNotifiedAt: null,
+          closedNotifiedAt: null,
+        })
         .where(and(eq(surveys.id, id), eq(surveys.stage, 'draft')));
     } catch (error) {
       throw this.mapError(error);
@@ -425,7 +442,7 @@ export class SurveysService {
     return this.get(viewer, id);
   }
 
-  /** Cancels a scheduled survey before it opens. */
+  /** SRV-U2. Cancels a scheduled survey before it opens. */
   async unpublish(viewer: Viewer, id: number): Promise<SurveyDetail> {
     const row = await this.findRow(id);
     if (surveyStageLabel(row) !== 'scheduled')
@@ -437,21 +454,34 @@ export class SurveysService {
     return this.get(viewer, id);
   }
 
-  /** 마감 early, or reopen before the deadline. */
+  /** SRV-U1. 마감 early, or reopen before the deadline. */
   async setAccepting(
     viewer: Viewer,
     id: number,
     accepting: boolean,
   ): Promise<SurveyDetail> {
     const row = await this.findRow(id);
-    if (row.stage !== 'published')
-      throw new ConflictException('Survey is not published');
-    if (accepting && row.closesAt && row.closesAt <= new Date())
-      throw new ConflictException('A survey past its deadline cannot reopen');
-    await this.db
-      .update(surveys)
-      .set({ closedAt: accepting ? null : (row.closedAt ?? new Date()) })
-      .where(eq(surveys.id, id));
+    const status = surveyStatus(row);
+    if (accepting) {
+      if (row.closesAt && row.closesAt <= new Date())
+        throw new ConflictException('A survey past its deadline cannot reopen');
+      if (row.closedAt)
+        await this.db
+          .update(surveys)
+          .set({ closedAt: null, closedNotifiedAt: null })
+          .where(eq(surveys.id, id));
+    } else if (status === '진행 중') {
+      const now = new Date();
+      await this.db.transaction(async (tx) => {
+        const [closed] = await tx
+          .update(surveys)
+          .set({ closedAt: now, closedNotifiedAt: now })
+          .where(and(eq(surveys.id, id), isNull(surveys.closedAt)))
+          .returning({ id: surveys.id });
+        if (closed) await notifySurveyClosed(tx, row, viewer.id);
+      });
+    } else if (status !== '마감')
+      throw new ConflictException('Survey is not accepting responses');
     return this.get(viewer, id);
   }
 
@@ -463,7 +493,7 @@ export class SurveysService {
 
   /**
    * SRV-C3. One response per user: the participation row's primary key rejects
-   * a second response, and the response row itself never stores who sent it.
+   * a second response. The 작성자 is stored with the response but never read back.
    */
   async respond(viewer: Viewer, id: number, dto: SurveyResponseDto) {
     const row = await this.findVisible(viewer, id);
@@ -487,12 +517,13 @@ export class SurveysService {
         throw new ConflictException('You have already responded');
       await tx.insert(surveyResponses).values({
         surveyId: id,
+        userId: viewer.id,
         answers,
         grade: row.collectsClass ? viewer.grade : null,
         classNumber: row.collectsClass ? viewer.class : null,
-        durationSeconds: dto.durationSeconds ?? null,
       });
     });
+    this.realtime.publish('council', { type: 'survey.results', surveyId: id });
     return { myStatus: 'submitted' as const };
   }
 
@@ -503,7 +534,7 @@ export class SurveysService {
     return row;
   }
 
-  /** SRV-R2 설문 결과. Excluded responses stay stored but leave the analysis. */
+  /** SRV-R2 설문 결과. */
   async results(viewer: Viewer, id: number): Promise<SurveyResults> {
     const row = await this.findPublished(id);
     const [[survey], responses] = await Promise.all([
@@ -511,82 +542,25 @@ export class SurveysService {
       this.db
         .select({
           answers: surveyResponses.answers,
-          excluded: surveyResponses.excluded,
+          grade: surveyResponses.grade,
+          classNumber: surveyResponses.classNumber,
         })
         .from(surveyResponses)
-        .where(eq(surveyResponses.surveyId, id))
-        .orderBy(asc(surveyResponses.submittedAt)),
+        .where(eq(surveyResponses.surveyId, id)),
     ]);
-    const included = responses.filter((response) => !response.excluded);
     return {
       survey,
       questionCount: row.questions.length,
-      respondents: included.length,
-      excluded: responses.length - included.length,
+      respondents: responses.length,
+      ...(row.collectsClass && { respondentsByClass: countByClass(responses) }),
       target: survey.target,
-      participationRate: participationRate(included.length, survey.target),
+      participationRate: participationRate(responses.length, survey.target),
       daysLeft: survey.closesAt ? daysUntil(survey.closesAt) : null,
-      questions: summarizeQuestions(row.questions, included),
+      questions: summarizeQuestions(
+        row.questions,
+        responses,
+        row.collectsClass,
+      ),
     };
-  }
-
-  /** 개별 응답 in submission order. */
-  async listResponses(
-    id: number,
-    query: { page: number; pageSize: number },
-  ): Promise<Page<SurveyResponseView>> {
-    await this.findPublished(id);
-    const rows = await this.db
-      .select({
-        id: surveyResponses.id,
-        submittedAt: surveyResponses.submittedAt,
-        durationSeconds: surveyResponses.durationSeconds,
-        grade: surveyResponses.grade,
-        classNumber: surveyResponses.classNumber,
-        answers: surveyResponses.answers,
-        excluded: surveyResponses.excluded,
-      })
-      .from(surveyResponses)
-      .where(eq(surveyResponses.surveyId, id))
-      .orderBy(asc(surveyResponses.submittedAt), asc(surveyResponses.id))
-      .limit(query.pageSize)
-      .offset(offsetOf(query));
-    const [{ total }] = await this.db
-      .select({ total: count() })
-      .from(surveyResponses)
-      .where(eq(surveyResponses.surveyId, id));
-    return pageOf(rows, total, query);
-  }
-
-  async setExcluded(
-    id: number,
-    responseId: string,
-    excluded: boolean,
-  ): Promise<void> {
-    const updated = await this.db
-      .update(surveyResponses)
-      .set({ excluded })
-      .where(
-        and(
-          eq(surveyResponses.id, responseId),
-          eq(surveyResponses.surveyId, id),
-        ),
-      )
-      .returning({ id: surveyResponses.id });
-    if (updated.length === 0) throw new NotFoundException('Response not found');
-  }
-
-  /** Deleting a response keeps the participation row, so the user cannot respond again. */
-  async deleteResponse(id: number, responseId: string): Promise<void> {
-    const deleted = await this.db
-      .delete(surveyResponses)
-      .where(
-        and(
-          eq(surveyResponses.id, responseId),
-          eq(surveyResponses.surveyId, id),
-        ),
-      )
-      .returning({ id: surveyResponses.id });
-    if (deleted.length === 0) throw new NotFoundException('Response not found');
   }
 }

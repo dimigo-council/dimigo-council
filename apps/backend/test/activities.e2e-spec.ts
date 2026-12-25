@@ -15,6 +15,7 @@ describe('activity routes (e2e)', () => {
     listForLanding: vi.fn().mockResolvedValue(page),
     get: vi.fn().mockResolvedValue({ id: 27 }),
     create: vi.fn().mockResolvedValue(27),
+    getInternalContext: vi.fn().mockResolvedValue({ chatRoomId: null }),
     update: vi.fn().mockResolvedValue({ id: 27 }),
     setScope: vi.fn().mockResolvedValue({ id: 27 }),
     remove: vi.fn().mockResolvedValue(undefined),
@@ -76,7 +77,7 @@ describe('activity routes (e2e)', () => {
       .expect(403);
     await request(app.getHttpServer())
       .post('/activities')
-      .set('Authorization', tokens.admin)
+      .set('Authorization', tokens.roster)
       .send(body)
       .expect(403);
     await request(app.getHttpServer())
@@ -95,7 +96,6 @@ describe('activity routes (e2e)', () => {
         title: '새 활동',
         description: '',
         scope: '전체 공개',
-        status: '검토 중',
         inquiryIds: [],
       },
     );
@@ -108,6 +108,17 @@ describe('activity routes (e2e)', () => {
       .delete('/activities/27')
       .set('Authorization', tokens.council)
       .expect(204);
+  });
+
+  it('shows the internal context to the council only', async () => {
+    await request(app.getHttpServer())
+      .get('/activities/27/internal')
+      .set('Authorization', tokens.student)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/activities/27/internal')
+      .set('Authorization', tokens.council)
+      .expect(200);
   });
 
   it('adds and deletes 추진 이력', async () => {
