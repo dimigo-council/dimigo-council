@@ -57,26 +57,36 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 
 ### Organization
 
-- Page `PC` holds all desktop screens.
-- One **Section per audience**: `공통` (landing, sign-in, sign-up, terms), `학생회` and `학생`. Never mix council and student screens.
-- Inside an audience section, each **feature is its own sub-section**, named after the feature (e.g. `활동`, `설문`, `질문과 건의`). Sub-sections are stacked top to bottom.
-- Inside a feature sub-section, the flow runs left to right (e.g. 공지 목록 → 공지 상세 → 공지 작성). State screens stack below their main screen.
+- Page `Screens` holds all PC and mobile screens.
+- One **Section per feature**, placed **left to right** in the order of the spec: `랜딩`, `헤더와 푸터`, `홈`, `활동`, `업무`, `설문`, `질문과 건의`, `활동 기록`, `채팅`, `일정`, `알림`, `통합 검색`, `구성원 관리`.
+- A feature section holds its PC and mobile screens together, top to bottom: council PC screens directly in the section, then the sub-sections `방문자` (PC), `모바일 / 학생회` and `모바일 / 방문자`. Leave out the ones the feature doesn't have. `랜딩` has one sub-section per page instead, plus `모바일`.
+- Inside a section, each **screen is one row**, stacked top to bottom (e.g. 활동 → 활동 상세 → 활동 등록). What happens on that screen (dialog open, editing, empty, next step) goes to its **right** in the same row, in the order it happens:
+
+  ```text
+  활동
+  | 학생회 / 활동
+  | 학생회 / 활동 상세    학생회 / 활동 상세 / 이력 추가    학생회 / 활동 상세 / 이력 삭제 확인
+  | 학생회 / 활동 등록    학생회 / 활동 등록 / 직접 제안
+  ```
+
+- A state's frame name starts with its main screen's name, so the row is clear from the name.
+- Never mix council and visitor screens in one row.
 - Never put loose text (labels, notes) directly in a section or sub-section. The sub-section name is the label.
 
 ### Spacing between things on the canvas
 
 | Between | Distance |
 |---|---|
-| Screens in the same flow (horizontal) | **120** |
-| States/variants of the same screen (stacked below it: empty, error, loading, modal open) | **80** |
-| Feature sub-section edge and its screens (sub-section padding) | **160** |
-| Feature sub-sections inside an audience section (vertical) | **240** |
-| Audience section edge and its sub-sections (section padding) | **160** |
-| Audience sections (vertical, all at x 0) | **400** |
+| Rows, one per screen (vertical, measured from the tallest frame in the row) | **120** |
+| A screen and its states (horizontal: empty, error, loading, modal open) | **80** |
+| Section or sub-section edge and its screens | **160** |
+| Screens and sub-sections inside a feature section (vertical) | **240** |
+| Feature section edge and its sub-sections | **160** |
+| Feature sections (horizontal, all at y 0) | **400** |
 
 - Align screens in a row by **top edge**. Align sub-sections by **left edge**.
-- Every sub-section in an audience section has the **same width** (the widest one's).
-- Every x/y and section size on the canvas is a whole number on the 8 grid. When stacking, round screen heights up to a multiple of 8.
+- Every sub-section in a feature section has the **same width**.
+- Every x/y and section size on the canvas is a whole number on the 8 grid. When placing, round screen widths and heights up to a multiple of 8.
 
 ### Screen frames
 
@@ -94,7 +104,38 @@ If a rule and the kit disagree, the kit wins. Fix the rule, or add what's missin
 - Body children are fixed **1200** wide frames, centered by the Body's auto layout, so the side margins come from centering and don't need a padding token.
   - Exception: auth screens (로그인, 회원가입) use a centered **440** wide card as the Body child instead of a 1200 frame.
   - Exception: 약관 pages (이용약관, 개인정보처리방침) use a centered **800** wide reading column as the Body child.
-- Name frames `Area / Page / State`, e.g. `학생 / 공지 목록 / Empty`.
+- Name frames `Area / Page / State`, e.g. `방문자 / 알림 / 없음`. Mobile frames start with `모바일`, e.g. `모바일 / 학생회 / 업무 상세 / 검토 요청`.
+
+### Mobile app screens
+
+Mobile is a Flutter app, not a mobile website, so it has no `TopNav`, `Footer` or `Breadcrumb`.
+
+- Frame width **360**, min height **800**. Longer screens show the whole scroll height.
+- Top to bottom: `StatusBar`, `NavigationBar`, `Body` (padding 16, gap 16), then `BottomTabBar` or `HomeIndicator`. All of them are on `Local Components`.
+- Tabs: council `홈 · 활동 · 업무 · 채팅 · 전체`, visitor `홈 · 활동 · 설문 · 질의 · 전체`. Everything else opens from `전체`. Only top-level screens show the tab bar.
+- Put the main action of a screen in a bar fixed at the bottom. Use `FloatingButton` to add an item from a list.
+- PC dialogs become bottom sheets.
+
+**Text sizes**
+
+| Use | Style |
+|---|---|
+| Title of a top-level screen | `Title` 24 |
+| Title in `NavigationBar` on an inner page (with the back button) | `Headline` 20 |
+| Section heading in a card | `Headline` 20 |
+| Title of a list row, chat message | `Body` 16 |
+| Description, label and value | `Callout` 14 |
+| Date, department, file size, helper text | `Footnote` 12 |
+| Tab bar label, time and read count next to a chat message | `Caption` 11 |
+
+- Don't use `Caption` 11 for anything else on mobile. Use `Badge` in `Large`, not `Small`.
+- Don't fix the height of text rows in Flutter. They must grow when the user makes the phone's text larger.
+
+**Touch areas**
+
+- Everything that can be pressed has a touch area of at least **48 × 48**, even when it looks smaller (`IconButton` 24, `TextButton` 20, `Chip` 32, `Switch` and `Checkbox` 24). Keep the look and widen the invisible area around it.
+- Touch areas must not overlap. Two icon buttons next to each other are **24** apart, so their centers are 48 apart.
+- A screen with a `FloatingButton` has **80** (`Spacing/1000`) of bottom padding in `Body`, so the last item can scroll clear of it.
 
 ---
 
