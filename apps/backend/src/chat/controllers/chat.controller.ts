@@ -218,6 +218,14 @@ export class ChatMessagesController {
     return this.links.preview(query.url);
   }
 
+  @Get('/messages/:id')
+  get(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseRowIdPipe) id: number,
+  ) {
+    return this.messages.get(request.authSession.user, id);
+  }
+
   @Patch('/messages/:id')
   edit(
     @Req() request: AuthenticatedRequest,

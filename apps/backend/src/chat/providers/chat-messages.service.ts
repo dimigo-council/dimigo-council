@@ -303,8 +303,15 @@ export class ChatMessagesService {
     return this.view(viewer, id);
   }
 
-  /** A message the viewer may read and that is not deleted. */
-  private async findMessage(viewer: Viewer, id: number): Promise<MessageRow> {
+  /** One message, to show again after a `chat.message` event. A deleted one keeps its place. */
+  async get(viewer: Viewer, id: number): Promise<MessageView> {
+    const row = await this.findReadable(viewer, id);
+    const [view] = await messageViews(this.db, viewer, [row]);
+    return view;
+  }
+
+  /** A message in a room the viewer may read, deleted or not. */
+  private async findReadable(viewer: Viewer, id: number): Promise<MessageRow> {
     const [row] = await this.db
       .select()
       .from(chatMessages)
@@ -315,6 +322,12 @@ export class ChatMessagesService {
     await openRoom(this.db, viewer, row.roomId).catch(() => {
       throw new NotFoundException('Message not found');
     });
+    return row;
+  }
+
+  /** A message the viewer may act on: readable and not deleted. */
+  private async findMessage(viewer: Viewer, id: number): Promise<MessageRow> {
+    const row = await this.findReadable(viewer, id);
     if (row.deletedAt) throw new NotFoundException('Message not found');
     return row;
   }

@@ -69,6 +69,7 @@ describe('chat, calendar, notification and search routes (e2e)', () => {
         ['get', '/chat/rooms'],
         ['post', '/chat/rooms'],
         ['get', '/chat/rooms/1/messages'],
+        ['get', '/chat/messages/1'],
         ['patch', '/chat/messages/1'],
         ['get', '/chat/link-preview?url=https://example.com'],
         ['get', '/calendar?from=2026-12-01&to=2026-12-31'],

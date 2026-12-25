@@ -182,6 +182,7 @@ Council only. Messages are readable only by a room's participants. Others get 40
 | `GET /chat/rooms/:id/pinned-messages` | Pinned messages. |
 | `GET /chat/rooms/:id/search` | Search with `q`, `authorId`, `from` and `to`. |
 | `GET /chat/rooms/:id/attachments?kind=` | 모아보기 of `media`, `file` or `link`. |
+| `GET /chat/messages/:id` | One message, for example after a `chat.message` event. A deleted one is returned with `deleted: true`. |
 | `PATCH`, `DELETE /chat/messages/:id` | Author: edit with `{ text, mentionIds }`, or delete. |
 | `POST /chat/messages/:id/forward` | Send a copy to `{ roomId }`, or only its `fileIds`. |
 | `PUT`, `DELETE /chat/messages/:id/reactions/:emoji` | Add or remove a 공감. |
