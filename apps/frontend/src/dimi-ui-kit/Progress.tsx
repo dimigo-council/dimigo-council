@@ -4,19 +4,24 @@ import { Badge } from './Badge';
 import { textButtonStyles } from './Button';
 import { Icon, IconSvg } from './Icon';
 import { iconArrowForwardIos, iconCheck } from './icons.generated';
+import { SkeletonBar } from './Skeleton';
 
 /** Where a step or record stands. */
 export type ProgressState = 'done' | 'current' | 'upcoming';
 
 /* ---------- ProgressBar ---------- */
 
-const ProgressTrack = styled.div<{ $height: number }>`
-  ${({ theme: t, $height }) => css`
+const ProgressTrack = styled.div<{ $height: number; $skeleton?: boolean }>`
+  ${({ theme: t, $height, $skeleton }) => css`
     flex: 1;
     height: ${$height}px;
     overflow: hidden;
     border-radius: ${t.radius.circle};
-    background: ${t.colors.components.translucent.primary};
+    background: ${
+      $skeleton
+        ? t.colors.components.translucent.secondary
+        : t.colors.components.translucent.primary
+    };
   `}
 `;
 
@@ -78,6 +83,13 @@ const ProgressValue = styled.span<{ $row: boolean }>`
   `}
 `;
 
+const SkeletonValue = styled.span`
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  width: 40px;
+`;
+
 export interface ProgressBarProps {
   value: number;
   max?: number;
@@ -88,6 +100,8 @@ export interface ProgressBarProps {
   valueLabel?: ReactNode;
   /** Accessible name when `label` is not text or is left out. */
   'aria-label'?: string;
+  /** Gray bars in place of the text and progress while it loads. */
+  skeleton?: boolean;
   className?: string;
 }
 
@@ -99,9 +113,36 @@ export function ProgressBar({
   label,
   valueLabel,
   'aria-label': ariaLabel,
+  skeleton = false,
   className,
 }: ProgressBarProps) {
   const row = direction === 'row';
+  if (skeleton) {
+    const bar = <ProgressTrack $height={row ? 12 : 6} $skeleton />;
+    return (
+      <ProgressRoot $row={row} className={className} aria-busy>
+        {row ? (
+          <>
+            <ProgressLabel $row aria-hidden>
+              <SkeletonBar $width={72} $height={12} $line={20} />
+            </ProgressLabel>
+            {bar}
+            <SkeletonValue aria-hidden>
+              <SkeletonBar $width={32} $height={12} $line={20} />
+            </SkeletonValue>
+          </>
+        ) : (
+          <>
+            <ProgressHead aria-hidden>
+              <SkeletonBar $width={72} $height={10} $line={18} />
+              <SkeletonBar $width={27} $height={10} $line={18} />
+            </ProgressHead>
+            {bar}
+          </>
+        )}
+      </ProgressRoot>
+    );
+  }
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const text =
     valueLabel === undefined ? `${Math.round(percent)}%` : valueLabel;
@@ -230,7 +271,7 @@ const TimelineDate = styled.span<{ $state: ProgressState }>`
     ${t.text.footnoteStrong}
     color: ${
       $state === 'current'
-        ? t.colors.core.onTranslucent.accent
+        ? t.colors.core.glyph.accent
         : t.colors.core.glyph.secondary
     };
     font-variant-numeric: tabular-nums;
@@ -338,7 +379,6 @@ const StepperRoot = styled.ol`
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: ${({ theme }) => theme.spacing[200]};
   margin: 0;
   padding: 0;
   list-style: none;

@@ -1,5 +1,6 @@
 /* 설문 목록 · 설문 응답 (학생회 설문 미리보기·응답 보기도 함께 쓴다) */
 import styled, { css } from 'styled-components';
+import { ProgressBar } from '../../dimi-ui-kit/index.ts';
 
 /* ---------- 설문 카드 (설문 목록 · 홈 마감 임박 설문) ---------- */
 
@@ -49,6 +50,17 @@ export const SurveyCardIntro = styled.p`
   `}
 `;
 
+/** 참여율. 마감한 설문은 막대를 회색으로 그린다. */
+export const Participation = styled(ProgressBar)<{ $closed: boolean }>`
+  ${({ theme: t, $closed }) =>
+    $closed &&
+    css`
+      [role='progressbar'] > div {
+        background: ${t.colors.core.glyph.quaternary};
+      }
+    `}
+`;
+
 export const SurveyCardMore = styled.div`
   display: flex;
   justify-content: center;
@@ -77,7 +89,7 @@ export const SurveyInquiryCta = styled.section`
     gap: ${t.spacing[500]};
     padding: ${t.spacing[600]} ${t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
     h2 {
@@ -103,7 +115,7 @@ export const SurveySheet = styled.form`
     gap: ${t.spacing[500]};
     padding: ${t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
     @media (max-width: 600px) {
@@ -166,7 +178,7 @@ export const QuestionError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.onTranslucent.negative};
+    color: ${t.colors.core.glyph.negative};
   `}
 `;
 

@@ -3,17 +3,18 @@ import { useId } from 'react';
 import styled, { css, type DefaultTheme } from 'styled-components';
 import { Button, ButtonRoot, type ButtonProps } from './Button';
 import { Control } from './Control';
-import type { KitIcon } from './Icon';
+import { Icon, type KitIcon } from './Icon';
 import { IconSize } from './IconSize';
 import { Input, type InputProps } from './Input';
 import {
   Option,
   OptionRoot,
+  PickCardSub,
   Segment,
-  SegmentRoot,
   pickCardStyles,
   pickedCardStyles,
 } from './Misc';
+import { SkeletonBar } from './Skeleton';
 import { interactive, resetButton } from './styles';
 import type { KitTextStyle } from './theme';
 
@@ -56,11 +57,10 @@ export const segmentedTrackStyles = (t: DefaultTheme) => css`
 
 const SegmentedControlRoot = styled.div`
   ${({ theme: t }) => segmentedTrackStyles(t)}
-
-  > ${SegmentRoot} {
-    flex: 1 1 0;
-    min-width: 0;
-  }
+  /* Equal widths, and wide enough for the longest label where the control hugs. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 `;
 
 /** DIMI UI KIT "SegmentedControl". */
@@ -96,6 +96,7 @@ export function SegmentedControl<T extends string>({
 export interface OptionPickerItem<T extends string> {
   value: T;
   label: ReactNode;
+  subLabel?: ReactNode;
   disabled?: boolean;
 }
 
@@ -144,6 +145,7 @@ export function OptionPicker<T extends string>({
         <Option
           key={item.value}
           selected={item.value === value}
+          subLabel={item.subLabel}
           disabled={item.disabled}
           onClick={() => onChange(item.value)}
         >
@@ -174,6 +176,7 @@ export interface ChoiceItemProps {
   selected: boolean;
   onChange: (selected: boolean) => void;
   disabled?: boolean;
+  subLabel?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -184,10 +187,12 @@ export function ChoiceItem({
   selected,
   onChange,
   disabled = false,
+  subLabel,
   children,
   className,
 }: ChoiceItemProps) {
   const labelId = useId();
+  const subId = `${labelId}-sub`;
   return (
     <ChoiceItemRoot
       className={className}
@@ -202,8 +207,12 @@ export function ChoiceItem({
         aria-disabled={disabled || undefined}
         onClick={(event) => disabled && event.preventDefault()}
         aria-labelledby={labelId}
+        aria-describedby={subLabel ? subId : undefined}
       />
-      <span id={labelId}>{children}</span>
+      <span>
+        <span id={labelId}>{children}</span>
+        {subLabel && <PickCardSub id={subId}>{subLabel}</PickCardSub>}
+      </span>
     </ChoiceItemRoot>
   );
 }
@@ -243,7 +252,7 @@ export const RequiredMark = styled.span.attrs({
   'aria-hidden': true,
   children: '*',
 })`
-  color: ${({ theme }) => theme.colors.core.onTranslucent.negative};
+  color: ${({ theme }) => theme.colors.core.glyph.negative};
 `;
 
 const InputFieldSub = styled.p<{ $error?: boolean }>`
@@ -251,7 +260,7 @@ const InputFieldSub = styled.p<{ $error?: boolean }>`
     ${t.text.footnoteRegular}
     margin: 0;
     padding: ${t.spacing[200]} ${t.spacing[100]} 0;
-    color: ${$error ? t.colors.core.onTranslucent.negative : t.colors.core.glyph.secondary};
+    color: ${$error ? t.colors.core.glyph.negative : t.colors.core.glyph.secondary};
   `}
 `;
 
@@ -265,7 +274,7 @@ const InputFieldRow = styled.div`
   }
 `;
 
-/** DIMI UI KIT "InputField" (Type=Single): title, input and helper text. */
+/** DIMI UI KIT "InputField" (Type=TextInput): title, input and helper text. */
 export function InputField({
   title,
   subLabel,
@@ -310,7 +319,7 @@ export interface InputFieldDoubleProps {
   className?: string;
 }
 
-/** DIMI UI KIT "InputField" (Type=Double): two inputs side by side. */
+/** InputField with two inputs side by side (학년과 반). Drawn on the sign-up screen, not in the kit. */
 export function InputFieldDouble({
   title,
   subLabel,
@@ -338,11 +347,34 @@ export interface PageHeaderProps extends Omit<
 > {
   size?: 'large' | 'small';
   subTitle?: ReactNode;
-  title: ReactNode;
+  /** Left out only while `skeleton` is on. */
+  title?: ReactNode;
   content?: ReactNode;
   /** Heading level for the title. */
   as?: 'h1' | 'h2' | 'h3';
+  /** Gray bars in place of the text while it loads. */
+  skeleton?: boolean;
 }
+
+/** [width, height, line height] of each bar: sub-title, title, two content lines. */
+const pageHeaderBars = {
+  large: [
+    [80, 10, 18],
+    [180, 20, 34],
+    [300, 14, 28.8],
+    [200, 14, 28.8],
+  ],
+  small: [
+    [80, 10, 16],
+    [180, 16, 28],
+    [300, 14, 24],
+    [200, 14, 24],
+  ],
+};
+
+const PageHeaderLines = styled.span`
+  display: block;
+`;
 
 const PageHeaderRoot = styled.header`
   display: grid;
@@ -357,9 +389,30 @@ export function PageHeader({
   title,
   content,
   as: heading = 'h1',
+  skeleton = false,
   ...rest
 }: PageHeaderProps) {
   const large = size === 'large';
+  if (skeleton) {
+    const [subBar, titleBar, ...lines] = pageHeaderBars[size].map(
+      ([width, height, line]) => (
+        <SkeletonBar
+          key={width}
+          $width={width}
+          $height={height}
+          $line={line}
+          aria-hidden
+        />
+      ),
+    );
+    return (
+      <PageHeaderRoot aria-busy {...rest}>
+        {subBar}
+        {titleBar}
+        <PageHeaderLines>{lines}</PageHeaderLines>
+      </PageHeaderRoot>
+    );
+  }
   return (
     <PageHeaderRoot {...rest}>
       {subTitle && (
@@ -396,6 +449,7 @@ export interface SectionHeaderProps extends Omit<
   'title'
 > {
   size?: 'medium' | 'small';
+  leadingIcon?: KitIcon;
   title: ReactNode;
   /** Short text on the right. */
   text?: ReactNode;
@@ -412,9 +466,18 @@ const SectionHeaderRoot = styled.div`
   min-height: 24px;
 `;
 
+const SectionHeaderTitle = styled.span`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[200]};
+  min-width: 0;
+  color: ${({ theme }) => theme.colors.core.glyph.primary};
+`;
+
 /** DIMI UI KIT "SectionHeader". */
 export function SectionHeader({
   size = 'medium',
+  leadingIcon,
   title,
   text,
   trailing,
@@ -422,15 +485,25 @@ export function SectionHeader({
   ...rest
 }: SectionHeaderProps) {
   const medium = size === 'medium';
+  const name = (
+    <StyledText
+      as={heading}
+      $style={medium ? 'headlineStrong' : 'calloutRegular'}
+      $tone={medium ? 'primary' : 'secondary'}
+    >
+      {title}
+    </StyledText>
+  );
   return (
     <SectionHeaderRoot {...rest}>
-      <StyledText
-        as={heading}
-        $style={medium ? 'headlineStrong' : 'calloutRegular'}
-        $tone={medium ? 'primary' : 'secondary'}
-      >
-        {title}
-      </StyledText>
+      {leadingIcon ? (
+        <SectionHeaderTitle as="div">
+          <Icon icon={leadingIcon} size={medium ? 20 : 16} />
+          {name}
+        </SectionHeaderTitle>
+      ) : (
+        name
+      )}
       {text !== undefined && (
         <StyledText
           $style={medium ? 'calloutRegular' : 'footnoteRegular'}
@@ -488,12 +561,15 @@ export interface ValueItemProps extends Omit<
 > {
   /** Row: sub-title, title and value on one line. Column: a title row over the content. */
   direction?: 'row' | 'column';
-  title: ReactNode;
+  /** Left out only while `skeleton` is on. */
+  title?: ReactNode;
   subTitle?: ReactNode;
   content?: ReactNode;
   selected?: boolean;
   /** With it the item is a button. */
   onClick?: () => void;
+  /** Gray bars in place of the text while it loads. */
+  skeleton?: boolean;
 }
 
 /** DIMI UI KIT "ValueItem". */
@@ -504,10 +580,39 @@ export function ValueItem({
   content,
   selected = false,
   onClick,
+  skeleton = false,
   className,
   ...rest
 }: ValueItemProps) {
   const row = direction === 'row';
+  if (skeleton) {
+    return (
+      <ValueItemRoot
+        className={className}
+        $row={row}
+        $selected={false}
+        aria-busy
+      >
+        {row ? (
+          <>
+            <SkeletonBar $width={64} $height={12} $line={20} aria-hidden />
+            <ValueItemTitle $style="bodyStrong" aria-hidden>
+              <SkeletonBar $width={112} $height={14} $line={24} />
+            </ValueItemTitle>
+            <SkeletonBar $width={40} $height={12} $line={20} aria-hidden />
+          </>
+        ) : (
+          <>
+            <ValueItemHead aria-hidden>
+              <SkeletonBar $width={128} $height={16} $line={28} />
+              <SkeletonBar $width={56} $height={10} $line={18} />
+            </ValueItemHead>
+            <SkeletonBar $width={200} $height={12} $line={20} aria-hidden />
+          </>
+        )}
+      </ValueItemRoot>
+    );
+  }
   const sub = subTitle && (
     <StyledText
       $style={row ? 'calloutRegular' : 'footnoteRegular'}
@@ -594,6 +699,10 @@ const ListItemTitleRow = styled.span`
   gap: ${({ theme }) => theme.spacing[200]};
 `;
 
+const ListItemTrailingText = styled(StyledText)`
+  flex: none;
+`;
+
 const ListItemSlot = styled.span<{ $trailing?: boolean }>`
   display: inline-flex;
   flex: none;
@@ -601,30 +710,28 @@ const ListItemSlot = styled.span<{ $trailing?: boolean }>`
     $trailing ? theme.colors.core.glyph.secondary : 'inherit'};
 `;
 
-/** One gray bar of a loading placeholder. */
-export const SkeletonBar = styled.span<{ $width: number; $height: number }>`
-  display: block;
-  width: ${({ $width }) => $width}px;
-  max-width: 100%;
-  height: ${({ $height }) => $height}px;
-  border-radius: ${({ theme }) => theme.radius.xs};
-  background: ${({ theme }) => theme.colors.components.translucent.secondary};
+/** Placeholder for the Icon or Avatar of a loading item. */
+const SkeletonLeading = styled.span<{ $size: number; $round: boolean }>`
+  ${({ theme: t, $size, $round }) => css`
+    flex: none;
+    width: ${$size}px;
+    height: ${$size}px;
+    border-radius: ${$round ? t.radius.circle : t.radius.s};
+    background: ${t.colors.components.translucent.secondary};
+  `}
 `;
 
-const ListItemSkeleton = styled(ListItemBody)`
-  gap: ${({ theme }) => theme.spacing[200]};
-`;
-
-const skeletonBars = {
+/** [width, height, line height] of each bar. */
+const listItemBars = {
   large: [
-    [80, 12],
-    [144, 16],
-    [200, 14],
+    [80, 12, 20],
+    [144, 16, 28],
+    [200, 14, 24],
   ],
   small: [
-    [80, 10],
-    [144, 14],
-    [200, 12],
+    [80, 10, 18],
+    [144, 14, 24],
+    [200, 12, 20],
   ],
 };
 
@@ -637,11 +744,13 @@ export interface ListItemProps {
   badge?: ReactNode;
   /** An Icon or an Avatar. */
   leading?: ReactNode;
+  /** Short text on the right, before `trailing`. */
+  trailingText?: ReactNode;
   trailing?: ReactNode;
   /** With it the item is a button. */
   onClick?: () => void;
-  /** Gray bars in place of the text while it loads. */
-  skeleton?: boolean;
+  /** Gray bars while it loads. `'icon'` or `'avatar'` also holds that leading place. */
+  skeleton?: boolean | 'icon' | 'avatar';
   className?: string;
 }
 
@@ -653,6 +762,7 @@ export function ListItem({
   content,
   badge,
   leading,
+  trailingText,
   trailing,
   onClick,
   skeleton = false,
@@ -662,11 +772,23 @@ export function ListItem({
   if (skeleton) {
     return (
       <ListItemRoot className={className} $large={large} aria-busy>
-        <ListItemSkeleton aria-hidden>
-          {skeletonBars[size].map(([width, height]) => (
-            <SkeletonBar key={width} $width={width} $height={height} />
+        {skeleton !== true && (
+          <SkeletonLeading
+            aria-hidden
+            $size={skeleton === 'avatar' ? 36 : large ? 24 : 20}
+            $round={skeleton === 'avatar'}
+          />
+        )}
+        <ListItemBody aria-hidden>
+          {listItemBars[size].map(([width, height, line]) => (
+            <SkeletonBar
+              key={width}
+              $width={width}
+              $height={height}
+              $line={line}
+            />
           ))}
-        </ListItemSkeleton>
+        </ListItemBody>
       </ListItemRoot>
     );
   }
@@ -697,6 +819,11 @@ export function ListItem({
           </StyledText>
         )}
       </ListItemBody>
+      {trailingText !== undefined && (
+        <ListItemTrailingText $style="footnoteRegular" $tone="secondary">
+          {trailingText}
+        </ListItemTrailingText>
+      )}
       {trailing && <ListItemSlot $trailing>{trailing}</ListItemSlot>}
     </IconSize>
   );

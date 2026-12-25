@@ -13,7 +13,6 @@ import {
   Breadcrumbs,
   Card,
   EmptyState,
-  Like,
   ListRowItem,
   ListRowLink,
   ListRowMain,
@@ -61,10 +60,8 @@ const Aside = styled.div`
   `}
 `;
 
-/** 목록 한 줄: 제목 · 공감 · 게시일 (Figma ListRow) */
+/** 목록 한 줄: 제목 · 게시일 (Figma ListRow) */
 function RecordRow({ record, to }: { record: ActivityRecord; to: string }) {
-  // TODO: 공감 API가 생기면 서버 값으로 바꾼다. Figma 목록에 하트가 있어 화면 안에서만 켜고 끈다.
-  const [liked, setLiked] = useState(false);
   return (
     <ListRowItem>
       <ListRowMain>
@@ -75,12 +72,6 @@ function RecordRow({ record, to }: { record: ActivityRecord; to: string }) {
         </ListRowTitle>
       </ListRowMain>
       <Aside>
-        <Like
-          count={liked ? 1 : 0}
-          liked={liked}
-          onToggle={() => setLiked(!liked)}
-          subject={record.title}
-        />
         <time dateTime={record.publishedAt}>
           {formatShortDate(record.publishedAt)}
         </time>

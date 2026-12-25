@@ -114,6 +114,7 @@ export function InquiryInboxPage() {
                   inquiry={inquiry}
                   open={selected?.id === inquiry.id}
                   to={linkFor(inquiry.id)}
+                  council
                   footer={
                     inquiry.activity && (
                       <TextLink to={`/work/activities/${inquiry.activity.id}`}>

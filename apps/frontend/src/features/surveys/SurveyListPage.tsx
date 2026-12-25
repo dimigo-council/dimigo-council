@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useLoaderData, useNavigate } from 'react-router';
-import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
-import { Banner, Button } from '../../dimi-ui-kit/index.ts';
+import { Icon, Banner, Button } from '../../dimi-ui-kit/index.ts';
+import { iconAdd } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   ChipSelect,
@@ -102,7 +102,7 @@ export function SurveyListPage() {
                   disabled={creating}
                   onClick={() => void onCreate()}
                 >
-                  <PlusIcon />
+                  <Icon icon={iconAdd} size={20} />
                   설문 만들기
                 </Button>
               </S.SurveyToolbarButtons>

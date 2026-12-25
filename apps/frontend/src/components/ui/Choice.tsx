@@ -307,9 +307,6 @@ const OptionCardRoot = styled.label`
     gap: ${t.spacing[300]};
     cursor: pointer;
 
-    &:has(${OptionCardDescription}) {
-      align-items: flex-start;
-    }
     &:has(${ChoiceInput}:checked) {
       ${pickedCardStyles(t)}
     }
@@ -335,7 +332,7 @@ const OptionCardRoot = styled.label`
   `}
 `;
 
-/** 설명이 붙을 수 있는 큰 선택지: kit ChoiceItem. */
+/** 설명이 붙을 수 있는 큰 선택지: kit ChoiceItem (Sub Label). */
 export function OptionCard({
   title,
   description,

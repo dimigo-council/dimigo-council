@@ -34,7 +34,11 @@ export function createKitTheme(mode: KitMode) {
     spacing,
     /** Opacity of a disabled component. */
     disabledOpacity,
-    shadow: { floating: `0 8px 24px 0 ${colors.core.shadow}` },
+    shadow: {
+      floating: `0 8px 24px 0 ${colors.core.shadow}`,
+      /** Toast only: the same blur on every side. */
+      toast: `0 0 24px 0 ${colors.core.shadow}`,
+    },
     /** The 23 kit text styles (`text.bodyStrong`, …) as style objects. */
     text: textStyles,
   };

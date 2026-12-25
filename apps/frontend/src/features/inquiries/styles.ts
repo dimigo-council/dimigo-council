@@ -34,7 +34,7 @@ export const List = styled.ul`
 
 export const Item = styled.li<{ $open: boolean }>`
   ${({ theme: t, $open }) => css`
-    border-bottom: 1px solid ${t.colors.core.line};
+    border-bottom: 1px solid ${t.colors.core.outline};
 
     &:last-child {
       border-bottom: 0;
@@ -44,7 +44,7 @@ export const Item = styled.li<{ $open: boolean }>`
       css`
         margin: ${t.spacing[200]} 0;
         border: 1px solid ${t.colors.core.outline};
-        border-radius: ${t.radius.xl};
+        border-radius: ${t.radius.l};
         background: ${t.colors.background.secondary};
         overflow: hidden;
 
@@ -77,7 +77,7 @@ export const Row = styled.div<{ $open: boolean }>`
 export const RowMain = styled.div`
   display: grid;
   flex: 1;
-  gap: ${({ theme }) => theme.spacing[100]};
+  gap: ${({ theme }) => theme.spacing[50]};
   min-width: 0;
 `;
 
@@ -130,6 +130,10 @@ export const RowAside = styled.div`
     gap: ${t.spacing[400]};
     color: ${t.colors.core.glyph.secondary};
     white-space: nowrap;
+
+    > svg {
+      color: ${t.colors.core.glyph.quaternary};
+    }
   `}
 `;
 
@@ -161,7 +165,7 @@ export const Bubble = styled.div<{ $tinted?: boolean }>`
     display: flex;
     gap: ${t.spacing[300]};
     padding: ${t.spacing[400]};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${
       $tinted ? t.colors.background.secondary : t.colors.background.primary
     };
@@ -240,7 +244,7 @@ export const ComposeField = styled.div`
 
 /** 필수 표시 * (kit RequiredMark와 같은 색) */
 export const Required = styled.span`
-  color: ${({ theme }) => theme.colors.core.onTranslucent.negative};
+  color: ${({ theme }) => theme.colors.core.glyph.negative};
 `;
 
 export const Hint = styled.p`
@@ -259,7 +263,7 @@ export const ErrorText = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.onTranslucent.negative};
+    color: ${t.colors.core.glyph.negative};
   `}
 `;
 
@@ -271,7 +275,7 @@ export const AnonymousBox = styled.div`
     gap: ${t.spacing[300]};
     padding: ${t.spacing[400]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.l};
 
     > div {
       display: grid;

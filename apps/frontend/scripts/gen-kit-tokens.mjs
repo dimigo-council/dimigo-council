@@ -127,7 +127,9 @@ const semantic = {
     ['Core/Glyph/Primary', 30],
     ['Core/Glyph/Primary', 30],
   ],
-  'Core/Glyph/Accent': ['Primitive/Brand/600', 'Primitive/Brand/600'],
+  // Colored text and icons straight on a page or card
+  'Core/Glyph/Accent': ['Primitive/Brand/700', 'Primitive/Brand/400'],
+  'Core/Glyph/Negative': ['Primitive/Red/600', 'Primitive/Red/300'],
   'Core/Glyph/Inverted/Primary': [
     'Primitive/Neutral/100',
     'Primitive/Cool Neutral/900',
@@ -434,7 +436,7 @@ export const darkColors: KitColors = ${ts(colorSet(1))};
 export const fontFamily =
   "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
 
-/** Text styles render Weak 400 / Regular 500 / Strong 700 (the Style variable Weight/Strong says 600). */
+/** Text styles render Weak 400 / Regular 500 / Strong 700. */
 export const fontWeight = { weak: 400, regular: 500, strong: 700 } as const;
 
 /** Font sizes and line heights per type role. */

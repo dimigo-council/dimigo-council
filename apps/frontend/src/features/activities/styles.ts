@@ -111,7 +111,7 @@ export const PlanList = styled.dl`
     dt,
     dd {
       padding: ${t.spacing[300]} 0;
-      border-top: 1px solid ${t.colors.core.line};
+      border-top: 1px solid ${t.colors.core.outline};
     }
     dt {
       ${t.text.footnoteRegular}
@@ -203,7 +203,7 @@ export const SurveyIcon = styled.span`
     place-items: center;
     width: 40px;
     height: 40px;
-    border-radius: ${t.radius.m};
+    border-radius: ${t.radius.l};
     background: ${t.colors.components.fill.primary};
     color: ${t.colors.core.glyph.secondary};
   `}
@@ -221,7 +221,7 @@ export const HistoryForm = styled.form`
     gap: ${t.spacing[300]};
     margin-bottom: ${t.spacing[550]};
     padding: ${t.spacing[400]};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.secondary};
   `}
 `;

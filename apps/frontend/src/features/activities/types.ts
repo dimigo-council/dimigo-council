@@ -46,11 +46,6 @@ export interface Activity {
   owner: string;
   ownerId?: string;
   registeredAt: string;
-  /**
-   * 공감 수 (Figma 활동 목록의 하트. 기능 명세서와 서버에는 없다).
-   * 하트는 화면 안에서만 켜고 끈다.
-   */
-  likes?: number;
   /** 연결된 질의 번호 (여러 개) */
   inquiryIds: string[];
   /** 연결된 설문 번호 */

@@ -167,7 +167,7 @@ export const TaskDue = styled.span<{ $today?: boolean }>`
   ${({ theme: t, $today }) => css`
     ${t.text.footnoteRegular}
     margin-left: auto;
-    color: ${$today ? t.colors.core.onTranslucent.accent : t.colors.core.glyph.secondary};
+    color: ${$today ? t.colors.core.glyph.accent : t.colors.core.glyph.secondary};
     text-decoration: none;
     white-space: nowrap;
 

@@ -7,7 +7,6 @@ import {
   useRevalidator,
   useSearchParams,
 } from 'react-router';
-import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import {
   Banner,
@@ -17,7 +16,7 @@ import {
   Input,
   TextArea,
 } from '../../dimi-ui-kit/index.ts';
-import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
+import { iconAdd, iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   CardTitle,
@@ -136,7 +135,6 @@ export function InquiryPage() {
               inquiry={inquiry}
               open={openId === inquiry.id}
               to={linkFor(inquiry.id)}
-              onToggleLike={likeHandler(inquiry)}
               footer={
                 <>
                   <LikeToggle
@@ -174,7 +172,7 @@ export function InquiryPage() {
             variant="primary"
             to={`/inquiries/new${params.size ? `?${params.toString()}` : ''}`}
           >
-            <PlusIcon />
+            <Icon icon={iconAdd} size={20} />
             질의 작성하기
           </ButtonLink>
         }

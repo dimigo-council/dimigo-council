@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import styled, { css } from 'styled-components';
 import { Badge, Icon } from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
-  Like,
   ListRowAside,
   ListRowItem,
   ListRowLink,
@@ -70,9 +68,6 @@ export function ActivityRow({
   note?: string;
   headingLevel?: 2 | 3;
 }) {
-  // 활동 공감은 서버에 없어(기능 명세서 밖) 화면 안에서만 켜고 끈다.
-  const [liked, setLiked] = useState(false);
-  const likes = (activity.likes ?? 0) + (liked ? 1 : 0);
   return (
     <Row>
       <ListRowMain>
@@ -94,12 +89,6 @@ export function ActivityRow({
         </ListRowMeta>
       </ListRowMain>
       <Aside>
-        <Like
-          count={likes}
-          liked={liked}
-          onToggle={() => setLiked(!liked)}
-          subject={activity.title}
-        />
         <DateText>
           <time dateTime={activity.registeredAt}>
             {formatShortDate(activity.registeredAt)}

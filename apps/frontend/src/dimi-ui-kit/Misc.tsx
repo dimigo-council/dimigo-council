@@ -142,15 +142,27 @@ export const OptionRoot = styled.button<{ $selected: boolean }>`
   `}
 `;
 
+/** Smaller second line under the label of an Option or ChoiceItem. */
+export const PickCardSub = styled.span`
+  ${({ theme: t }) => css`
+    ${t.text.footnoteRegular}
+    display: block;
+    color: ${t.colors.core.glyph.secondary};
+  `}
+`;
+
 export interface OptionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   selected?: boolean;
+  subLabel?: ReactNode;
   children: ReactNode;
 }
 
 /** DIMI UI KIT "_Option": one choice of an OptionPicker. */
 export function Option({
   selected = false,
+  subLabel,
   type = 'button',
+  children,
   ...rest
 }: OptionProps) {
   return (
@@ -160,7 +172,10 @@ export function Option({
       aria-checked={selected}
       $selected={selected}
       {...rest}
-    />
+    >
+      {children}
+      {subLabel && <PickCardSub>{subLabel}</PickCardSub>}
+    </OptionRoot>
   );
 }
 
@@ -212,6 +227,12 @@ export const SegmentRoot = styled.button<{ $selected: boolean }>`
   ${({ theme: t, $selected }) => segmentStyles(t, { selected: $selected })}
 `;
 
+const SegmentLabel = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
 export interface SegmentProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   selected?: boolean;
   leadingIcon?: KitIcon;
@@ -236,7 +257,7 @@ export function Segment({
     >
       <IconSize value={20}>
         {leadingIcon && <Icon icon={leadingIcon} />}
-        {children}
+        <SegmentLabel>{children}</SegmentLabel>
       </IconSize>
     </SegmentRoot>
   );

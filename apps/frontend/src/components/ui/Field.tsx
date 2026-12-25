@@ -58,7 +58,7 @@ export const FieldHint = styled.span`
 `;
 
 export const FieldError = styled.span`
-  color: ${({ theme }) => theme.colors.core.onTranslucent.negative};
+  color: ${({ theme }) => theme.colors.core.glyph.negative};
 `;
 
 /** Label, hint and error around a DIMI UI KIT input (the kit's InputField pattern, plus 선택). */

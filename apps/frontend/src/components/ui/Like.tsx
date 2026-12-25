@@ -28,10 +28,18 @@ export interface LikeProps {
   onToggle?: () => void;
   /** 무엇에 공감하는지 (스크린 리더용) */
   subject?: string;
+  /** 수 앞에 "공감"을 붙인다 (Figma 펼친 질의) */
+  showLabel?: boolean;
 }
 
 /** 공감: 하트를 눌러 켜고 끄며, 옆에 공감 수가 보인다. */
-export function Like({ count, liked = false, onToggle, subject }: LikeProps) {
+export function Like({
+  count,
+  liked = false,
+  onToggle,
+  subject,
+  showLabel = false,
+}: LikeProps) {
   const name = subject ? `${subject} 공감` : '공감';
   return (
     <Root>
@@ -45,7 +53,7 @@ export function Like({ count, liked = false, onToggle, subject }: LikeProps) {
       ) : (
         <Icon icon={iconHeart} size={24} label={`${name} ${count}개`} />
       )}
-      <span aria-hidden="true">{count}</span>
+      <span aria-hidden="true">{showLabel ? `공감 ${count}` : count}</span>
     </Root>
   );
 }

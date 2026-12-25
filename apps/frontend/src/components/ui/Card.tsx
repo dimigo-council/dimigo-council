@@ -14,7 +14,7 @@ export const Card = styled.section<{ $flush?: boolean }>`
     min-width: 0;
     padding: ${$flush ? 0 : t.spacing[550]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
   `}
 `;

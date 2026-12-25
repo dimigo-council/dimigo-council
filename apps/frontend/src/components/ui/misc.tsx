@@ -64,15 +64,14 @@ export const CountText = styled.span<{ $alert?: boolean }>`
       css`
         display: inline-grid;
         place-items: center;
-        min-width: 18px;
-        height: 18px;
+        box-sizing: border-box;
+        min-width: 16px;
+        height: 16px;
         padding: 0 ${t.spacing[100]};
         border-radius: ${t.radius.circle};
-        background: ${t.colors.components.fill.accent};
+        background: ${t.colors.components.fill.negative};
         color: ${t.colors.core.onColor.primary};
-        font-size: ${t.font.size.caption};
-        line-height: ${t.font.lineHeight.caption};
-        font-weight: ${t.font.weight.strong};
+        ${t.text.captionStrong}
       `
     }
   `}

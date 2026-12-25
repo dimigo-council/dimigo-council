@@ -78,7 +78,7 @@ const Gnb = styled.header`
     position: sticky;
     top: 0;
     z-index: 5;
-    border-bottom: 1px solid ${t.colors.core.line};
+    border-bottom: 1px solid ${t.colors.core.outline};
     background: ${t.colors.background.primary};
 
     @media print {
@@ -90,13 +90,13 @@ const Gnb = styled.header`
 const GnbInner = styled.div`
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: ${({ theme }) => theme.spacing[800]};
   min-height: 72px;
-  padding-inline: 40px;
+  padding-inline: ${({ theme }) => theme.spacing[800]};
 
   ${gnbWrap} {
     flex-wrap: wrap;
-    gap: 0 16px;
+    gap: 4px 16px;
     padding: 8px 16px 0;
   }
 `;
@@ -110,8 +110,10 @@ const Brand = styled(Link)`
     outline-offset: 4px;
   }
   ${narrow} {
-    max-width: 240px;
-    overflow: hidden;
+    /* 동작 버튼 옆에 남는 폭만큼 줄어들고, 160px도 안 남으면 버튼이 다음 줄로 내려간다. */
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: 328px;
   }
 `;
 
@@ -142,7 +144,7 @@ const GnbLink = styled(NavLink)`
     flex: none;
 
     &[aria-current='page'] {
-      color: ${t.colors.core.onTranslucent.accent};
+      color: ${t.colors.core.glyph.accent};
     }
   `}
 `;
@@ -151,6 +153,7 @@ const GnbActions = styled.div<{ $visitor?: boolean }>`
   ${({ theme: t, $visitor }) => css`
     display: flex;
     align-items: center;
+    flex: none;
     gap: ${$visitor ? t.spacing[300] : t.spacing[400]};
     margin-left: auto;
 
@@ -163,14 +166,15 @@ const GnbActions = styled.div<{ $visitor?: boolean }>`
 const GnbSeparator = styled.span`
   width: 1px;
   height: 24px;
-  background: ${({ theme }) => theme.colors.core.line};
+  background: ${({ theme }) => theme.colors.core.outline};
 `;
 
 /** Figma TopNav의 검색·알림 */
-const GnbIcons = styled.div`
+const GnbIcons = styled.div<{ $council: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[200]};
+  padding-right: ${({ theme, $council }) => ($council ? theme.spacing[200] : 0)};
 `;
 
 const Profile = styled.details`
@@ -318,7 +322,9 @@ const FooterDivider = styled.hr`
 const FooterInfo = styled.div`
   ${({ theme: t }) => css`
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: ${t.spacing[400]};
+    min-width: 0;
 
     > div {
       display: grid;
@@ -352,14 +358,7 @@ const FooterLinks = styled.nav`
       gap: ${t.spacing[100]};
     }
     a {
-      display: inline-flex;
-      align-items: center;
-      gap: ${t.spacing[100]};
-      color: ${t.colors.core.glyph.primary};
-      text-decoration: none;
-    }
-    a:hover {
-      text-decoration: underline;
+      ${textButtonStyles(t, { size: 'small' })}
     }
   `}
 `;
@@ -380,12 +379,7 @@ const FooterBottom = styled.div`
       gap: ${t.spacing[400]};
     }
     a {
-      ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.primary};
-      text-decoration: none;
-    }
-    a:hover {
-      text-decoration: underline;
+      ${textButtonStyles(t, { size: 'small' })}
     }
   `}
 `;
@@ -515,21 +509,22 @@ export function AppLayout({ mode }: { mode: AppMode }) {
               </>
             ) : (
               <>
-                {/* 검색·알림은 아직 설계되지 않았다 (기능 명세서 7장). 모양만 Figma대로 둔다. */}
-                <GnbIcons>
+                {/* 검색·알림은 아직 서버 기능이 없어 모양만 둔다. 알림은 학생회에만 있다 (Figma TopNav). */}
+                <GnbIcons $council={mode === 'council'}>
                   <IconButton
                     icon={iconSearch}
                     label="검색 (준비 중)"
                     theme="plain"
                     title="준비 중"
                   />
-                  <IconButton
-                    icon={iconNotifications}
-                    label="알림 (준비 중)"
-                    theme="plain"
-                    badge="dot"
-                    title="준비 중"
-                  />
+                  {mode === 'council' && (
+                    <IconButton
+                      icon={iconNotifications}
+                      label="알림 (준비 중)"
+                      theme="plain"
+                      title="준비 중"
+                    />
+                  )}
                 </GnbIcons>
                 <GnbSeparator aria-hidden="true" />
                 <ProfileButton mode={mode} />

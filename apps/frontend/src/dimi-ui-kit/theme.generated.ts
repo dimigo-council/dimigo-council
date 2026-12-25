@@ -113,7 +113,8 @@ export const lightColors = {
       secondary: 'rgba(32, 32, 46, 0.7)',
       tertiary: 'rgba(32, 32, 46, 0.5)',
       quaternary: 'rgba(32, 32, 46, 0.3)',
-      accent: '#ed1380',
+      accent: '#c60363',
+      negative: '#c72e2e',
       inverted: {
         primary: '#f4f4f5',
         secondary: 'rgba(244, 244, 245, 0.7)',
@@ -294,7 +295,8 @@ export const darkColors: KitColors = {
       secondary: 'rgba(244, 244, 245, 0.7)',
       tertiary: 'rgba(244, 244, 245, 0.5)',
       quaternary: 'rgba(244, 244, 245, 0.3)',
-      accent: '#ed1380',
+      accent: '#fe74bf',
+      negative: '#f77c7c',
       inverted: {
         primary: '#20202e',
         secondary: 'rgba(32, 32, 46, 0.7)',
@@ -366,7 +368,7 @@ export const darkColors: KitColors = {
 export const fontFamily =
   "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
 
-/** Text styles render Weak 400 / Regular 500 / Strong 700 (the Style variable Weight/Strong says 600). */
+/** Text styles render Weak 400 / Regular 500 / Strong 700. */
 export const fontWeight = { weak: 400, regular: 500, strong: 700 } as const;
 
 /** Font sizes and line heights per type role. */

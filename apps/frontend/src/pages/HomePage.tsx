@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router';
-import { PlusIcon } from '../app/icons.tsx';
 import { useSession } from '../app/session.ts';
-import { Badge } from '../dimi-ui-kit/index.ts';
+import { Icon, Badge } from '../dimi-ui-kit/index.ts';
+import { iconAdd } from '../dimi-ui-kit/icons';
 import {
   ButtonLink,
   Card,
@@ -55,7 +55,7 @@ export function HomePage() {
           </p>
         </div>
         <ButtonLink theme="accent" variant="primary" to="/inquiries/new">
-          <PlusIcon />
+          <Icon icon={iconAdd} size={20} />
           질의하기
         </ButtonLink>
       </S.Greeting>

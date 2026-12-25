@@ -176,6 +176,18 @@ const DayButton = styled.button<{
         color: ${t.colors.core.onColor.primary};
       `
     }
+    ${
+      $selected &&
+      $outside &&
+      css`
+        /* A picked day of the month before or after: a tint over the range band. */
+        background:
+          linear-gradient(${t.colors.core.status.translucent.accent} 0 0),
+          linear-gradient(${t.colors.core.status.translucent.accent} 0 0),
+          ${t.colors.background.primary};
+        color: ${t.colors.core.glyph.secondary};
+      `
+    }
 
     &:disabled {
       opacity: ${t.disabledOpacity};
@@ -225,6 +237,8 @@ interface CalendarBaseProps {
   max?: string;
   /** Moves focus to the selected day (or today) when the calendar appears. */
   autoFocus?: boolean;
+  /** Shown under the days in the same panel, such as a time row. */
+  children?: ReactNode;
   className?: string;
 }
 
@@ -245,7 +259,7 @@ export type CalendarProps = CalendarBaseProps &
 
 /** DIMI UI KIT "Calendar". The title opens the month view, then the year view. */
 export function Calendar(props: CalendarProps) {
-  const { min, max, autoFocus = false, className } = props;
+  const { min, max, autoFocus = false, children, className } = props;
   const today = toDay(new Date());
   const start = props.range ? props.value.start : props.value;
   const end = props.range ? props.value.end : '';
@@ -465,6 +479,7 @@ export function Calendar(props: CalendarProps) {
           })}
         </PeriodGrid>
       )}
+      {view === 'day' && children}
     </CalendarRoot>
   );
 }
@@ -478,7 +493,7 @@ const TimeRoot = styled(Panel)`
 const TimeRow = styled.div`
   display: flex;
   justify-content: center;
-  gap: ${({ theme }) => theme.spacing[100]};
+  gap: ${({ theme }) => theme.spacing[200]};
 `;
 
 const TimeColon = styled.span`
@@ -535,12 +550,14 @@ const TimeField = styled.label`
   `}
 `;
 
-const PeriodToggle = styled.div`
-  ${({ theme: t }) => css`
+const PeriodToggle = styled.div<{ $inline?: boolean }>`
+  ${({ theme: t, $inline }) => css`
     display: grid;
-    width: 52px;
-    height: 64px;
-    margin-left: ${t.spacing[200]};
+    ${
+      $inline
+        ? 'grid-auto-flow: column; grid-auto-columns: 1fr; width: 88px; height: 40px;'
+        : 'width: 52px; height: 64px;'
+    }
     overflow: hidden;
     border-radius: ${t.radius.m};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
@@ -596,7 +613,7 @@ const DialNumber = styled.button<{ $selected: boolean; $inner: boolean }>`
       width: ${size}px;
       height: ${size}px;
       margin: -${size / 2}px;
-      color: ${$inner ? t.colors.core.glyph.secondary : t.colors.core.glyph.primary};
+      color: ${t.colors.core.glyph.primary};
       ${
         $selected &&
         css`
@@ -607,6 +624,68 @@ const DialNumber = styled.button<{ $selected: boolean; $inner: boolean }>`
     `;
   }}
 `;
+
+const pickDigits = (text: string) => text.replace(/\D/g, '');
+
+/** A typed hour or minute. Reports only valid numbers; shows the draft until blur. */
+function TimeNumber({
+  value,
+  low,
+  high,
+  onChange,
+  'aria-label': ariaLabel,
+}: {
+  value: number;
+  low: number;
+  high: number;
+  onChange: (value: number) => void;
+  'aria-label'?: string;
+}) {
+  const [draft, setDraft] = useState<string>();
+  return (
+    <input
+      inputMode="numeric"
+      maxLength={2}
+      aria-label={ariaLabel}
+      value={draft ?? pad(value)}
+      onFocus={(event) => event.target.select()}
+      onBlur={() => setDraft(undefined)}
+      onChange={(event) => {
+        const text = pickDigits(event.target.value);
+        setDraft(text);
+        const next = Number(text);
+        if (text === '' || next < low || next > high) return;
+        onChange(next);
+      }}
+    />
+  );
+}
+
+function PeriodSwitch({
+  afternoon,
+  onChange,
+  inline,
+}: {
+  afternoon: boolean;
+  onChange: (afternoon: boolean) => void;
+  inline?: boolean;
+}) {
+  return (
+    <PeriodToggle role="group" aria-label="오전 오후" $inline={inline}>
+      {['오전', '오후'].map((name, index) => (
+        <PeriodOption
+          key={name}
+          type="button"
+          aria-pressed={afternoon === Boolean(index)}
+          onClick={() => onChange(Boolean(index))}
+          $on={afternoon === Boolean(index)}
+        >
+          {name}
+        </PeriodOption>
+      ))}
+    </PeriodToggle>
+  );
+}
 
 const outerRadius = 104;
 const innerRadius = 68;
@@ -631,8 +710,6 @@ export function TimePicker({
   className,
 }: TimePickerProps) {
   const [part, setPart] = useState<'hour' | 'minute'>('hour');
-  /** What is being typed, until it makes a valid number. */
-  const [draft, setDraft] = useState<{ part: typeof part; text: string }>();
   const [hour, minute] = (value || '00:00').split(':').map(Number);
   const afternoon = hour >= 12;
   const shownHour = hour12 ? hour % 12 || 12 : hour;
@@ -662,20 +739,13 @@ export function TimePicker({
     const high = name === 'minute' ? 59 : hour12 ? 12 : 23;
     return (
       <TimeField>
-        <input
-          inputMode="numeric"
-          maxLength={2}
-          value={draft?.part === name ? draft.text : pad(number)}
-          onFocus={(event) => event.target.select()}
-          onBlur={() => setDraft(undefined)}
-          onChange={(event) => {
-            const text = event.target.value.replace(/\D/g, '');
-            setDraft({ part: name, text });
-            const next = Number(text);
-            if (text === '' || next < low || next > high) return;
-            if (name === 'hour') set(to24(next), minute);
-            else set(hour, next);
-          }}
+        <TimeNumber
+          value={number}
+          low={low}
+          high={high}
+          onChange={(next) =>
+            name === 'hour' ? set(to24(next), minute) : set(hour, next)
+          }
         />
         {label}
       </TimeField>
@@ -708,19 +778,10 @@ export function TimePicker({
         <TimeColon aria-hidden>:</TimeColon>
         {cell('minute')}
         {hour12 && (
-          <PeriodToggle role="group" aria-label="오전 오후">
-            {['오전', '오후'].map((name, index) => (
-              <PeriodOption
-                key={name}
-                type="button"
-                aria-pressed={afternoon === Boolean(index)}
-                onClick={() => set((hour % 12) + index * 12, minute)}
-                $on={afternoon === Boolean(index)}
-              >
-                {name}
-              </PeriodOption>
-            ))}
-          </PeriodToggle>
+          <PeriodSwitch
+            afternoon={afternoon}
+            onChange={(on) => set((hour % 12) + (on ? 12 : 0), minute)}
+          />
         )}
       </TimeRow>
       {type === 'dial' && (
@@ -762,6 +823,77 @@ export function TimePicker({
         </Dial>
       )}
     </TimeRoot>
+  );
+}
+
+/* ---------- Calendar time row ---------- */
+
+const CalendarTimeRoot = styled.div`
+  ${({ theme: t }) => css`
+    display: flex;
+    align-items: center;
+    gap: ${t.spacing[200]};
+    padding: ${t.spacing[100]} 0 0 ${t.spacing[200]};
+    color: ${t.colors.core.glyph.primary};
+    ${t.text.bodyRegular}
+
+    > span:first-child {
+      ${t.text.calloutRegular}
+      flex: 1;
+    }
+    > input {
+      ${timeCellStyles(t)}
+      ${t.text.bodyRegular}
+      width: 56px;
+      height: 40px;
+      padding: 0;
+      outline: none;
+
+      &:focus {
+        ${timeCellActive(t)}
+      }
+    }
+  `}
+`;
+
+/** The "시간" row under the days of a date-and-time Calendar. */
+function CalendarTime({
+  value,
+  onChange,
+  hour12 = false,
+}: Pick<TimePickerProps, 'value' | 'onChange' | 'hour12'>) {
+  const [hour, minute] = (value || '00:00').split(':').map(Number);
+  const afternoon = hour >= 12;
+  const set = (nextHour: number, nextMinute: number) =>
+    onChange(`${pad(nextHour)}:${pad(nextMinute)}`);
+  return (
+    <CalendarTimeRoot role="group" aria-label="시간">
+      <span aria-hidden>시간</span>
+      <TimeNumber
+        aria-label="시"
+        value={hour12 ? hour % 12 || 12 : hour}
+        low={hour12 ? 1 : 0}
+        high={hour12 ? 12 : 23}
+        onChange={(next) =>
+          set(hour12 ? (next % 12) + (afternoon ? 12 : 0) : next, minute)
+        }
+      />
+      <span aria-hidden>:</span>
+      <TimeNumber
+        aria-label="분"
+        value={minute}
+        low={0}
+        high={59}
+        onChange={(next) => set(hour, next)}
+      />
+      {hour12 && (
+        <PeriodSwitch
+          inline
+          afternoon={afternoon}
+          onChange={(on) => set((hour % 12) + (on ? 12 : 0), minute)}
+        />
+      )}
+    </CalendarTimeRoot>
   );
 }
 
@@ -983,20 +1115,20 @@ export function DateTimeInput({
                 onChange(next);
                 close();
               }}
-            />
+            >
+              {type === 'datetime' && (
+                <CalendarTime
+                  hour12={timePicker?.hour12}
+                  value={time}
+                  onChange={(next) =>
+                    onChange(`${day || toDay(new Date())}T${next}`)
+                  }
+                />
+              )}
+            </Calendar>
           )}
-          {(type === 'time' || type === 'datetime') && (
-            <TimePicker
-              {...timePicker}
-              value={time}
-              onChange={(next) =>
-                onChange(
-                  type === 'time'
-                    ? next
-                    : `${day || toDay(new Date())}T${next}`,
-                )
-              }
-            />
+          {type === 'time' && (
+            <TimePicker {...timePicker} value={time} onChange={onChange} />
           )}
         </FieldPopover>
       )}

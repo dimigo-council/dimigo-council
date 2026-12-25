@@ -97,7 +97,7 @@ export const PageToolbar = styled.div`
 export const Panel = styled.section<{ $padded?: boolean }>`
   ${({ theme: t, $padded }) => css`
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
     ${$padded && 'padding: 20px;'}
   `}
@@ -240,7 +240,7 @@ export const TableWrap = styled.div`
   ${({ theme: t }) => css`
     overflow-x: auto;
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
     &:focus-visible {

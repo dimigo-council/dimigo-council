@@ -7,7 +7,7 @@ export const ListGroupRoot = styled.ul`
   ${({ theme: t }) => css`
     margin: 0;
     padding: 0;
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
     box-shadow: inset 0 0 0 1px ${t.colors.core.outline};
     list-style: none;
@@ -33,7 +33,7 @@ export const ListRowLink = styled.a`
 export const ListRowMain = styled.div`
   display: grid;
   flex: 1;
-  gap: ${({ theme }) => theme.spacing[100]};
+  gap: ${({ theme }) => theme.spacing[50]};
   min-width: 0;
 `;
 
@@ -129,7 +129,7 @@ export const ListRowItem = styled(ListRowBase)<{
     align-items: center;
     gap: ${t.spacing[400]};
     padding: ${t.spacing[400]} ${t.spacing[500]};
-    ${$divider && `border-bottom: 1px solid ${t.colors.core.line};`}
+    ${$divider && `border-bottom: 1px solid ${t.colors.core.outline};`}
 
     &:last-child {
       border-bottom: 0;

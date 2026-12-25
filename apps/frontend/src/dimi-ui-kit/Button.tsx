@@ -204,8 +204,8 @@ export const textButtonStyles = (
   const [gap, fontSize, lineHeight, letterSpacing] = sizes[size];
   const colors = {
     grayscale: t.colors.core.glyph.primary,
-    accent: t.colors.core.onTranslucent.accent,
-    negative: t.colors.core.onTranslucent.negative,
+    accent: t.colors.core.glyph.accent,
+    negative: t.colors.core.glyph.negative,
   };
   return css`
     /* The overlay reaches 4px past the label, as in the kit. */
@@ -277,20 +277,23 @@ type IconButtonTheme = 'outline' | 'grayscale' | 'accent' | 'info' | 'plain';
 const IconButtonDot = styled.span`
   position: absolute;
   border-radius: ${({ theme }) => theme.radius.circle};
-  background: ${({ theme }) => theme.colors.components.fill.inverted.primary};
+  background: ${({ theme }) => theme.colors.components.fill.negative};
 `;
 
 const IconButtonCount = styled.span`
   ${({ theme: t }) => css`
+    ${t.text.captionStrong}
     position: absolute;
-    left: 20px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 ${t.spacing[100]};
     border-radius: ${t.radius.circle};
-    background: ${t.colors.components.translucent.tertiary};
-    color: ${t.colors.core.glyph.secondary};
+    background: ${t.colors.components.fill.negative};
+    color: ${t.colors.core.onColor.primary};
   `}
 `;
 
@@ -352,17 +355,14 @@ const IconButtonRoot = styled.button<{
         opacity: ${t.disabledOpacity};
       }
       ${IconButtonDot} {
-        top: ${large ? '-3px' : '0'};
-        left: ${large ? '21px' : '20px'};
-        width: ${large ? '6px' : '4px'};
-        height: ${large ? '6px' : '4px'};
+        top: ${large ? '1px' : '2px'};
+        left: ${large ? '17px' : '16px'};
+        width: 6px;
+        height: 6px;
       }
       ${IconButtonCount} {
-        ${large ? t.text.footnoteWeak : t.text.captionWeak}
-        top: ${large ? '-16px' : '-12px'};
-        min-width: ${large ? '20px' : '16px'};
-        height: ${large ? '20px' : '16px'};
-        padding: 0 ${t.spacing[100]};
+        top: ${large ? '-5px' : '-3px'};
+        left: ${large ? '13px' : '12px'};
       }
     `;
   }}
@@ -378,9 +378,17 @@ export interface IconButtonProps extends Omit<
   size?: 'medium' | 'large';
   /** Plain is the bare icon; the others are filled squares. */
   theme?: IconButtonTheme;
-  /** Plain only: `'dot'` marks something new, a number shows how many. */
+  /**
+   * Plain only: `'dot'` marks something new, a number shows how many
+   * (9+, 49+ and 99+ past those; nothing at 0).
+   */
   badge?: 'dot' | number;
 }
+
+const badgeCount = (count: number) => {
+  const limit = [99, 49, 9].find((step) => count > step);
+  return limit === undefined ? String(count) : `${limit}+`;
+};
 
 /** DIMI UI KIT "IconButton". */
 export function IconButton({
@@ -402,8 +410,8 @@ export function IconButton({
     >
       <Icon icon={icon} size={size === 'large' ? 24 : 20} />
       {theme === 'plain' && badge === 'dot' && <IconButtonDot aria-hidden />}
-      {theme === 'plain' && typeof badge === 'number' && (
-        <IconButtonCount>{badge}</IconButtonCount>
+      {theme === 'plain' && typeof badge === 'number' && badge > 0 && (
+        <IconButtonCount aria-hidden>{badgeCount(badge)}</IconButtonCount>
       )}
     </IconButtonRoot>
   );

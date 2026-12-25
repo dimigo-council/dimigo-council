@@ -14,7 +14,7 @@ export const Sheet = styled.section<{ $compact?: boolean }>`
     min-width: 0;
     padding: ${$compact ? t.spacing[600] : t.spacing[700]};
     border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
     h2 {
@@ -86,7 +86,7 @@ export const QuestionBlock = styled.fieldset`
     margin: 0;
     padding: ${t.spacing[500]};
     border: 0;
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.background.secondary};
   `}
 `;
@@ -170,7 +170,7 @@ export const FormError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.onTranslucent.negative};
+    color: ${t.colors.core.glyph.negative};
   `}
 `;
 

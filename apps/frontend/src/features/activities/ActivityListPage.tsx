@@ -1,5 +1,6 @@
+import { Icon } from '../../dimi-ui-kit/index.ts';
+import { iconAdd } from '../../dimi-ui-kit/icons';
 import { useLoaderData } from 'react-router';
-import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
 import {
@@ -76,7 +77,7 @@ export function ActivityListPage() {
                 variant="primary"
                 to="/work/activities/new"
               >
-                <PlusIcon />
+                <Icon icon={iconAdd} size={20} />
                 활동 등록
               </ButtonLink>
             </>

@@ -313,6 +313,13 @@ export default function DimiUiKitPreview() {
             />
             <IconButton
               size={s}
+              theme="plain"
+              badge={12}
+              icon={iconNotifications}
+              label="12"
+            />
+            <IconButton
+              size={s}
               theme="outline"
               icon={iconNotifications}
               label="disabled"
@@ -496,6 +503,15 @@ export default function DimiUiKitPreview() {
               value={option}
               onChange={setOption}
             />
+            <OptionPicker
+              label="공개 범위와 설명"
+              items={[
+                { value: 'a', label: '전체 공개', subLabel: '누구나 봐요' },
+                { value: 'b', label: '학생회 내부', subLabel: '임원만 봐요' },
+              ]}
+              value={option}
+              onChange={setOption}
+            />
             <ChoiceItem
               selected={option === 'a'}
               onChange={() => setOption('a')}
@@ -505,6 +521,7 @@ export default function DimiUiKitPreview() {
             <ChoiceItem
               selected={option === 'b'}
               onChange={() => setOption('b')}
+              subLabel="학생회 임원만 볼 수 있어요."
             >
               학생회 내부
             </ChoiceItem>
@@ -567,7 +584,14 @@ export default function DimiUiKitPreview() {
               title="타이틀"
               trailing={<TextButton>전체 보기</TextButton>}
             />
-            <SectionHeader size="small" title="타이틀" text="서브 타이틀" />
+            <SectionHeader
+              size="small"
+              leadingIcon={iconAssignment}
+              title="타이틀"
+              text="서브 타이틀"
+            />
+            <PageHeader as="h2" skeleton />
+            <PageHeader as="h2" size="small" skeleton />
           </Column>
           <Column>
             <ValueItem subTitle="서브" title="타이틀" content="내용" />
@@ -601,7 +625,11 @@ export default function DimiUiKitPreview() {
               badge={<Badge size="small">배지</Badge>}
               content="내용"
             />
-            <ListItem skeleton />
+            <ListItem size="small" title="타이틀" trailingText="11.10" />
+            <ListItem skeleton="icon" />
+            <ListItem size="small" skeleton="avatar" />
+            <ValueItem skeleton />
+            <ValueItem direction="column" skeleton />
           </Column>
         </TopRow>
       </Section>
@@ -611,6 +639,8 @@ export default function DimiUiKitPreview() {
           <Column>
             <ProgressBar label="찬성" value={amount} />
             <ProgressBar direction="column" label="응답률" value={amount} />
+            <ProgressBar value={0} skeleton />
+            <ProgressBar direction="column" value={0} skeleton />
             <Stepper
               aria-label="처리 단계"
               items={[
@@ -666,6 +696,7 @@ export default function DimiUiKitPreview() {
           </Column>
           <Column>
             <Toast>저장했어요</Toast>
+            <Toast onClose={() => undefined}>저장했어요</Toast>
             <ButtonGroup
               buttons={[{ children: '이전' }, { children: '다음' }]}
               subLabel="서브 레이블"

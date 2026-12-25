@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Badge, Icon, Stepper } from '../../dimi-ui-kit/index.ts';
-import { iconArrowForwardIos, iconSchool } from '../../dimi-ui-kit/icons';
+import { Avatar, Badge, Icon, Stepper } from '../../dimi-ui-kit/index.ts';
+import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
   Like,
   PersonAvatar,
@@ -14,9 +14,7 @@ import * as S from './styles.ts';
 
 export function StatusBadge({ inquiry }: { inquiry: InquiryView }) {
   return (
-    <Badge size="small" theme={statusTone.inquiry[inquiry.status]}>
-      {inquiry.status}
-    </Badge>
+    <Badge theme={statusTone.inquiry[inquiry.status]}>{inquiry.status}</Badge>
   );
 }
 
@@ -34,6 +32,7 @@ export function LikeToggle({
       liked={inquiry.liked}
       onToggle={onToggle}
       subject={inquiry.title}
+      showLabel
     />
   );
 }
@@ -42,28 +41,32 @@ export function LikeToggle({
 export function InquiryThread({
   inquiry,
   showQuestion = true,
+  questionFirst = false,
 }: {
   inquiry: InquiryView;
   showQuestion?: boolean;
+  /** 학생 화면은 원문을 처리 단계보다 먼저 보여준다. */
+  questionFirst?: boolean;
 }) {
+  const question = showQuestion && (
+    <S.Bubble>
+      <PersonAvatar name={inquiry.author ?? '익명'} aria-hidden="true" />
+      <S.BubbleBody>
+        <span>
+          {inquiry.author ?? '익명'} · {formatShortDate(inquiry.submittedAt)}
+        </span>
+        <p>{inquiry.body}</p>
+      </S.BubbleBody>
+    </S.Bubble>
+  );
   return (
     <>
+      {questionFirst && question}
       <Stepper aria-label="처리 단계" items={inquirySteps(inquiry)} />
-      {showQuestion && (
-        <S.Bubble>
-          <PersonAvatar name={inquiry.author ?? '익명'} aria-hidden="true" />
-          <S.BubbleBody>
-            <span>
-              {inquiry.author ?? '익명'} ·{' '}
-              {formatShortDate(inquiry.submittedAt)}
-            </span>
-            <p>{inquiry.body}</p>
-          </S.BubbleBody>
-        </S.Bubble>
-      )}
+      {!questionFirst && question}
       {inquiry.answer ? (
         <S.Bubble $tinted={!showQuestion}>
-          <Icon icon={iconSchool} size={24} />
+          <Avatar type="classroom" size="small" aria-hidden="true" />
           <S.BubbleBody>
             <span>
               {inquiry.answer.department} · {formatShortDate(inquiry.answer.at)}
@@ -82,25 +85,24 @@ export function InquiryThread({
 
 /**
  * 질의 목록의 한 줄. 고른 질의는 그 자리에서 펼쳐 처리 단계와 내용을 보여준다.
- * meta에 공감 수를 붙이면(학생회) 오른쪽 하트를 그리지 않는다.
+ * 학생회 화면은 공감 수를 meta 끝에 글자로 붙인다. 학생은 펼친 내용의 하트로 공감한다.
  */
 export function InquiryItem({
   inquiry,
   open,
   to,
-  likesInMeta = false,
-  onToggleLike,
+  council = false,
   footer,
 }: {
   inquiry: InquiryView;
   open: boolean;
   to: string;
-  likesInMeta?: boolean;
-  onToggleLike?: () => void;
+  /** 학생회 질의함: 공감 수를 글자로, 펼친 내용에 제목을 보여준다. */
+  council?: boolean;
   footer?: ReactNode;
 }) {
   const meta = inquiryMeta(inquiry);
-  if (likesInMeta) meta.push(`공감 ${inquiry.likes}개`);
+  if (council) meta.push(`공감 ${inquiry.likes}개`);
 
   return (
     <S.Item $open={open}>
@@ -116,9 +118,6 @@ export function InquiryItem({
           <S.RowMeta>{meta.join(' · ')}</S.RowMeta>
         </S.RowMain>
         <S.RowAside>
-          {!likesInMeta && (
-            <LikeToggle inquiry={inquiry} onToggle={onToggleLike} />
-          )}
           <time dateTime={inquiry.submittedAt}>
             {formatShortDate(inquiry.submittedAt)}
           </time>
@@ -131,11 +130,13 @@ export function InquiryItem({
       </S.Row>
       {open && (
         <S.Detail>
-          <S.DetailTitle>
-            <StatusBadge inquiry={inquiry} />
-            {inquiry.title}
-          </S.DetailTitle>
-          <InquiryThread inquiry={inquiry} />
+          {council && (
+            <S.DetailTitle>
+              <StatusBadge inquiry={inquiry} />
+              {inquiry.title}
+            </S.DetailTitle>
+          )}
+          <InquiryThread inquiry={inquiry} questionFirst={!council} />
           {footer && <S.DetailFoot>{footer}</S.DetailFoot>}
         </S.Detail>
       )}

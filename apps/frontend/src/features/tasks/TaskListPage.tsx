@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useLoaderData } from 'react-router';
-import { PlusIcon } from '../../app/icons.tsx';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import { Badge, Icon } from '../../dimi-ui-kit/index.ts';
-import { iconCalendarToday, iconMore } from '../../dimi-ui-kit/icons';
+import { iconAdd, iconCalendarToday, iconMore } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   ChipSelect,
@@ -85,7 +84,7 @@ export function TaskListPage() {
         title="업무"
         actions={
           <ButtonLink theme="accent" variant="primary" to="/work/tasks/new">
-            <PlusIcon />
+            <Icon icon={iconAdd} size={20} />
             업무 추가
           </ButtonLink>
         }

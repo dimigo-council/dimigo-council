@@ -34,7 +34,7 @@ export const Column = styled.section`
     display: grid;
     gap: ${t.spacing[300]};
     padding: ${t.spacing[300]};
-    border-radius: ${t.radius.xl};
+    border-radius: ${t.radius.l};
     background: ${t.colors.components.fill.primary};
   `}
 `;
@@ -147,7 +147,7 @@ export const CardFoot = styled.div<{ $soon: boolean }>`
     display: flex;
     align-items: center;
     gap: ${t.spacing[150]};
-    color: ${$soon ? t.colors.core.onTranslucent.accent : t.colors.core.glyph.secondary};
+    color: ${$soon ? t.colors.core.glyph.accent : t.colors.core.glyph.secondary};
 
     > :last-child {
       margin-left: auto;
@@ -233,7 +233,7 @@ export const EditError = styled.p`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
     margin: 0;
-    color: ${t.colors.core.onTranslucent.negative};
+    color: ${t.colors.core.glyph.negative};
   `}
 `;
 

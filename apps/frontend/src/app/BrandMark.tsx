@@ -3,14 +3,15 @@ import styled from 'styled-components';
 import logoSvg from '../dimi-ui-kit/brand/logo-council-color-32.svg?raw';
 
 const Root = styled.span`
-  display: inline-flex;
-  flex: none;
-  height: 32px;
+  /* 원래 크기는 328 × 32. 자리가 좁으면 잘리지 않고 비율대로 줄어든다. */
+  display: block;
+  width: 328px;
+  max-width: 100%;
 
   > svg {
     display: block;
-    width: auto;
-    height: 100%;
+    width: 100%;
+    height: auto;
   }
 
   ${({ theme }) =>

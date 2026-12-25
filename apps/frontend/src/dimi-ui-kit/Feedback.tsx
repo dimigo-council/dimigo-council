@@ -40,7 +40,7 @@ const ToastRoot = styled.div<{ $closable: boolean }>`
     background: ${t.colors.components.fill.primary};
     box-shadow:
       inset 0 0 0 1px ${t.colors.core.outline},
-      ${t.shadow.floating};
+      ${t.shadow.toast};
     color: ${t.colors.core.glyph.primary};
     ${
       $closable &&
@@ -48,7 +48,8 @@ const ToastRoot = styled.div<{ $closable: boolean }>`
         justify-content: flex-start;
         gap: ${t.spacing[300]};
         width: 300px;
-        /* The timer bar runs along the bottom edge, so it has no round corners. */
+        /* The 2px timer bar runs along the bottom edge, so it has no round corners. */
+        padding-bottom: calc(${t.spacing[300]} + 2px);
         border-radius: ${t.radius.m} ${t.radius.m} 0 0;
       `
     }
@@ -59,6 +60,9 @@ const ToastRoot = styled.div<{ $closable: boolean }>`
     > span {
       ${$closable && 'flex: 1;'}
       min-width: 0;
+    }
+    > button {
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
@@ -131,8 +135,9 @@ const bannerIcons: Record<BannerTheme, KitIcon> = {
 
 const BannerRoot = styled.div<{ $theme: BannerTheme }>`
   ${({ theme: t, $theme }) => css`
+    container-type: inline-size;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: ${t.spacing[300]};
     box-sizing: border-box;
     width: 100%;
@@ -143,8 +148,33 @@ const BannerRoot = styled.div<{ $theme: BannerTheme }>`
 
     > ${IconSvg} {
       flex: none;
-      align-self: flex-start;
       color: ${t.colors.core.onTranslucent[$theme]};
+    }
+  `}
+`;
+
+/** The text, with the action beside it, or under it where the banner is narrow. */
+const BannerContent = styled.div`
+  ${({ theme: t }) => css`
+    display: flex;
+    flex: 1;
+    gap: ${t.spacing[300]};
+    min-width: 0;
+
+    > button {
+      flex: none;
+      align-self: flex-start;
+    }
+    @container (max-width: 480px) {
+      flex-direction: column;
+      gap: ${t.spacing[200]};
+
+      > button {
+        gap: ${t.spacing[150]};
+        font-size: ${t.font.size.callout};
+        line-height: ${t.font.lineHeight.callout};
+        letter-spacing: ${t.font.letterSpacing.callout};
+      }
     }
   `}
 `;
@@ -195,17 +225,19 @@ export function Banner({
   return (
     <BannerRoot $theme={theme} {...rest}>
       <Icon icon={bannerIcons[theme]} size={24} />
-      <BannerText>
-        {title && <BannerTitle>{title}</BannerTitle>}
-        {children && (
-          <BannerDescription $alone={!title}>{children}</BannerDescription>
+      <BannerContent>
+        <BannerText>
+          {title && <BannerTitle>{title}</BannerTitle>}
+          {children && (
+            <BannerDescription $alone={!title}>{children}</BannerDescription>
+          )}
+        </BannerText>
+        {action && (
+          <TextButton size="large" onClick={action.onClick}>
+            {action.label}
+          </TextButton>
         )}
-      </BannerText>
-      {action && (
-        <TextButton size="large" onClick={action.onClick}>
-          {action.label}
-        </TextButton>
-      )}
+      </BannerContent>
       {onClose && (
         <IconButton
           theme="plain"
