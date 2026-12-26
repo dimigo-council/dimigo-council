@@ -112,6 +112,8 @@ Mobile is a Flutter app, not a mobile website, so it has no `TopNav`, `Footer` o
 
 - Frame width **360**, min height **800**. Longer screens show the whole scroll height.
 - Top to bottom: `StatusBar`, `NavigationBar`, `Body` (padding 16, gap 16), then `BottomTabBar` or `HomeIndicator`. All of them are on `Local Components`.
+- `NavigationBar` always shows the council logo, never a page title. The title goes at the top of `Body`, as on PC. If the first card already opens with a `Title` (activity detail, survey results), don't add another.
+- In a chat room the name must stay visible while messages scroll, so it sits in a fixed white `Room Header` right under `NavigationBar`.
 - Tabs: council `홈 · 활동 · 업무 · 채팅 · 전체`, visitor `홈 · 활동 · 설문 · 질의 · 전체`. Everything else opens from `전체`. Only top-level screens show the tab bar.
 - Put the main action of a screen in a bar fixed at the bottom. Use `FloatingButton` to add an item from a list.
 - PC dialogs become bottom sheets.
@@ -120,8 +122,8 @@ Mobile is a Flutter app, not a mobile website, so it has no `TopNav`, `Footer` o
 
 | Use | Style |
 |---|---|
-| Title of a top-level screen | `Title` 24 |
-| Title in `NavigationBar` on an inner page (with the back button) | `Headline` 20 |
+| Page title at the top of `Body` | `Title` 24 |
+| Chat room name in `Room Header` | `Headline` 20 |
 | Section heading in a card | `Headline` 20 |
 | Title of a list row, chat message | `Body` 16 |
 | Description, label and value | `Callout` 14 |
@@ -265,8 +267,7 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 - `Timeline`: events in date order, **560** wide, 2 to 6 items. Use it when each item needs a description or a button. Mark finished items `Done`, exactly one `Current`, and the rest `Upcoming`; when everything is finished, all are `Done`.
 - `Stepper`: where something is in a fixed set of 3 to 5 steps, **720** wide. Labels are a word or two; for longer text use `Timeline`. `State` works the same way as in `Timeline`.
 - `ValueItem`: a name and its value in a card. Use `Layout = Vertical` when the value is longer than a few words.
-- `NavigationBar`: the bar at the top of a mobile screen, **360 × 66**, edge to edge. Use `IndexLogo` or `IndexText` on a top-level screen and `Page` (with the back button) inside it. It has up to two actions on the right, `Primary Area` and `Secondary Area`. A long title is cut with `…`.
-  - Don't repeat its title in a `PageHeader` on the same screen.
+- `NavigationBar`: the bar at the top of a mobile screen, **360 × 66**, edge to edge. It always shows the council logo. Use `Type = Index` on a top-level screen and `Page` (back button, then the logo) inside it. It has up to two actions on the right, `Primary Area` and `Secondary Area`. It has no title: put the page title in `Body` (§3).
 - `TopNav`: the bar at the top of every PC screen, **1440 × 72**. Use `Type = Guest` before login and `Type = Member` after. Set the `Label` of each menu item and hide the ones you don't need with `Menu 3` to `Menu 6`. Exactly one item, the current page, uses `Theme = Accent`; the rest are `Grayscale`. If the page isn't in the menu, all are `Grayscale`.
 - `Footer`: the bottom of every PC screen, **1440** wide with 1200 wide content. Hide links you don't need with `Link 2` and `Link 3`. The text in the component is an example, so fill in the real contact details on the screen.
 - `Breadcrumb`: the path to the current page, 2 to 4 levels, above the page title on PC. Parent pages are links; the last one is the current page and is not a link. On mobile use the back button in `NavigationBar` instead.
