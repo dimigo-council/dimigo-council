@@ -193,8 +193,23 @@ Pick the gap by **what it separates**, not by what looks right. Closer relations
 ## 7. Typography
 
 - Only kit text styles (`Display`, `Title`, `Headline`, `Body`, `Callout`, `Footnote`, `Caption`, `Paragraph`). Never set font size or weight by hand.
-- One `Title` per screen (the page title). `Headline` for section headings. `Body` for content. `Footnote`/`Caption` for meta (dates, counts, helper text).
-- Hierarchy comes from **Strong / Regular / Weak**, not from extra sizes or colors.
+- Pick the style by the text's role, not by how much room there is. The same role uses the same style on PC and mobile.
+
+  | Style | Role |
+  |---|---|
+  | `Display` | The landing headline and the numbers in the time picker |
+  | `Title` | The page title. One per screen |
+  | `Headline` | Titles of cards, dialogs, panels and sections, and key figures |
+  | `Body` | Item names in lists, main text, input values, chat messages, and the description right under a `Title` |
+  | `Callout` | Field labels, supporting descriptions, table cells and values |
+  | `Footnote` | Meta (dates, authors, counts) and helper text |
+  | `Caption` | Very tight places only: tab bar, unread count, calendar events, chat times |
+  | `Paragraph` | Text read at length, such as the terms |
+
+- Weights: **Strong** for titles, names and the selected item, **Regular** by default, **Weak** only for placeholders and days that can't be picked.
+- Buttons, badges and other kit components set their own style by `Size`. Don't override it.
+- Emoji used as a reaction are treated as icons, so their `Title/Regular` size doesn't count as a page title.
+- Hierarchy comes from the role and weight, not from extra sizes or colors.
 - Text color: `Core/Glyph/Primary` for main text, `Core/Glyph/Secondary` for supporting text, placeholders and helper text. `Core/Glyph/Tertiary` and `Core/Glyph/Quaternary` are too faint for text in light mode. Keep them for icons. Don't use the accent color for plain text.
   - Exception: the newest date on 활동/업무 timelines may use `Core/Glyph/Accent`.
   - Required-field asterisks (`*`) and error text under inputs use `Core/Glyph/Negative`.
