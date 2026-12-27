@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData, useRevalidator } from 'react-router';
-import { PageHeader } from '../../app/PageHeader.tsx';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import {
   Banner,
@@ -9,17 +9,25 @@ import {
   Input,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
-import { iconArrowForwardIos, iconSearch } from '../../dimi-ui-kit/icons';
 import {
+  iconArrowForwardIos,
+  iconCampaign,
+  iconSearch,
+} from '../../dimi-ui-kit/icons';
+import {
+  ActionBar,
   ButtonLink,
   Buttons,
+  Card,
   CardHead,
   CardTitle,
   ConfirmDialog,
   Dialog,
   EmptyState,
   FilterChips,
+  ItemRow,
   List,
+  NavPage,
   Note,
   OptionCard,
   Stack,
@@ -28,6 +36,7 @@ import {
 } from '../../components/ui/index.ts';
 import { numberOf, type DepartmentRef } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { useQueryOption } from '../../lib/useParams.ts';
 import { listActivities, type Activity } from '../activities/api.ts';
 import { listDepartments } from '../members/api.ts';
@@ -42,9 +51,16 @@ import {
   unlinkActivity,
   type Inquiry,
 } from './api.ts';
-import { InquiryItem, InquiryThread, StatusBadge } from './InquiryItem.tsx';
+import * as A from '../activities/styles.ts';
+import {
+  InquiryItem,
+  InquiryThread,
+  MobileInquiryRow,
+  MobileThread,
+  StatusBadge,
+} from './InquiryItem.tsx';
 import * as S from './styles.ts';
-import { useSelectedInquiry } from './useSelected.ts';
+import { useInquiryBack, useSelectedInquiry } from './useSelected.ts';
 
 export async function inquiryInboxLoader() {
   const [inquiries, activities, departments] = await Promise.all([
@@ -75,6 +91,76 @@ export function InquiryInboxPage() {
     if (selectedId && window.matchMedia('(max-width: 960px)').matches)
       panel.current?.scrollIntoView();
   }, [selectedId]);
+
+  const isMobile = useMobile();
+  const back = useInquiryBack(linkTo(null));
+  if (isMobile && selected)
+    return (
+      <>
+        <NavPage onBack={back} />
+        <TabTitle>{selected.title}</TabTitle>
+        <MobileThread inquiry={selected} />
+        {!isFinal(selected) && (
+          <Card key={selected.id}>
+            <Stack $gap={400}>
+              <CardTitle>질의 처리</CardTitle>
+              <ProcessForm inquiry={selected} departments={departments} />
+            </Stack>
+          </Card>
+        )}
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>활동 연결</CardTitle>
+            {selected.activity ? (
+              <List>
+                <ItemRow
+                  icon={iconCampaign}
+                  title={selected.activity.title}
+                  text={numberOf(selected.activity.id)}
+                  to={`/work/activities/${selected.activity.id}`}
+                  aside={<Icon icon={iconArrowForwardIos} size={16} />}
+                />
+              </List>
+            ) : (
+              <Note>아직 연결된 활동이 없어요.</Note>
+            )}
+            <LinkButtons inquiry={selected} activities={activities} />
+          </Stack>
+        </Card>
+      </>
+    );
+  if (isMobile)
+    return (
+      <>
+        <PageHeader title="질문과 건의" />
+        <FilterChips
+          aria-label="처리 상태"
+          value={filter}
+          onChange={setFilter}
+          items={filters.map((value) => ({ value, label: value }))}
+        />
+        {missing && <Banner theme="warning">찾을 수 없는 질의예요.</Banner>}
+        <Card>
+          {visible.length > 0 ? (
+            <List>
+              {visible.map((inquiry) => (
+                <MobileInquiryRow
+                  key={inquiry.id}
+                  inquiry={inquiry}
+                  to={linkTo(inquiry.id)}
+                />
+              ))}
+            </List>
+          ) : (
+            <EmptyState>
+              {filter === '전체'
+                ? '아직 접수된 질의가 없어요.'
+                : `${filter} 상태인 질의가 없어요.`}
+            </EmptyState>
+          )}
+        </Card>
+      </>
+    );
 
   return (
     <>
@@ -146,6 +232,7 @@ function ProcessForm({
 }) {
   const revalidator = useRevalidator();
   const session = useSession();
+  const isMobile = useMobile();
   const { busy, error, setError, run } = useAction('질의를 처리하지 못했어요.');
   const [departmentId, setDepartmentId] = useState(
     inquiry.department?.id ?? session.departmentId ?? null,
@@ -186,6 +273,25 @@ function ProcessForm({
     setOpen(dialog);
   };
 
+  const sendButtons = (
+    <>
+      <Button
+        disabled={busy || !answer.trim()}
+        onClick={() => void process('답변 완료', answer)}
+      >
+        답변 보내기
+      </Button>
+      <Button
+        theme="accent"
+        variant="primary"
+        disabled={busy || (!answer.trim() && !inquiry.answer)}
+        onClick={() => show('complete')}
+      >
+        처리 완료
+      </Button>
+    </>
+  );
+
   return (
     <>
       <DepartmentSelect
@@ -213,27 +319,21 @@ function ProcessForm({
           {error}
         </Banner>
       )}
-      <CardHead>
-        <TextButton theme="negative" onClick={() => show('reject')}>
-          반려하기
-        </TextButton>
-        <Buttons>
-          <Button
-            disabled={busy || !answer.trim()}
-            onClick={() => void process('답변 완료', answer)}
-          >
-            답변 보내기
+      {isMobile ? (
+        <>
+          <Button fullWidth theme="negative" onClick={() => show('reject')}>
+            반려하기
           </Button>
-          <Button
-            theme="accent"
-            variant="primary"
-            disabled={busy || (!answer.trim() && !inquiry.answer)}
-            onClick={() => show('complete')}
-          >
-            처리 완료
-          </Button>
-        </Buttons>
-      </CardHead>
+          <ActionBar>{sendButtons}</ActionBar>
+        </>
+      ) : (
+        <CardHead>
+          <TextButton theme="negative" onClick={() => show('reject')}>
+            반려하기
+          </TextButton>
+          <Buttons>{sendButtons}</Buttons>
+        </CardHead>
+      )}
       {open === 'complete' && (
         <ConfirmDialog
           title="질의를 처리 완료할까요?"
@@ -300,8 +400,9 @@ function LinkButtons({
   const [open, setOpen] = useState<'link' | 'unlink' | null>(null);
   const unlink = useAction('연결을 해제하지 못했어요.');
   const { activity } = inquiry;
-  return (
-    <Buttons $end>
+  const isMobile = useMobile();
+  const buttons = (
+    <>
       {activity && <Button onClick={() => setOpen('unlink')}>연결 해제</Button>}
       <Button onClick={() => setOpen('link')}>
         {activity ? '다른 활동에 연결' : '기존 활동에 연결'}
@@ -310,6 +411,15 @@ function LinkButtons({
         <ButtonLink to={`/work/activities/new?inquiry=${inquiry.id}`}>
           활동으로 등록
         </ButtonLink>
+      )}
+    </>
+  );
+  return (
+    <>
+      {isMobile ? (
+        <A.HeadButtons>{buttons}</A.HeadButtons>
+      ) : (
+        <Buttons $end>{buttons}</Buttons>
       )}
       {open === 'link' && (
         <LinkDialog
@@ -337,7 +447,7 @@ function LinkButtons({
           ‘{activity.title}’ 활동의 추진 이력에 남은 기록은 지워지지 않아요.
         </ConfirmDialog>
       )}
-    </Buttons>
+    </>
   );
 }
 

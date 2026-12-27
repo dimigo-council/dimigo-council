@@ -16,6 +16,8 @@ import {
 
 export const FieldRoot = styled.div`
   display: grid;
+  /* 선택 칸의 긴 항목이 칸을 밀어 늘리지 않게 한다. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: ${({ theme }) => theme.spacing[200]};
   min-width: 0;

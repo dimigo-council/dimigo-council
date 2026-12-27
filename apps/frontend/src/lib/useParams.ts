@@ -1,4 +1,5 @@
-import { useSearchParams } from 'react-router';
+import { useRef } from 'react';
+import { useLocation, useNavigation, useSearchParams } from 'react-router';
 
 /**
  * 주소의 검색 매개변수를 읽고 고친다 (목록의 필터, 펼친 항목). null이면 지운다.
@@ -6,18 +7,23 @@ import { useSearchParams } from 'react-router';
  */
 export function useQueryParams() {
   const [params, setParams] = useSearchParams();
-  const change = (patch: Record<string, string | null>) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key);
-          else next.set(key, value);
-        }
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  const { pathname } = useLocation();
+  const pending = useNavigation().location;
+  // 앞서 바꾼 값을 아직 불러오는 중이면 그 위에 고친다. 그러지 않으면 먼저 바꾼 값이 사라진다.
+  const latest = useRef(params);
+  latest.current =
+    pending?.pathname === pathname
+      ? new URLSearchParams(pending.search)
+      : params;
+  const change = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(latest.current);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    latest.current = next;
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
   return [params, change] as const;
 }
 

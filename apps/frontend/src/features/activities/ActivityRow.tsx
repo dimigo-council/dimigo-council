@@ -8,12 +8,14 @@ export function ActivityRow({
   activity,
   to,
   linked = false,
+  hideScope = false,
   headingLevel,
 }: {
   activity: Activity;
   to: string;
   /** 연결된 질의·설문을 부서 옆에 적는다 (HOM-02 연계 정보) */
   linked?: boolean;
+  hideScope?: boolean;
   headingLevel?: 2 | 3;
 }) {
   const links = [
@@ -31,7 +33,7 @@ export function ActivityRow({
           <Badge theme={statusTone.activity[activity.status]}>
             {activity.status}
           </Badge>
-          <ScopeBadge scope={activity.scope} />
+          {!hideScope && <ScopeBadge scope={activity.scope} />}
         </>
       }
       meta={[

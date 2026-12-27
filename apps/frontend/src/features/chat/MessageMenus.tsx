@@ -9,6 +9,7 @@ import {
 } from '../../dimi-ui-kit/index.ts';
 import {
   iconAddReaction,
+  iconContentPaste,
   iconDelete,
   iconPin,
   iconReply,
@@ -23,15 +24,18 @@ import {
   Note,
 } from '../../components/ui/index.ts';
 import { nameOf } from '../../lib/types.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import type { Message } from './api.ts';
 import { emojiGroups, quickEmoji } from './emoji.ts';
 import { FloatingPanel } from './FloatingPanel.tsx';
 import * as S from './styles.ts';
 
-export type MessageAction = 'reply' | 'forward' | 'pin' | 'edit' | 'delete';
+export type MessageAction =
+  'reply' | 'copy' | 'forward' | 'pin' | 'edit' | 'delete';
 
 const items: [MessageAction, KitIcon, string][] = [
   ['reply', iconReply, '답글'],
+  ['copy', iconContentPaste, '복사'],
   ['forward', iconShare, '전달'],
   ['pin', iconPin, '상단에 고정'],
   ['edit', iconStylusNote, '수정'],
@@ -59,6 +63,7 @@ export function MessageMenu({
   onMoreEmoji: () => void;
   onClose: () => void;
 }) {
+  const isMobile = useMobile();
   return (
     <FloatingPanel
       anchor={anchor}
@@ -66,31 +71,57 @@ export function MessageMenu({
       label="메시지 메뉴"
       onClose={onClose}
     >
-      <CardHead>
-        {quickEmoji.map((emoji) => (
-          <Chip
-            key={emoji}
-            theme={isMine(message, emoji) ? 'accent' : 'outline'}
-            aria-label={`${emoji} 공감`}
-            aria-pressed={isMine(message, emoji)}
-            onClick={() => onEmoji(emoji)}
+      {isMobile && (
+        <S.QuickEmoji>
+          {[...quickEmoji, '👀'].map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`${emoji} 공감`}
+              aria-pressed={isMine(message, emoji)}
+              onClick={() => onEmoji(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label="이모지 더 보기"
+            onClick={onMoreEmoji}
           >
-            {emoji}
-          </Chip>
-        ))}
-        <IconButton
-          theme="plain"
-          size="medium"
-          icon={iconAddReaction}
-          label="이모지 더 보기"
-          onClick={onMoreEmoji}
-        />
-      </CardHead>
+            <Icon icon={iconAddReaction} size={24} />
+          </button>
+        </S.QuickEmoji>
+      )}
+      {!isMobile && (
+        <CardHead>
+          {quickEmoji.map((emoji) => (
+            <Chip
+              key={emoji}
+              theme={isMine(message, emoji) ? 'accent' : 'outline'}
+              aria-label={`${emoji} 공감`}
+              aria-pressed={isMine(message, emoji)}
+              onClick={() => onEmoji(emoji)}
+            >
+              {emoji}
+            </Chip>
+          ))}
+          <IconButton
+            theme="plain"
+            size="medium"
+            icon={iconAddReaction}
+            label="이모지 더 보기"
+            onClick={onMoreEmoji}
+          />
+        </CardHead>
+      )}
       <S.MenuItems>
         {items
           .filter(
             ([action]) =>
-              editable || (action !== 'edit' && action !== 'delete'),
+              (editable || (action !== 'edit' && action !== 'delete')) &&
+              // 모바일에서는 길게 누르면 메뉴가 열려 글을 고를 수 없으므로 복사를 둔다.
+              (action !== 'copy' || (isMobile && message.text !== '')),
           )
           .map(([action, icon, label]) => (
             <S.MenuButton

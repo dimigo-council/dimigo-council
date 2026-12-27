@@ -9,6 +9,7 @@ import {
   MoreLink,
   Stack,
 } from '../../components/ui/index.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import type { Activity } from './api.ts';
 import { ActivityRow } from './ActivityRow.tsx';
 
@@ -17,6 +18,7 @@ const filters = ['전체', '검토 중', '추진 중', '완료'] as const;
 type Filter = (typeof filters)[number];
 
 const LIMIT = 5;
+const MOBILE_LIMIT = 3;
 
 /** 홈·랜딩의 활동 추진 현황 */
 export function ActivityStatusCard({
@@ -29,10 +31,11 @@ export function ActivityStatusCard({
   base: string;
   landing?: boolean;
 }) {
+  const isMobile = useMobile();
   const [filter, setFilter] = useState<Filter>('전체');
   const shown = activities
     .filter((item) => filter === '전체' || item.status === filter)
-    .slice(0, LIMIT);
+    .slice(0, isMobile ? MOBILE_LIMIT : LIMIT);
 
   return (
     <Card aria-labelledby="activity-status-title">
@@ -61,6 +64,8 @@ export function ActivityStatusCard({
                 activity={activity}
                 to={`${base}/${activity.id}`}
                 linked={!landing}
+                // 방문자에게는 공개된 활동만 보이므로 좁은 화면에서는 적지 않는다.
+                hideScope={isMobile && base === '/activities'}
               />
             ))}
           </List>

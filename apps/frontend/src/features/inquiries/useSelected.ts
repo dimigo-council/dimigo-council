@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useRevalidator } from 'react-router';
+import { useLocation, useNavigate, useRevalidator } from 'react-router';
 import { useQueryParams } from '../../lib/useParams.ts';
 import type { Inquiry } from './api.ts';
 
@@ -34,4 +34,12 @@ export function useSelectedInquiry(inquiries: Inquiry[]) {
     missing: absent && revalidator.state === 'idle',
     linkTo,
   };
+}
+
+/** 모바일 상세에서 목록으로 돌아간다. 상세를 바로 열었으면 방문 기록 대신 목록 주소로 간다. */
+export function useInquiryBack(list: string) {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  return () =>
+    void (key === 'default' ? navigate(list, { replace: true }) : navigate(-1));
 }

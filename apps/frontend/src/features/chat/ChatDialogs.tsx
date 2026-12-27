@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Control, Input } from '../../dimi-ui-kit/index.ts';
+import { Banner, Button, Control, Input } from '../../dimi-ui-kit/index.ts';
 import { iconSearch } from '../../dimi-ui-kit/icons';
 import {
+  ActionBar,
+  Card,
   CardHead,
+  CardTitle,
   ConfirmDialog,
   Dialog,
   EmptyState,
   List,
+  NavPage,
   Note,
   OptionCard,
   PersonAvatar,
@@ -15,9 +19,11 @@ import {
   TextField,
   useToast,
 } from '../../components/ui/index.ts';
+import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   affiliationOf,
   listMembers,
@@ -117,6 +123,7 @@ function MemberPicker({
 /** 채팅방 만들기 (CHT-C1) */
 export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
   const session = useSession();
+  const isMobile = useMobile();
   const navigate = useNavigate();
   const { busy, error, run } = useAction('채팅방을 만들지 못했어요.');
   const [name, setName] = useState('');
@@ -138,23 +145,63 @@ export function CreateRoomDialog({ onClose }: { onClose: () => void }) {
     if (ok) onClose();
   };
 
+  const nameField = (
+    <TextField
+      label="이름"
+      maxLength={60}
+      hint="한 명만 고르면 이름을 비워 둘 수 있어요. 그때는 상대방 이름으로 표시돼요."
+      value={name}
+      error={tried ? nameError : ''}
+      onChange={(event) => setName(event.target.value)}
+    />
+  );
+  const disabled = busy || memberIds.length === 0;
+  if (isMobile)
+    return (
+      <>
+        <NavPage onBack={onClose} />
+        <PageHeader title="채팅방 만들기" />
+        <Card>{nameField}</Card>
+        <Card>
+          <Stack $gap={300}>
+            <CardHead>
+              <CardTitle>참여자</CardTitle>
+              <Note as="span">{memberIds.length}명 선택</Note>
+            </CardHead>
+            <MemberPicker
+              exclude={[session.id]}
+              value={memberIds}
+              onChange={setMemberIds}
+            />
+          </Stack>
+        </Card>
+        {error && (
+          <Banner theme="negative" role="alert">
+            {error}
+          </Banner>
+        )}
+        <ActionBar>
+          <Button
+            theme="accent"
+            variant="primary"
+            disabled={disabled}
+            onClick={() => void onSubmit()}
+          >
+            만들기
+          </Button>
+        </ActionBar>
+      </>
+    );
   return (
     <Dialog
       title="채팅방 만들기"
       submitLabel="만들기"
-      submitProps={{ disabled: busy || memberIds.length === 0 }}
+      submitProps={{ disabled: disabled }}
       error={error}
       onSubmit={() => void onSubmit()}
       onClose={onClose}
     >
-      <TextField
-        label="이름"
-        maxLength={60}
-        hint="한 명만 고르면 이름을 비워 둘 수 있어요. 그때는 상대방 이름으로 표시돼요."
-        value={name}
-        error={tried ? nameError : ''}
-        onChange={(event) => setName(event.target.value)}
-      />
+      {nameField}
       <Stack $gap={200}>
         <CardHead>
           <Subtitle>참여자</Subtitle>

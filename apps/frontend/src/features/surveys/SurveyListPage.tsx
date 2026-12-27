@@ -6,9 +6,12 @@ import {
   ButtonLink,
   Card,
   ChipSelect,
+  DraftCard,
   EmptyState,
+  FloatingButton,
   Stack,
 } from '../../components/ui/index.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { useQueryOption } from '../../lib/useParams.ts';
 import { getLatestDraft, listSurveys, type SurveySort } from './api.ts';
 import { SurveyCard } from './SurveyCard.tsx';
@@ -22,7 +25,7 @@ const sortOf = (request: Request) =>
 export async function surveyListLoader({ request }: LoaderFunctionArgs) {
   return {
     surveys: await listSurveys({ mode: 'visitor', sort: sortOf(request) }),
-    draftId: null as number | null,
+    draft: null as { id: number; title: string } | null,
   };
 }
 
@@ -31,47 +34,73 @@ export async function councilSurveyListLoader({ request }: LoaderFunctionArgs) {
     listSurveys({ sort: sortOf(request) }),
     getLatestDraft(),
   ]);
-  return { surveys, draftId: draft?.id ?? null };
+  return { surveys, draft: draft ?? null };
 }
 
 /** 설문 목록 (SRV-R1) */
 export function SurveyListPage() {
-  const { surveys, draftId } = useLoaderData<typeof surveyListLoader>();
+  const { surveys, draft } = useLoaderData<typeof surveyListLoader>();
   const council = useIsCouncil();
+  const isMobile = useMobile();
   const [sort, setSort] = useQueryOption('sort', sorts, 'closing');
+
+  const sorting = (
+    <ChipSelect
+      aria-label="정렬"
+      value={sort}
+      onChange={(event) => setSort(event.target.value as SurveySort)}
+    >
+      <option value="closing">마감 임박순</option>
+      <option value="participation">참여율 높은순</option>
+    </ChipSelect>
+  );
 
   return (
     <>
       <PageHeader
         title="설문"
         actions={
-          <>
-            <ChipSelect
-              aria-label="정렬"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SurveySort)}
-            >
-              <option value="closing">마감 임박순</option>
-              <option value="participation">참여율 높은순</option>
-            </ChipSelect>
-            {council && draftId !== null && (
-              <ButtonLink to={`/work/surveys/${draftId}/edit`}>
-                불러오기
-              </ButtonLink>
-            )}
-            {council && (
-              <ButtonLink
-                theme="accent"
-                variant="primary"
-                leadingIcon={iconAdd}
-                to="/work/surveys/new"
-              >
-                설문 만들기
-              </ButtonLink>
-            )}
-          </>
+          !isMobile && (
+            <>
+              {sorting}
+              {council && draft && (
+                <ButtonLink to={`/work/surveys/${draft.id}/edit`}>
+                  불러오기
+                </ButtonLink>
+              )}
+              {council && (
+                <ButtonLink
+                  theme="accent"
+                  variant="primary"
+                  leadingIcon={iconAdd}
+                  to="/work/surveys/new"
+                >
+                  설문 만들기
+                </ButtonLink>
+              )}
+            </>
+          )
         }
       />
+      {isMobile && (
+        <>
+          {council && (
+            <FloatingButton label="설문 만들기" to="/work/surveys/new" />
+          )}
+          {draft && (
+            <DraftCard
+              title="임시 저장한 설문이 있어요"
+              text={draft.title || '제목 없음'}
+              action={
+                <ButtonLink size="small" to={`/work/surveys/${draft.id}/edit`}>
+                  불러오기
+                </ButtonLink>
+              }
+            />
+          )}
+          <div>{sorting}</div>
+        </>
+      )}
       {surveys.length > 0 ? (
         <S.Grid aria-label="설문 목록">
           {surveys.map((survey) => (

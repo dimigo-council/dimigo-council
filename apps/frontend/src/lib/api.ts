@@ -259,6 +259,11 @@ const koreanMessages: Record<string, string> = {
   'No review was requested for this task': '검토를 요청한 업무가 아니에요.',
   'Only the 담당자 and the 배정자 can change the status':
     '상태는 담당자와 배정자만 바꿀 수 있어요.',
+  'Only the 담당자 can request a review': '검토는 담당자만 요청할 수 있어요.',
+  'Only the 검토자 can review the task': '검토자만 처리할 수 있어요.',
+  '검토 요청 and 완료 need the completion review':
+    '검토를 거쳐야 바꿀 수 있는 상태예요.',
+  '마감일 must not be before 시작일': '마감일은 시작일보다 빠를 수 없어요.',
   'Only the author can change the scope':
     '공개 범위는 작성자만 바꿀 수 있어요.',
   'Only disclosed inquiries take 공감': '공개된 질의에만 공감할 수 있어요.',

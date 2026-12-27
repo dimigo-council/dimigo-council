@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import styled from 'styled-components';
 import { Badge, Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
-  Buttons,
+  ActionBar,
   CardHead,
   FieldRow,
   Note,
@@ -10,12 +11,14 @@ import {
 } from '../../components/ui/index.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { mobile } from '../../lib/useMobile.ts';
 import * as S from '../activities/styles.ts';
 import { DepartmentSelect, MemberSelect } from '../members/fields.tsx';
 import { tagOf, updateTask, type TaskDetail, type TaskInput } from './api.ts';
 import {
   ActivityField,
   checkTask,
+  cleanTask,
   DescriptionField,
   loadTaskOptions,
   ScheduleFields,
@@ -24,10 +27,20 @@ import {
   type TaskOptions,
 } from './TaskFields.tsx';
 
+const InlineActions = styled(ActionBar)`
+  ${mobile} {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+`;
+
 /** 업무 수정 (TSK-U1). 배정자를 빼고 모두 고칠 수 있다. */
 export function TaskEditForm({
   task,
   narrow = false,
+  page = false,
   onSaved,
   onCancel,
   onDelete,
@@ -35,6 +48,8 @@ export function TaskEditForm({
   task: TaskDetail;
   /** 채팅 옆 업무 창: 입력칸을 한 줄에 하나씩 둔다 */
   narrow?: boolean;
+  /** 모바일의 업무 수정 화면: 저장은 화면 아래에 있다 */
+  page?: boolean;
   onSaved: () => Promise<unknown>;
   onCancel: () => void;
   onDelete: () => void;
@@ -75,6 +90,7 @@ export function TaskEditForm({
     onChange: (patch: Partial<TaskInput>) =>
       setInput((current) => ({ ...current, ...patch })),
   };
+  const EditActions = page ? ActionBar : InlineActions;
   const columns = (count: number) => (narrow ? 1 : count);
 
   const onSubmit = (event: FormEvent) => {
@@ -82,7 +98,7 @@ export function TaskEditForm({
     setTried(true);
     if (Object.keys(problems).length > 0) return;
     void run(async () => {
-      await updateTask(task.id, { ...input, title: input.title.trim() });
+      await updateTask(task.id, cleanTask(input));
       await onSaved();
     });
   };
@@ -91,21 +107,23 @@ export function TaskEditForm({
     <S.Form onSubmit={onSubmit} noValidate aria-label="업무 수정">
       <Stack $gap={500}>
         <CardHead>
-          <S.Badges>
-            <Badge theme={statusTone.task[task.status]}>{task.status}</Badge>
-            {tagOf(task)}
-          </S.Badges>
-          <Buttons>
-            <Button onClick={onCancel}>취소</Button>
+          {!page && (
+            <S.Badges>
+              <Badge theme={statusTone.task[task.status]}>{task.status}</Badge>
+              {tagOf(task)}
+            </S.Badges>
+          )}
+          <EditActions $plain>
+            {!page && <Button onClick={onCancel}>취소</Button>}
             <Button
               type="submit"
               theme="accent"
               variant="primary"
               disabled={busy || !options}
             >
-              저장
+              {page ? '저장하기' : '저장'}
             </Button>
-          </Buttons>
+          </EditActions>
         </CardHead>
         <TitleField {...fields} />
         <DescriptionField {...fields} />
@@ -152,7 +170,12 @@ export function TaskEditForm({
         )}
         <CardHead>
           <Note>바꾼 내용은 진행 기록에 자동으로 남아요.</Note>
-          <Button size="small" theme="negative" onClick={onDelete}>
+          <Button
+            size={page ? 'medium' : 'small'}
+            fullWidth={page}
+            theme="negative"
+            onClick={onDelete}
+          >
             업무 삭제
           </Button>
         </CardHead>

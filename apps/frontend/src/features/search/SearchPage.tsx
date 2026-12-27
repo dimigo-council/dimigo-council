@@ -17,6 +17,7 @@ import {
 } from '../../components/ui/index.ts';
 import { api, type Page } from '../../lib/api.ts';
 import { addDays, formatShortDate, today } from '../../lib/date.ts';
+import { mobile, useMobile } from '../../lib/useMobile.ts';
 import { useQueryParams } from '../../lib/useParams.ts';
 import { listRooms } from '../chat/api.ts';
 import { listDepartments } from '../members/api.ts';
@@ -117,6 +118,14 @@ const Result = styled.li`
       padding-bottom: 0;
       border-bottom: 0;
     }
+    /* 줄마다 위아래 12. 카드와의 간격은 List가 맞춘다. */
+    ${mobile} {
+      gap: ${t.spacing[100]} ${t.spacing[200]};
+
+      &:nth-child(n) {
+        padding-block: ${t.spacing[300]};
+      }
+    }
     > time {
       ${t.text.footnoteRegular}
       color: ${t.colors.core.glyph.secondary};
@@ -137,10 +146,18 @@ const Result = styled.li`
   `}
 `;
 
+/** 모바일에서는 결과가 없을 때 카드를 그리지 않는다. */
+const Results = styled(Card)<{ $empty: boolean }>`
+  ${mobile} {
+    ${({ $empty }) => $empty && 'border: 0; background: none;'}
+  }
+`;
+
 /** 검색 (SCH-R1, SCH-R2) */
 export function SearchPage() {
   const { departments, page, rooms } = useLoaderData<typeof searchLoader>();
   const base = useIsCouncil() ? '/work' : '';
+  const isMobile = useMobile();
   const [params, setParams] = useQueryParams();
   const q = params.get('q') ?? '';
   const [text, setText] = useState(q);
@@ -201,7 +218,7 @@ export function SearchPage() {
               setParams({ department: event.target.value || null, size: null })
             }
           >
-            <option value="">부서 전체</option>
+            <option value="">{isMobile ? '부서' : '부서 전체'}</option>
             {departments.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -215,7 +232,7 @@ export function SearchPage() {
               setParams({ period: event.target.value || null, size: null })
             }
           >
-            <option value="">기간 전체</option>
+            <option value="">{isMobile ? '기간' : '기간 전체'}</option>
             {Object.entries(periods).map(([days, label]) => (
               <option key={days} value={days}>
                 {label}
@@ -224,14 +241,14 @@ export function SearchPage() {
           </ChipSelect>
         </Buttons>
       </CardHead>
-      <Card>
+      <Results $empty={!page || page.items.length === 0}>
         {!page ? (
           <EmptyState icon={iconSearch}>
             제목이나 내용에 들어 있는 말로 찾을 수 있어요.
           </EmptyState>
         ) : page.items.length === 0 ? (
-          <EmptyState icon={iconSearch} title="찾은 항목이 없어요">
-            다른 말로 찾거나 필터를 바꿔 보세요.
+          <EmptyState icon={iconSearch} title="검색 결과가 없어요">
+            검색어를 바꾸거나 필터를 풀어 보세요.
           </EmptyState>
         ) : (
           <List aria-label="검색 결과">
@@ -253,7 +270,7 @@ export function SearchPage() {
             ))}
           </List>
         )}
-      </Card>
+      </Results>
       {page && page.total > page.items.length && page.items.length < 100 && (
         <Buttons>
           <Button

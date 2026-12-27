@@ -6,7 +6,7 @@ import {
   useSearchParams,
   type LoaderFunctionArgs,
 } from 'react-router';
-import { TabTitle } from '../../app/PageHeader.tsx';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import {
   Banner,
@@ -14,6 +14,7 @@ import {
   Icon,
   IconButton,
   Input,
+  TextButton,
   type KitIcon,
 } from '../../dimi-ui-kit/index.ts';
 import {
@@ -33,9 +34,12 @@ import {
   iconStylusNote,
 } from '../../dimi-ui-kit/icons';
 import {
+  Card,
   CardHead,
   EmptyState,
+  FloatingButton,
   List,
+  NavActions,
   Note,
   PersonAvatar,
   RowLink,
@@ -46,6 +50,7 @@ import { formatRecent } from '../../lib/date.ts';
 import { useRealtime } from '../../lib/realtime.ts';
 import { nameOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   createRoom,
   getRoom,
@@ -69,6 +74,9 @@ import { FloatingPanel } from './FloatingPanel.tsx';
 import {
   FilesPanel,
   MembersPanel,
+  MobileTaskPreview,
+  MobileTaskSummary,
+  RoomInfo,
   SearchPanel,
   TaskPanel,
 } from './SidePanels.tsx';
@@ -88,6 +96,7 @@ export async function chatLoader({ params }: LoaderFunctionArgs) {
 export function ChatPage() {
   const { rooms, room } = useLoaderData<typeof chatLoader>();
   const revalidator = useRevalidator();
+  const isMobile = useMobile();
   const [creating, setCreating] = useState(false);
 
   // 새 메시지와 읽음이 몰려서 와도 목록은 한 번만 다시 받는다.
@@ -106,6 +115,21 @@ export function ChatPage() {
       onCreate={() => setCreating(true)}
     />
   );
+  if (isMobile && !room)
+    return creating ? (
+      <CreateRoomDialog onClose={() => setCreating(false)} />
+    ) : (
+      <>
+        <PageHeader title="채팅" />
+        <FloatingButton
+          label="채팅방 만들기"
+          onClick={() => setCreating(true)}
+        />
+        <Card>
+          <RoomRows rooms={rooms} />
+        </Card>
+      </>
+    );
   return (
     <>
       <TabTitle>{room?.title ?? '채팅'}</TabTitle>
@@ -141,7 +165,6 @@ function RoomList({
   current?: number;
   onCreate: () => void;
 }) {
-  const session = useSession();
   const [query, setQuery] = useState('');
   const keyword = query.trim().toLowerCase();
   const visible = rooms.filter((room) =>
@@ -168,72 +191,84 @@ function RoomList({
         onClear={() => setQuery('')}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {visible.length > 0 ? (
-        <List>
-          {visible.map((room) => {
-            const { lastMessage: last } = room;
-            const from =
-              last?.author?.id === session.id
-                ? '나'
-                : nameOf(last?.author, '알 수 없음');
-            return (
-              <S.RoomRow key={room.id} $current={room.id === current}>
-                <PersonAvatar size="medium" name={room.title} aria-hidden />
-                <S.TwoLines>
-                  <strong>
-                    <RowLink
-                      to={`/work/chat/${room.id}`}
-                      aria-current={room.id === current ? 'page' : undefined}
-                    >
-                      {room.title}
-                    </RowLink>
-                    {room.pinned && (
-                      <Icon icon={iconPinFill} size={16} label="고정됨" />
-                    )}
-                  </strong>
-                  <span>
-                    {last
-                      ? `${from}: ${summaryOf(last)}`
-                      : '아직 메시지가 없어요'}
-                  </span>
-                </S.TwoLines>
-                <S.RoomStatus>
-                  {last && (
-                    <time dateTime={last.sentAt}>
-                      {formatRecent(last.sentAt)}
-                    </time>
-                  )}
-                  {room.unreadCount > 0 && (
-                    <span>
-                      {room.unreadMention && (
-                        <Icon
-                          icon={iconAlternateEmail}
-                          size={16}
-                          label="읽지 않은 멘션"
-                        />
-                      )}
-                      <b aria-label={`읽지 않은 메시지 ${room.unreadCount}개`}>
-                        {room.unreadCount > 99 ? '99+' : room.unreadCount}
-                      </b>
-                    </span>
-                  )}
-                </S.RoomStatus>
-              </S.RoomRow>
-            );
-          })}
-        </List>
-      ) : (
-        <EmptyState compact>
-          {keyword ? '찾는 채팅방이 없어요.' : '참여 중인 채팅방이 없어요.'}
-        </EmptyState>
-      )}
+      <RoomRows rooms={visible} current={current} searching={keyword !== ''} />
     </S.ListPane>
+  );
+}
+
+function RoomRows({
+  rooms,
+  current,
+  searching = false,
+}: {
+  rooms: RoomSummary[];
+  current?: number;
+  searching?: boolean;
+}) {
+  const session = useSession();
+  if (rooms.length === 0)
+    return (
+      <EmptyState compact>
+        {searching ? '찾는 채팅방이 없어요.' : '참여 중인 채팅방이 없어요.'}
+      </EmptyState>
+    );
+  return (
+    <List>
+      {rooms.map((room) => {
+        const { lastMessage: last } = room;
+        const from =
+          last?.author?.id === session.id
+            ? '나'
+            : nameOf(last?.author, '알 수 없음');
+        return (
+          <S.RoomRow key={room.id} $current={room.id === current}>
+            <PersonAvatar size="medium" name={room.title} aria-hidden />
+            <S.TwoLines>
+              <strong>
+                <RowLink
+                  to={`/work/chat/${room.id}`}
+                  aria-current={room.id === current ? 'page' : undefined}
+                >
+                  {room.title}
+                </RowLink>
+                {room.pinned && (
+                  <Icon icon={iconPinFill} size={16} label="고정됨" />
+                )}
+              </strong>
+              <span>
+                {last ? `${from}: ${summaryOf(last)}` : '아직 메시지가 없어요'}
+              </span>
+            </S.TwoLines>
+            <S.RoomStatus>
+              {last && (
+                <time dateTime={last.sentAt}>{formatRecent(last.sentAt)}</time>
+              )}
+              {room.unreadCount > 0 && (
+                <span>
+                  {room.unreadMention && (
+                    <Icon
+                      icon={iconAlternateEmail}
+                      size={16}
+                      label="읽지 않은 멘션"
+                    />
+                  )}
+                  <b aria-label={`읽지 않은 메시지 ${room.unreadCount}개`}>
+                    {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  </b>
+                </span>
+              )}
+            </S.RoomStatus>
+          </S.RoomRow>
+        );
+      })}
+    </List>
   );
 }
 
 /* ---------- 채팅방 하나 ---------- */
 
 type Panel = 'search' | 'files' | 'members' | 'task';
+
 type OpenDialog = 'invite' | 'rename' | 'leave';
 
 function kindOf(room: Room) {
@@ -257,6 +292,7 @@ function RoomView({
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
+  const isMobile = useMobile();
   const revalidator = useRevalidator();
   const [params, setParams] = useSearchParams();
   const target = Number(params.get('message')) || null;
@@ -337,6 +373,121 @@ function RoomView({
   );
   const closePanel = () => setPanel(null);
   const canRead = joined || session.isAdmin;
+  const onJoin = () =>
+    void join.run(async () => {
+      await joinRoom(room.id);
+      await reload();
+    });
+  const dialogs = (
+    <>
+      {dialog === 'invite' && (
+        <InviteDialog
+          room={room}
+          memberIds={members.map(({ id }) => id)}
+          onDone={reload}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'rename' && (
+        <RenameDialog
+          room={room}
+          onDone={reload}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'leave' && (
+        <LeaveDialog room={room} onClose={() => setDialog(null)} />
+      )}
+    </>
+  );
+
+  if (isMobile && !canRead && room.task)
+    return (
+      <MobileTaskPreview
+        taskId={room.task.id}
+        busy={join.busy}
+        error={join.error}
+        onJoin={onJoin}
+      />
+    );
+  /** 모바일에서 대화를 덮는 화면 */
+  const cover = isMobile && panel !== null && panel !== 'task';
+  if (isMobile)
+    return (
+      <>
+        {panel === 'search' && (
+          <SearchPanel
+            room={room}
+            members={members}
+            onJump={onJump}
+            onClose={closePanel}
+          />
+        )}
+        {panel === 'files' && (
+          <FilesPanel
+            room={room}
+            onJump={onJump}
+            onClose={() => setPanel('members')}
+          />
+        )}
+        {panel === 'members' && (
+          <RoomInfo
+            room={room}
+            kind={kindOf(room)}
+            members={members}
+            pinned={pinned}
+            onChanged={reload}
+            onFiles={() => setPanel('files')}
+            onInvite={() => setDialog('invite')}
+            onRename={() => setDialog('rename')}
+            onLeave={() => setDialog('leave')}
+            onChat={onChat}
+            onClose={closePanel}
+          />
+        )}
+        {dialogs}
+        {/* 쓰던 글과 보던 곳이 남도록 숨기기만 한다. */}
+        <S.MobileRoom aria-label={room.title} $covered={cover}>
+          {canRead && !cover && (
+            <NavActions>
+              <IconButton
+                theme="plain"
+                icon={iconSearch}
+                label="채팅방 안 검색"
+                onClick={() => setPanel('search')}
+              />
+              <IconButton
+                theme="plain"
+                icon={iconMore}
+                label="채팅방 정보"
+                onClick={() => setPanel('members')}
+              />
+            </NavActions>
+          )}
+          <header>
+            <h1>{room.title}</h1>
+            {room.task && panel !== 'task' && (
+              <TextButton size="small" onClick={() => setPanel('task')}>
+                업무 펼치기
+              </TextButton>
+            )}
+          </header>
+          <Conversation
+            roomId={room.id}
+            members={members}
+            rooms={rooms}
+            target={target}
+            onTarget={setTarget}
+            top={
+              panel === 'task' &&
+              room.task && (
+                <MobileTaskSummary taskId={room.task.id} onFold={closePanel} />
+              )
+            }
+          />
+        </S.MobileRoom>
+      </>
+    );
 
   return (
     <S.Layout $room $panel={panel !== null}>
@@ -393,12 +544,7 @@ function RoomView({
                   theme="accent"
                   variant="primary"
                   disabled={join.busy}
-                  onClick={() =>
-                    void join.run(async () => {
-                      await joinRoom(room.id);
-                      await reload();
-                    })
-                  }
+                  onClick={onJoin}
                 >
                   참여
                 </Button>
@@ -469,24 +615,7 @@ function RoomView({
           </S.MenuItems>
         </FloatingPanel>
       )}
-      {dialog === 'invite' && (
-        <InviteDialog
-          room={room}
-          memberIds={members.map(({ id }) => id)}
-          onDone={reload}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'rename' && (
-        <RenameDialog
-          room={room}
-          onDone={reload}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'leave' && (
-        <LeaveDialog room={room} onClose={() => setDialog(null)} />
-      )}
+      {dialogs}
     </S.Layout>
   );
 }

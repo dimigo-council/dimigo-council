@@ -11,6 +11,7 @@ import {
   EmptyState,
   ItemRow,
   List,
+  ListRow,
   MoreLink,
   Stack,
   statusTone,
@@ -23,6 +24,7 @@ import { listSurveys } from '../features/surveys/api.ts';
 import { UrgentSurveyCard } from '../features/surveys/UrgentSurveyCard.tsx';
 import { api } from '../lib/api.ts';
 import { formatShortDate } from '../lib/date.ts';
+import { useMobile } from '../lib/useMobile.ts';
 
 export async function homeLoader() {
   const [counts, activities, surveys, inquiries] = await Promise.all([
@@ -50,11 +52,13 @@ export function HomePage() {
   const { counts, activities, surveys, inquiries } =
     useLoaderData<typeof homeLoader>();
   const { name } = useSession();
+  const isMobile = useMobile();
   return (
     <>
       <PageHeader
         title={`안녕하세요, ${name}님`}
         tabTitle="홈"
+        smallDescription
         description={summaryOf(
           counts.openSurveyCount,
           counts.answeredInquiryCount,
@@ -63,26 +67,35 @@ export function HomePage() {
           <ButtonLink
             theme="accent"
             variant="primary"
-            leadingIcon={iconAdd}
+            leadingIcon={isMobile ? undefined : iconAdd}
             to="/inquiries/new"
           >
             질의하기
           </ButtonLink>
         }
       />
-      <TwoColumn>
-        <ActivityStatusCard activities={activities} base="/activities" />
-        <Stack>
+      {isMobile ? (
+        <>
           <UrgentSurveyCard surveys={surveys} />
           <MyInquiries inquiries={inquiries} />
-        </Stack>
-      </TwoColumn>
+          <ActivityStatusCard activities={activities} base="/activities" />
+        </>
+      ) : (
+        <TwoColumn>
+          <ActivityStatusCard activities={activities} base="/activities" />
+          <Stack>
+            <UrgentSurveyCard surveys={surveys} />
+            <MyInquiries inquiries={inquiries} />
+          </Stack>
+        </TwoColumn>
+      )}
     </>
   );
 }
 
 /** 내 질의 (HOM-04) */
 function MyInquiries({ inquiries }: { inquiries: Inquiry[] }) {
+  const isMobile = useMobile();
   return (
     <Card aria-labelledby="my-inquiries-title">
       <Stack $gap={300}>
@@ -92,25 +105,36 @@ function MyInquiries({ inquiries }: { inquiries: Inquiry[] }) {
         </CardHead>
         {inquiries.length > 0 ? (
           <List>
-            {inquiries.slice(0, 3).map((inquiry) => (
-              <ItemRow
-                key={inquiry.id}
-                title={inquiry.title}
-                text={[
-                  inquiry.department?.name ??
-                    (inquiry.status === '접수' && '담당자 배정 대기'),
-                  formatShortDate(inquiry.submittedAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                to={`/inquiries?mine&id=${inquiry.id}`}
-                aside={
-                  <Badge theme={statusTone.inquiry[inquiry.status]}>
-                    {inquiry.status}
-                  </Badge>
-                }
-              />
-            ))}
+            {inquiries.slice(0, 3).map((inquiry) => {
+              const to = `/inquiries?mine&id=${inquiry.id}`;
+              const department =
+                inquiry.department?.name ??
+                (inquiry.status === '접수' && '담당자 배정 대기');
+              const date = formatShortDate(inquiry.submittedAt);
+              const badge = (
+                <Badge theme={statusTone.inquiry[inquiry.status]}>
+                  {inquiry.status}
+                </Badge>
+              );
+              return isMobile ? (
+                <ListRow
+                  key={inquiry.id}
+                  title={inquiry.title}
+                  to={to}
+                  badges={badge}
+                  meta={department || undefined}
+                  date={<time dateTime={inquiry.submittedAt}>{date}</time>}
+                />
+              ) : (
+                <ItemRow
+                  key={inquiry.id}
+                  title={inquiry.title}
+                  text={[department, date].filter(Boolean).join(' · ')}
+                  to={to}
+                  aside={badge}
+                />
+              );
+            })}
           </List>
         ) : (
           <EmptyState compact>아직 보낸 질의가 없어요.</EmptyState>

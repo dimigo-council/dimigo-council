@@ -5,18 +5,28 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import styled, { css } from 'styled-components';
-import { PageHeader } from '../../app/PageHeader.tsx';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
 import {
   Badge,
   Banner,
   Button,
   Control,
+  Icon,
+  IconButton,
   Input,
   SegmentedControl,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
-import { iconAdd, iconSearch } from '../../dimi-ui-kit/icons';
 import {
+  iconAdd,
+  iconArrowForwardIos,
+  iconDelete,
+  iconMore,
+  iconSearch,
+  iconStylusNote,
+} from '../../dimi-ui-kit/icons';
+import {
+  ActionBar,
   Buttons,
   Card,
   CardHead,
@@ -24,16 +34,23 @@ import {
   Dialog,
   EmptyState,
   FilterChips,
+  FloatingButton,
+  InfoList,
+  ItemRow,
   List,
+  NavPage,
   Note,
   PersonAvatar,
+  RowButton,
   Select,
+  SheetMenu,
   Stack,
   TextField,
 } from '../../components/ui/index.ts';
 import { formatDateTime } from '../../lib/date.ts';
 import { nameOf, type DepartmentRef } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { mobile, useMobile } from '../../lib/useMobile.ts';
 import { useQueryParams } from '../../lib/useParams.ts';
 import {
   assignDepartment,
@@ -87,6 +104,17 @@ export function RosterPage() {
   const data = useLoaderData<typeof rosterLoader>();
   const [, setParams] = useQueryParams();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Member | null>(null);
+  const isMobile = useMobile();
+  const editor = editing && (
+    <UserEditor
+      user={editing}
+      departments={data.departments}
+      onClose={() => setEditing(null)}
+    />
+  );
+  // 모바일에서는 유저 정보가 한 화면이다.
+  if (isMobile && editor) return editor;
   return (
     <>
       <PageHeader title="유저 목록 관리" />
@@ -111,7 +139,7 @@ export function RosterPage() {
             ]}
           />
         </Tabs>
-        {data.view === 'departments' && (
+        {data.view === 'departments' && !isMobile && (
           <Button
             theme="accent"
             variant="primary"
@@ -122,9 +150,10 @@ export function RosterPage() {
           </Button>
         )}
       </CardHead>
-      {data.users && (
-        <UsersCard users={data.users} departments={data.departments} />
+      {data.view === 'departments' && (
+        <FloatingButton label="부서 만들기" onClick={() => setCreating(true)} />
       )}
+      {data.users && <UsersCard users={data.users} onEdit={setEditing} />}
       {data.council && (
         <DepartmentsCard
           departments={data.departments}
@@ -132,6 +161,7 @@ export function RosterPage() {
         />
       )}
       {data.changes && <ChangesCard changes={data.changes} />}
+      {editor}
       {creating && <DepartmentDialog onClose={() => setCreating(false)} />}
     </>
   );
@@ -139,6 +169,10 @@ export function RosterPage() {
 
 const Tabs = styled.div`
   width: min(100%, 360px);
+
+  ${mobile} {
+    width: 100%;
+  }
 `;
 
 /* ---------- 유저 ---------- */
@@ -186,21 +220,25 @@ const Table = styled.table`
 
 const Search = styled.div`
   width: min(100%, 320px);
+
+  ${mobile} {
+    width: 100%;
+  }
 `;
 
 /** 유저 목록 (ORG-R1) */
 function UsersCard({
   users,
-  departments,
+  onEdit,
 }: {
   users: Awaited<ReturnType<typeof listUsers>>;
-  departments: DepartmentRef[];
+  onEdit: (user: Member) => void;
 }) {
+  const isMobile = useMobile();
   const [params, setParams] = useQueryParams();
   const all = params.has('all');
   const q = params.get('q') ?? '';
   const [text, setText] = useState(q);
-  const [editing, setEditing] = useState<Member | null>(null);
   useEffect(() => {
     const next = text.trim();
     if (next === q) return;
@@ -213,33 +251,120 @@ function UsersCard({
   }, [text, q]);
   const pages = Math.ceil(users.total / users.pageSize);
 
+  const chips = (
+    <FilterChips
+      aria-label="보기"
+      value={all ? 'all' : 'council'}
+      onChange={(value) =>
+        setParams({ all: value === 'all' ? '' : null, page: null })
+      }
+      items={[
+        { value: 'council', label: '학생회 구성원' },
+        { value: 'all', label: '전체 유저' },
+      ]}
+    />
+  );
+  const search = (
+    <Search>
+      <Input
+        type="search"
+        leadingIcon={iconSearch}
+        aria-label="유저 찾기"
+        placeholder="이름이나 이메일로 찾기"
+        maxLength={80}
+        value={text}
+        onClear={() => setText('')}
+        onChange={(event) => setText(event.target.value)}
+      />
+    </Search>
+  );
+  const empty = (
+    <EmptyState>
+      {q
+        ? '찾는 유저가 없어요.'
+        : all
+          ? '아직 가입한 유저가 없어요.'
+          : '아직 학생회 구성원이 없어요. 전체 유저에서 찾아 학생회 권한을 주세요.'}
+    </EmptyState>
+  );
+  const pager = pages > 1 && (
+    <CardHead>
+      <Note as="span">
+        {users.total}명 중 {users.page} / {pages}쪽
+      </Note>
+      <Buttons>
+        <Button
+          size="small"
+          disabled={users.page <= 1}
+          onClick={() => setParams({ page: String(users.page - 1) })}
+        >
+          이전
+        </Button>
+        <Button
+          size="small"
+          disabled={users.page >= pages}
+          onClick={() => setParams({ page: String(users.page + 1) })}
+        >
+          다음
+        </Button>
+      </Buttons>
+    </CardHead>
+  );
+
+  if (isMobile)
+    return (
+      <>
+        {search}
+        {chips}
+        <Card>
+          {users.items.length > 0 ? (
+            <List aria-label="유저 목록">
+              {users.items.map((user) => (
+                <ItemRow
+                  key={user.id}
+                  lead={
+                    <PersonAvatar
+                      size="medium"
+                      name={nameOf(user)}
+                      src={user.pictureUrl ?? undefined}
+                      aria-hidden="true"
+                    />
+                  }
+                  title={
+                    <NameLine>
+                      <RowButton onClick={() => onEdit(user)}>
+                        {nameOf(user)}
+                      </RowButton>
+                      <PermissionBadges user={user} />
+                    </NameLine>
+                  }
+                  text={
+                    [
+                      classOf(user),
+                      [user.department?.name, positionOf(user)]
+                        .filter(Boolean)
+                        .join(' '),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || user.email
+                  }
+                  aside={<Icon icon={iconArrowForwardIos} size={16} />}
+                />
+              ))}
+            </List>
+          ) : (
+            empty
+          )}
+        </Card>
+        {pager}
+      </>
+    );
   return (
     <Card>
       <Stack $gap={400}>
         <CardHead>
-          <FilterChips
-            aria-label="보기"
-            value={all ? 'all' : 'council'}
-            onChange={(value) =>
-              setParams({ all: value === 'all' ? '' : null, page: null })
-            }
-            items={[
-              { value: 'council', label: '학생회 구성원' },
-              { value: 'all', label: '전체 유저' },
-            ]}
-          />
-          <Search>
-            <Input
-              type="search"
-              leadingIcon={iconSearch}
-              aria-label="유저 찾기"
-              placeholder="이름이나 이메일로 찾기"
-              maxLength={80}
-              value={text}
-              onClear={() => setText('')}
-              onChange={(event) => setText(event.target.value)}
-            />
-          </Search>
+          {chips}
+          {search}
         </CardHead>
         {users.items.length > 0 ? (
           <Scroll tabIndex={0} role="region" aria-label="유저 목록">
@@ -281,7 +406,7 @@ function UsersCard({
                       <TextButton
                         size="small"
                         aria-label={`${nameOf(user)} 수정`}
-                        onClick={() => setEditing(user)}
+                        onClick={() => onEdit(user)}
                       >
                         수정
                       </TextButton>
@@ -292,48 +417,24 @@ function UsersCard({
             </Table>
           </Scroll>
         ) : (
-          <EmptyState>
-            {q
-              ? '찾는 유저가 없어요.'
-              : all
-                ? '아직 가입한 유저가 없어요.'
-                : '아직 학생회 구성원이 없어요. 전체 유저에서 찾아 학생회 권한을 주세요.'}
-          </EmptyState>
+          empty
         )}
-        {pages > 1 && (
-          <CardHead>
-            <Note as="span">
-              {users.total}명 중 {users.page} / {pages}쪽
-            </Note>
-            <Buttons>
-              <Button
-                size="small"
-                disabled={users.page <= 1}
-                onClick={() => setParams({ page: String(users.page - 1) })}
-              >
-                이전
-              </Button>
-              <Button
-                size="small"
-                disabled={users.page >= pages}
-                onClick={() => setParams({ page: String(users.page + 1) })}
-              >
-                다음
-              </Button>
-            </Buttons>
-          </CardHead>
-        )}
+        {pager}
       </Stack>
-      {editing && (
-        <UserDialog
-          user={editing}
-          departments={departments}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </Card>
   );
 }
+
+const NameLine = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[100]};
+`;
+
+/** 2학년 3반 */
+const classOf = (user: Member) =>
+  user.grade ? `${user.grade}학년${user.class ? ` ${user.class}반` : ''}` : '';
 
 function PermissionBadges({ user }: { user: Member }) {
   return (
@@ -352,6 +453,10 @@ function PermissionBadges({ user }: { user: Member }) {
   );
 }
 
+const Form = styled.form`
+  display: contents;
+`;
+
 const Person = styled.div`
   ${({ theme: t }) => css`
     ${t.text.calloutRegular}
@@ -364,6 +469,11 @@ const Person = styled.div`
     strong {
       ${t.text.bodyStrong}
       display: block;
+      color: ${t.colors.core.glyph.primary};
+    }
+    h1 {
+      ${t.text.titleStrong}
+      margin: 0;
       color: ${t.colors.core.glyph.primary};
     }
   `}
@@ -384,7 +494,7 @@ const SwitchRow = styled.div`
 `;
 
 /** 유저 정보: 학생회 권한(ORG-U1)과 부서·직책·부서장(ORG-U2) */
-function UserDialog({
+function UserEditor({
   user,
   departments,
   onClose,
@@ -400,6 +510,7 @@ function UserDialog({
   const [position, setPosition] = useState(user.position ?? '');
   const [head, setHead] = useState(user.role === 'head');
   const [revoking, setRevoking] = useState(false);
+  const isMobile = useMobile();
 
   const save = async () => {
     const ok = await run(async () => {
@@ -417,32 +528,139 @@ function UserDialog({
     if (ok) onClose();
   };
 
-  if (revoking)
-    return (
-      <ConfirmDialog
-        danger
-        title="학생회 권한을 회수할까요?"
-        confirmLabel="회수하기"
-        busy={busy}
-        error={error}
-        onConfirm={() => void save()}
-        onClose={() => setRevoking(false)}
-      >
-        {nameOf(user)}님이 부서에서 빠지고 모든 채팅방에서 나가게 돼요. 학생회
-        기능은 바로 사용할 수 없어요. 남긴 기록과 메시지는 그대로 남아요.
-      </ConfirmDialog>
-    );
+  const confirm = (
+    <ConfirmDialog
+      danger
+      title="학생회 권한을 회수할까요?"
+      confirmLabel="회수하기"
+      busy={busy}
+      error={error}
+      onConfirm={() => void save()}
+      onClose={() => setRevoking(false)}
+    >
+      {nameOf(user)}님이 부서에서 빠지고 모든 채팅방에서 나가게 돼요. 학생회
+      기능은 바로 사용할 수 없어요. 남긴 기록과 메시지는 그대로 남아요.
+    </ConfirmDialog>
+  );
+  const onSubmit = () => {
+    if (user.isStudentCouncil && !council) setRevoking(true);
+    else void save();
+  };
 
+  const permission = (
+    <SwitchRow>
+      <div>
+        <strong>학생회 권한</strong>
+        <Note>학생회 모드를 사용하고 부서를 배정받을 수 있어요.</Note>
+      </div>
+      <Control
+        type="toggle"
+        label="학생회 권한"
+        checked={council}
+        onChange={setCouncilOn}
+      />
+    </SwitchRow>
+  );
+  const fields = council && (
+    <>
+      <Select
+        label="부서"
+        value={departmentId}
+        onChange={(event) => setDepartmentId(Number(event.target.value))}
+      >
+        <option value={0}>부서 없음</option>
+        {departments.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </Select>
+      {departmentId > 0 && (
+        <>
+          <TextField
+            label="직책"
+            maxLength={40}
+            placeholder={head ? '부장' : '부원'}
+            value={position}
+            onChange={(event) => setPosition(event.target.value)}
+          />
+          <SwitchRow>
+            <strong>부서장</strong>
+            <Control
+              type="toggle"
+              label="부서장"
+              checked={head}
+              onChange={setHead}
+            />
+          </SwitchRow>
+        </>
+      )}
+    </>
+  );
+  const locked = (user.isAdmin || user.isRosterAdmin) && (
+    <Note>목록 관리자와 서비스 관리자 권한은 여기에서 바꿀 수 없어요.</Note>
+  );
+
+  if (isMobile)
+    return (
+      <Form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) onSubmit();
+        }}
+      >
+        <NavPage onBack={onClose} />
+        <TabTitle>{nameOf(user)}</TabTitle>
+        <Card>
+          <Stack $gap={300}>
+            <Person>
+              <PersonAvatar
+                size="large"
+                name={nameOf(user)}
+                src={user.pictureUrl ?? undefined}
+                aria-hidden="true"
+              />
+              <div>
+                <h1>{nameOf(user)}</h1>
+                {user.email}
+              </div>
+            </Person>
+            {classOf(user) && <InfoList items={[['학년·반', classOf(user)]]} />}
+          </Stack>
+        </Card>
+        <Card>{permission}</Card>
+        {fields && (
+          <Card>
+            <Stack $gap={400}>{fields}</Stack>
+          </Card>
+        )}
+        {locked}
+        {error && !revoking && (
+          <Banner theme="negative" role="alert">
+            {error}
+          </Banner>
+        )}
+        <ActionBar>
+          <Button
+            type="submit"
+            theme="accent"
+            variant="primary"
+            disabled={busy}
+          >
+            저장하기
+          </Button>
+        </ActionBar>
+        {revoking && confirm}
+      </Form>
+    );
+  if (revoking) return confirm;
   return (
     <Dialog
       title="유저 정보"
       submitLabel="저장하기"
       submitProps={{ disabled: busy }}
       error={error}
-      onSubmit={() => {
-        if (user.isStudentCouncil && !council) setRevoking(true);
-        else void save();
-      }}
+      onSubmit={onSubmit}
       onClose={onClose}
     >
       <Person>
@@ -454,66 +672,12 @@ function UserDialog({
         />
         <div>
           <strong>{nameOf(user)}</strong>
-          {[
-            user.email,
-            user.grade &&
-              `${user.grade}학년${user.class ? ` ${user.class}반` : ''}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[user.email, classOf(user)].filter(Boolean).join(' · ')}
         </div>
       </Person>
-      <SwitchRow>
-        <div>
-          <strong>학생회 권한</strong>
-          <Note>학생회 모드를 사용하고 부서를 배정받을 수 있어요.</Note>
-        </div>
-        <Control
-          type="toggle"
-          label="학생회 권한"
-          checked={council}
-          onChange={setCouncilOn}
-        />
-      </SwitchRow>
-      {council && (
-        <>
-          <Select
-            label="부서"
-            value={departmentId}
-            onChange={(event) => setDepartmentId(Number(event.target.value))}
-          >
-            <option value={0}>부서 없음</option>
-            {departments.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-          {departmentId > 0 && (
-            <>
-              <TextField
-                label="직책"
-                maxLength={40}
-                placeholder={head ? '부장' : '부원'}
-                value={position}
-                onChange={(event) => setPosition(event.target.value)}
-              />
-              <SwitchRow>
-                <strong>부서장</strong>
-                <Control
-                  type="toggle"
-                  label="부서장"
-                  checked={head}
-                  onChange={setHead}
-                />
-              </SwitchRow>
-            </>
-          )}
-        </>
-      )}
-      {(user.isAdmin || user.isRosterAdmin) && (
-        <Note>목록 관리자와 서비스 관리자 권한은 여기에서 바꿀 수 없어요.</Note>
-      )}
+      {permission}
+      {fields}
+      {locked}
     </Dialog>
   );
 }
@@ -556,6 +720,10 @@ const ChangeRow = styled(Row)`
 
 const RowsCard = styled(Card)`
   padding-block: ${({ theme }) => theme.spacing[200]};
+
+  ${mobile} {
+    padding-block: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 type DepartmentAction = {
@@ -573,6 +741,12 @@ function DepartmentsCard({
   const revalidator = useRevalidator();
   const [action, setAction] = useState<DepartmentAction | null>(null);
   const remove = useAction('부서를 지우지 못했어요.');
+  const isMobile = useMobile();
+  const [menu, setMenu] = useState<DepartmentRef | null>(null);
+  const openDelete = (department: DepartmentRef) => {
+    remove.setError('');
+    setAction({ type: 'delete', department });
+  };
   const membersOf = ({ id }: DepartmentRef) =>
     council.filter((member) => member.department?.id === id);
   if (departments.length === 0)
@@ -588,14 +762,31 @@ function DepartmentsCard({
         {departments.map((department) => {
           const members = membersOf(department);
           const heads = members.filter((member) => member.role === 'head');
+          const headText =
+            heads.length > 0
+              ? `부서장 ${heads.map((member) => nameOf(member)).join(', ')}`
+              : '부서장 없음';
+          if (isMobile)
+            return (
+              <ItemRow
+                key={department.id}
+                title={department.name}
+                text={`${headText} · ${members.length}명`}
+                asideAction
+                aside={
+                  <IconButton
+                    theme="plain"
+                    icon={iconMore}
+                    label={`${department.name} 메뉴`}
+                    onClick={() => setMenu(department)}
+                  />
+                }
+              />
+            );
           return (
             <Row key={department.id}>
               <strong>{department.name}</strong>
-              <span>
-                {heads.length > 0
-                  ? `부서장 ${heads.map((member) => nameOf(member)).join(', ')}`
-                  : '부서장 없음'}
-              </span>
+              <span>{headText}</span>
               <Note as="span">{members.length}명</Note>
               <Buttons>
                 <TextButton
@@ -608,10 +799,7 @@ function DepartmentsCard({
                 <TextButton
                   size="small"
                   aria-label={`${department.name} 삭제`}
-                  onClick={() => {
-                    remove.setError('');
-                    setAction({ type: 'delete', department });
-                  }}
+                  onClick={() => openDelete(department)}
                 >
                   삭제
                 </TextButton>
@@ -620,6 +808,25 @@ function DepartmentsCard({
           );
         })}
       </List>
+      {menu && (
+        <SheetMenu
+          title={menu.name}
+          items={[
+            {
+              icon: iconStylusNote,
+              label: '이름 변경',
+              onClick: () => setAction({ type: 'rename', department: menu }),
+            },
+            {
+              icon: iconDelete,
+              label: '삭제',
+              danger: true,
+              onClick: () => openDelete(menu),
+            },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {action?.type === 'rename' && (
         <DepartmentDialog
           department={action.department}
@@ -728,6 +935,7 @@ function ChangesCard({
   changes: Awaited<ReturnType<typeof listChanges>>;
 }) {
   const [, setParams] = useQueryParams();
+  const isMobile = useMobile();
   if (changes.items.length === 0)
     return (
       <Card>
@@ -739,18 +947,33 @@ function ChangesCard({
     <>
       <RowsCard>
         <List aria-label="변경 이력">
-          {items.map((change) => (
-            <ChangeRow key={change.id}>
-              <div>
-                <strong>{nameOf(change.user)}</strong>
-                <Note>{describe(change)}</Note>
-              </div>
-              <span>{nameOf(change.actor, '삭제된 계정')}</span>
-              <Note as="time" dateTime={change.at}>
-                {formatDateTime(change.at)}
-              </Note>
-            </ChangeRow>
-          ))}
+          {items.map((change) =>
+            isMobile ? (
+              <ItemRow
+                key={change.id}
+                title={nameOf(change.user)}
+                text={
+                  <>
+                    {describe(change)}
+                    <br />
+                    {nameOf(change.actor, '삭제된 계정')} ·{' '}
+                    {formatDateTime(change.at)}
+                  </>
+                }
+              />
+            ) : (
+              <ChangeRow key={change.id}>
+                <div>
+                  <strong>{nameOf(change.user)}</strong>
+                  <Note>{describe(change)}</Note>
+                </div>
+                <span>{nameOf(change.actor, '삭제된 계정')}</span>
+                <Note as="time" dateTime={change.at}>
+                  {formatDateTime(change.at)}
+                </Note>
+              </ChangeRow>
+            ),
+          )}
         </List>
       </RowsCard>
       {total > items.length &&

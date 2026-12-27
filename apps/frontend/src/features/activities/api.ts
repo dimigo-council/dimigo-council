@@ -150,12 +150,12 @@ export const deleteHistory = (id: number, historyId: number) =>
 
 /* 임시 저장 (AGD-C2): 한 사람당 하나. 등록하면 서버가 지운다. */
 
-export async function getActivityDraft(): Promise<Partial<NewActivity> | null> {
-  const draft = await api<{ data: Partial<NewActivity> } | null | undefined>(
-    '/activities/draft',
-  );
-  return draft?.data ?? null;
+export interface ActivityDraft {
+  data: Partial<NewActivity>;
+  savedAt: string;
 }
+export const getActivityDraft = async () =>
+  (await api<ActivityDraft | null | undefined>('/activities/draft')) ?? null;
 
 export const saveActivityDraft = (body: NewActivity) =>
   api('/activities/draft', { method: 'PUT', body });

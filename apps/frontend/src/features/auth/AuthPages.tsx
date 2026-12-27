@@ -8,12 +8,14 @@ import {
 import { TabTitle } from '../../app/PageHeader.tsx';
 import { pathAfterLogin } from '../../app/session.ts';
 import { errorMessage } from '../../lib/api.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   Button,
   InputField,
   InputFieldDouble,
 } from '../../dimi-ui-kit/index.ts';
 import {
+  ActionBar,
   Breadcrumbs,
   Checkbox,
   ChoiceGroup,
@@ -143,6 +145,8 @@ const NICKNAME_MAX = 80;
 /** 회원가입 / 정보 입력 */
 export function SignupInfoPage() {
   const navigate = useNavigate();
+  const isMobile = useMobile();
+  const Submit = isMobile ? ActionBar : S.Inset;
   const [nickname, setNickname] = useState('');
   const [withProfile, setWithProfile] = useState(true);
   const [grade, setGrade] = useState('');
@@ -200,8 +204,10 @@ export function SignupInfoPage() {
       />
       <S.AuthCard aria-labelledby="auth-title">
         <S.AuthHeading>
-          <h1 id="auth-title">회원가입</h1>
-          <p>정보를 입력해 주세요.</p>
+          <h1 id="auth-title">
+            {isMobile ? '정보를 입력해 주세요' : '회원가입'}
+          </h1>
+          {!isMobile && <p>정보를 입력해 주세요.</p>}
         </S.AuthHeading>
         <S.AuthForm onSubmit={onSubmit} noValidate>
           <InputField
@@ -230,7 +236,7 @@ export function SignupInfoPage() {
               <InputFieldDouble
                 title="학년과 반"
                 subLabel={
-                  classOk
+                  gradeOk && classOk
                     ? '반을 입력하려면 학년도 입력해 주세요.'
                     : '학년(1~3)과 반(1~6)을 확인해 주세요.'
                 }
@@ -299,7 +305,7 @@ export function SignupInfoPage() {
             )}
           </S.CheckRows>
           {error && <S.AuthError role="alert">{error}</S.AuthError>}
-          <S.Inset>
+          <Submit>
             <Button
               type="submit"
               size="large"
@@ -310,7 +316,7 @@ export function SignupInfoPage() {
             >
               가입 완료
             </Button>
-          </S.Inset>
+          </Submit>
         </S.AuthForm>
       </S.AuthCard>
     </>

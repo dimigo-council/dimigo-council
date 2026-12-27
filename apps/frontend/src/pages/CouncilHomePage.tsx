@@ -14,6 +14,7 @@ import {
   EmptyState,
   ItemRow,
   List,
+  ListRow,
   MoreLink,
   Note,
   RowLink,
@@ -26,10 +27,11 @@ import { listActivities } from '../features/activities/api.ts';
 import { itemPath, type CalendarItem } from '../features/calendar/api.ts';
 import { listSurveys } from '../features/surveys/api.ts';
 import { UrgentSurveyCard } from '../features/surveys/UrgentSurveyCard.tsx';
-import { isDue, listTasks, type Task } from '../features/tasks/api.ts';
+import { isDue, listTasks, tagOf, type Task } from '../features/tasks/api.ts';
 import { api } from '../lib/api.ts';
 import { dayDiff, formatShortDate, formatTime } from '../lib/date.ts';
 import { nameOf, type PersonRef } from '../lib/types.ts';
+import { useMobile } from '../lib/useMobile.ts';
 import * as S from './homeStyles.ts';
 
 /** GET /home/council (HOM-05, HOM-06, HOM-08) */
@@ -71,6 +73,7 @@ export function CouncilHomePage() {
   const { home, activities, surveys, tasks } =
     useLoaderData<typeof councilHomeLoader>();
   const { name } = useSession();
+  const isMobile = useMobile();
   const { summary, metrics, collaboration } = home;
   const cards: [label: string, value: number, note: string][] = [
     [
@@ -100,6 +103,7 @@ export function CouncilHomePage() {
       <PageHeader
         title={`안녕하세요, ${name}님`}
         tabTitle="홈"
+        smallDescription
         description={`오늘 확인할 업무 ${summary.checkToday}건과 새로 접수된 질의 ${summary.newInquiries}건이 있어요.`}
       />
       <S.Metrics aria-label="주요 지표">
@@ -114,20 +118,30 @@ export function CouncilHomePage() {
           </S.Metric>
         ))}
       </S.Metrics>
-      <TwoColumn>
-        <ActivityStatusCard activities={activities} base="/work/activities" />
-        <Stack>
-          <UrgentSurveyCard surveys={surveys} />
+      {isMobile ? (
+        <>
           <MyTasks tasks={tasks} />
           <Collaboration {...collaboration} />
-        </Stack>
-      </TwoColumn>
+          <UrgentSurveyCard surveys={surveys} />
+          <ActivityStatusCard activities={activities} base="/work/activities" />
+        </>
+      ) : (
+        <TwoColumn>
+          <ActivityStatusCard activities={activities} base="/work/activities" />
+          <Stack>
+            <UrgentSurveyCard surveys={surveys} />
+            <MyTasks tasks={tasks} />
+            <Collaboration {...collaboration} />
+          </Stack>
+        </TwoColumn>
+      )}
     </>
   );
 }
 
 /** 나의 업무 (HOM-07) */
 function MyTasks({ tasks }: { tasks: Task[] }) {
+  const isMobile = useMobile();
   return (
     <Card aria-labelledby="my-tasks-title">
       <Stack $gap={300}>
@@ -137,21 +151,40 @@ function MyTasks({ tasks }: { tasks: Task[] }) {
         </CardHead>
         {tasks.length > 0 ? (
           <List>
-            {tasks.slice(0, 3).map((task) => (
-              <S.HomeRow key={task.id}>
+            {tasks.slice(0, 3).map((task) => {
+              const to = `/work/tasks/${task.id}`;
+              const badge = (
                 <Badge theme={statusTone.task[task.status]}>
                   {task.status}
                 </Badge>
-                <span>
-                  <RowLink to={`/work/tasks/${task.id}`}>{task.title}</RowLink>
-                </span>
+              );
+              const due = (
                 <S.Due dateTime={task.dueAt} $due={isDue(task)}>
                   {dayDiff(Date.now(), task.dueAt) === 0
                     ? '오늘'
                     : formatShortDate(task.dueAt)}
+                  {isMobile && ' 마감'}
                 </S.Due>
-              </S.HomeRow>
-            ))}
+              );
+              return isMobile ? (
+                <ListRow
+                  key={task.id}
+                  title={task.title}
+                  to={to}
+                  badges={badge}
+                  date={due}
+                  meta={tagOf(task) ?? '활동 연결 없음'}
+                />
+              ) : (
+                <S.HomeRow key={task.id}>
+                  {badge}
+                  <span>
+                    <RowLink to={to}>{task.title}</RowLink>
+                  </span>
+                  {due}
+                </S.HomeRow>
+              );
+            })}
           </List>
         ) : (
           <EmptyState compact>맡은 업무가 없어요.</EmptyState>
@@ -167,6 +200,13 @@ function Collaboration({
   todayEvents,
   tasksToReview,
 }: CouncilHome['collaboration']) {
+  const isMobile = useMobile();
+  const count = (value: number, accent = false) =>
+    isMobile ? (
+      <Badge theme={value > 0 ? 'accent' : 'grayscale'}>{value}</Badge>
+    ) : (
+      <S.Count $accent={accent}>{value}</S.Count>
+    );
   const mention = unreadMentions.items[0];
   const event = todayEvents[0];
   const review = tasksToReview.items[0];
@@ -184,11 +224,7 @@ function Collaboration({
                 : '읽지 않은 멘션이 없어요.'
             }
             to={mention && `/work/chat/${mention.roomId}?message=${mention.id}`}
-            aside={
-              <S.Count $accent={unreadMentions.total > 0}>
-                {unreadMentions.total}
-              </S.Count>
-            }
+            aside={count(unreadMentions.total, unreadMentions.total > 0)}
           />
           <ItemRow
             icon={iconCalendarToday}
@@ -205,14 +241,14 @@ function Collaboration({
                 : '오늘 일정이 없어요.'
             }
             to={event && itemPath(event)}
-            aside={<S.Count>{todayEvents.length}</S.Count>}
+            aside={count(todayEvents.length)}
           />
           <ItemRow
             icon={iconAssignment}
             title="내가 검토할 업무"
             text={review ? review.title : '검토할 업무가 없어요.'}
             to={review && `/work/tasks/${review.id}`}
-            aside={<S.Count>{tasksToReview.total}</S.Count>}
+            aside={count(tasksToReview.total)}
           />
         </List>
       </Stack>

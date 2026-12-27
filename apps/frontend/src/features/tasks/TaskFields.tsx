@@ -48,6 +48,14 @@ export function checkTask(input: TaskInput): TaskErrors {
   };
 }
 
+/** 앞뒤 빈칸을 지운다. 빈칸만 적은 태그는 태그가 없는 것이다. */
+export const cleanTask = (input: TaskInput): TaskInput => ({
+  ...input,
+  title: input.title.trim(),
+  description: input.description.trim(),
+  tag: input.tag?.trim() || null,
+});
+
 export interface TaskFieldProps {
   input: TaskInput;
   errors: TaskErrors;

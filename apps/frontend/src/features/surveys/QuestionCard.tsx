@@ -7,6 +7,7 @@ import {
   type ChoiceQuestion,
   type Question,
 } from './api.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import * as S from './styles.ts';
 
 /** 설문 참여의 문항 하나 */
@@ -28,6 +29,7 @@ export function QuestionCard({
   disabled: boolean;
   error?: string;
 }) {
+  const isMobile = useMobile();
   const id = useId();
   const errorId = `${id}-error`;
   const aria = {
@@ -59,8 +61,14 @@ export function QuestionCard({
       })}
     >
       <S.QuestionTitle>
+        {isMobile && (
+          <S.QuestionNumber>
+            {number} / {total}
+          </S.QuestionNumber>
+        )}
         <h3 id={id}>
-          {number} / {total} · {question.title}
+          {!isMobile && `${number} / ${total} · `}
+          {question.title}
         </h3>
         {note && <Note>{note}</Note>}
       </S.QuestionTitle>

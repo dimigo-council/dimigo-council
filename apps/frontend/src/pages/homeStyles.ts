@@ -1,5 +1,6 @@
 /* 홈과 랜딩 */
 import styled, { css } from 'styled-components';
+import { mobile } from '../lib/useMobile.ts';
 
 export const Metrics = styled.ul`
   ${({ theme: t }) => css`
@@ -14,6 +15,9 @@ export const Metrics = styled.ul`
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: ${t.spacing[300]};
     }
+    ${mobile} {
+      gap: ${t.spacing[200]};
+    }
   `}
 `;
 
@@ -26,10 +30,6 @@ export const Metric = styled.li`
     border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
 
-    @media (max-width: 600px) {
-      gap: ${t.spacing[100]};
-      padding: ${t.spacing[400]};
-    }
     h2 {
       ${t.text.calloutRegular}
       margin: 0;
@@ -43,6 +43,20 @@ export const Metric = styled.li`
       ${t.text.bodyRegular}
       margin-left: ${t.spacing[100]};
       color: ${t.colors.core.glyph.secondary};
+    }
+    ${mobile} {
+      gap: 0;
+      padding: ${t.spacing[300]} ${t.spacing[400]};
+
+      h2 {
+        ${t.text.footnoteRegular}
+      }
+      strong {
+        ${t.text.headlineStrong}
+      }
+      strong > span {
+        ${t.text.calloutRegular}
+      }
     }
   `}
 `;
@@ -98,6 +112,9 @@ export const Landing = styled.div`
       grid-template-columns: minmax(0, 1fr);
       gap: ${t.spacing[700]};
     }
+    ${mobile} {
+      gap: ${t.spacing[550]};
+    }
   `}
 `;
 
@@ -121,6 +138,23 @@ export const Hero = styled.div`
       display: flex;
       flex-wrap: wrap;
       gap: ${t.spacing[300]};
+    }
+    ${mobile} {
+      gap: ${t.spacing[400]};
+      padding-top: ${t.spacing[400]};
+
+      h1 {
+        margin-top: ${t.spacing[400]};
+      }
+      > div:last-child {
+        gap: ${t.spacing[200]};
+      }
+      > div:last-child > a {
+        padding: ${t.spacing[300]} ${t.spacing[400]};
+        font-size: ${t.font.size.callout};
+        line-height: ${t.font.lineHeight.callout};
+        letter-spacing: ${t.font.letterSpacing.callout};
+      }
     }
   `}
 `;

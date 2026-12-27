@@ -3,6 +3,7 @@ import styled, { css } from 'styled-components';
 import { Icon, textButtonStyles } from '../dimi-ui-kit/index.ts';
 import { iconLink } from '../dimi-ui-kit/icons';
 import { BrandLogo } from './BrandMark.tsx';
+import { relatedSites } from './relatedSites.ts';
 import { contentColumn } from './shell.ts';
 
 const Footer = styled.footer`
@@ -100,13 +101,6 @@ const FooterBottom = styled.div`
     }
   `}
 `;
-
-// TODO: 관련 사이트 주소는 학생회에 확인한다.
-const relatedSites = [
-  { label: '한국디지털미디어고등학교', href: 'https://www.dimigo.hs.kr' },
-  { label: '디미고인', href: 'https://dimigo.in' },
-  { label: '디미위키', href: 'https://dimigo.wiki' },
-];
 
 /** FOT-01~03 */
 export function SiteFooter() {

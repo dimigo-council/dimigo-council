@@ -1,6 +1,7 @@
 /* 활동·업무의 상세 화면과 작성 화면 */
 import styled, { css } from 'styled-components';
 import { Card } from '../../components/ui/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
 
 /** 상세 화면 맨 위 카드: 왼쪽 정보, 오른쪽 버튼 */
 export const HeadCard = styled(Card).attrs({ $wide: true })`
@@ -18,8 +19,9 @@ export const HeadMain = styled.div`
     gap: ${t.spacing[300]};
     min-width: 0;
 
-    @media (max-width: 600px) {
+    ${mobile} {
       flex-basis: 100%;
+      gap: ${t.spacing[200]};
     }
     > h1 {
       ${t.text.titleStrong}
@@ -35,6 +37,25 @@ export const HeadMain = styled.div`
   `}
 `;
 
+/** 상세 화면 맨 위 카드의 버튼. 모바일에서는 카드 폭을 나누어 쓴다. */
+export const HeadButtons = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[200]};
+
+  ${mobile} {
+    flex-wrap: nowrap;
+    gap: ${({ theme }) => theme.spacing[200]};
+    width: 100%;
+
+    > button,
+    > a {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+`;
+
 /** 상태 배지 옆 번호 */
 export const Badges = styled.div`
   ${({ theme: t }) => css`
@@ -45,6 +66,9 @@ export const Badges = styled.div`
     gap: ${t.spacing[200]};
     color: ${t.colors.core.glyph.secondary};
 
+    ${mobile} {
+      gap: ${t.spacing[100]};
+    }
     a {
       color: inherit;
     }
@@ -82,12 +106,16 @@ export const FormGrid = styled.div`
     @media (max-width: 960px) {
       grid-template-columns: minmax(0, 1fr);
     }
+    ${mobile} {
+      gap: ${t.spacing[400]};
+    }
   `}
 `;
 
 /** 입력칸을 쌓는 카드 */
 export const FormCard = styled(Card).attrs({ $wide: true })`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing[500]};
 `;
 
@@ -95,6 +123,10 @@ export const Form = styled.form`
   display: grid;
   gap: ${({ theme }) => theme.spacing[550]};
   min-width: 0;
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 /** 작성 화면 아래 버튼 줄 */
@@ -119,6 +151,12 @@ export const EditButtons = styled.div`
   flex-wrap: wrap;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[200]};
+
+  ${mobile} {
+    > button {
+      width: 100%;
+    }
+  }
 `;
 
 /* ---------- 활동 계획서 ---------- */

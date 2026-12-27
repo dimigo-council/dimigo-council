@@ -3,19 +3,27 @@ import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import styled, { css } from 'styled-components';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath } from '../../app/mode.ts';
-import { IconButton, Input } from '../../dimi-ui-kit/index.ts';
-import { iconDownload, iconSearch } from '../../dimi-ui-kit/icons';
+import { Button, Icon, IconButton, Input } from '../../dimi-ui-kit/index.ts';
+import {
+  iconArrowForwardIos,
+  iconArticle,
+  iconDownload,
+  iconSearch,
+} from '../../dimi-ui-kit/icons';
 import {
   Breadcrumbs,
   Card,
   CardHead,
   EmptyState,
+  ItemRow,
   List,
   ListRow,
+  NavActions,
   Note,
   Stack,
 } from '../../components/ui/index.ts';
 import { formatFullDate, formatShortDate } from '../../lib/date.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { saveAs } from '../files/api.ts';
 import { getRecord, listRecords } from './api.ts';
 
@@ -37,6 +45,7 @@ const Search = styled.div`
 export function RecordListPage() {
   const records = useLoaderData<typeof recordListLoader>();
   const base = useBasePath();
+  const isMobile = useMobile();
   const [query, setQuery] = useState('');
   const keyword = query.trim().toLowerCase();
   const visible = records.filter((record) =>
@@ -64,19 +73,30 @@ export function RecordListPage() {
       <Card>
         {visible.length > 0 ? (
           <List aria-label="활동 기록 목록">
-            {visible.map((record) => (
-              <ListRow
-                key={record.id}
-                headingLevel={2}
-                title={record.title}
-                to={base(`/records/${encodeURIComponent(record.id)}`)}
-                date={
-                  <time dateTime={record.publishedAt}>
-                    {formatShortDate(record.publishedAt)}
-                  </time>
-                }
-              />
-            ))}
+            {visible.map((record) =>
+              isMobile ? (
+                <ItemRow
+                  key={record.id}
+                  icon={iconArticle}
+                  title={record.title}
+                  text={formatFullDate(record.publishedAt)}
+                  to={base(`/records/${encodeURIComponent(record.id)}`)}
+                  aside={<Icon icon={iconArrowForwardIos} size={16} />}
+                />
+              ) : (
+                <ListRow
+                  key={record.id}
+                  headingLevel={2}
+                  title={record.title}
+                  to={base(`/records/${encodeURIComponent(record.id)}`)}
+                  date={
+                    <time dateTime={record.publishedAt}>
+                      {formatShortDate(record.publishedAt)}
+                    </time>
+                  }
+                />
+              ),
+            )}
           </List>
         ) : (
           <EmptyState>
@@ -108,10 +128,52 @@ const Viewer = styled(Card)`
   `}
 `;
 
+const MobileFrame = styled.iframe`
+  ${({ theme: t }) => css`
+    box-sizing: border-box;
+    width: 100%;
+    height: 440px;
+    border: 1px solid ${t.colors.core.outline};
+    background: ${t.colors.background.primary};
+  `}
+`;
+
 /** PDF 열람 (ACT-R2) */
 export function RecordViewerPage() {
   const record = useLoaderData<typeof recordLoader>();
   const base = useBasePath();
+  const isMobile = useMobile();
+  const download = () => saveAs(record.file, `${record.title}.pdf`);
+  if (isMobile)
+    return (
+      <>
+        <NavActions>
+          <IconButton
+            theme="plain"
+            icon={iconDownload}
+            label="PDF 내려받기"
+            onClick={download}
+          />
+        </NavActions>
+        <PageHeader title={record.title} />
+        <Note>
+          <time dateTime={record.publishedAt}>
+            {formatFullDate(record.publishedAt)}
+          </time>{' '}
+          게시
+        </Note>
+        {navigator.pdfViewerEnabled && (
+          <MobileFrame src={record.file} title={`${record.title} PDF`} />
+        )}
+        {/* 휴대폰 브라우저는 화면 안의 PDF를 첫 쪽만 보여주거나 아예 못 보여준다. */}
+        <Button
+          fullWidth
+          onClick={() => window.open(record.file, '_blank', 'noopener')}
+        >
+          PDF 전체 보기
+        </Button>
+      </>
+    );
   return (
     <>
       <Breadcrumbs
@@ -138,7 +200,7 @@ export function RecordViewerPage() {
                 size="medium"
                 icon={iconDownload}
                 label="PDF 내려받기"
-                onClick={() => saveAs(record.file, `${record.title}.pdf`)}
+                onClick={download}
               />
             </CardHead>
             <iframe src={record.file} title={`${record.title} PDF`} />

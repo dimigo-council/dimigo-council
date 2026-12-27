@@ -6,11 +6,17 @@ import {
   Banner,
   Button,
   Dropdown,
+  Icon,
   Input,
   Timeline,
 } from '../../dimi-ui-kit/index.ts';
-import { iconAssignment } from '../../dimi-ui-kit/icons';
 import {
+  iconArrowForwardIos,
+  iconArticle,
+  iconAssignment,
+} from '../../dimi-ui-kit/icons';
+import {
+  ActionBar,
   Card,
   CardHead,
   CardTitle,
@@ -31,6 +37,7 @@ import { formatShortDate } from '../../lib/date.ts';
 import { numberWithNeun } from '../../lib/korean.ts';
 import { nameOf, numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   getActivity,
   type ActivityScope,
@@ -141,7 +148,14 @@ const publicNote = ({ task, scope }: TaskData, what: string) =>
 type OpenDialog = 'request' | 'sendBack' | 'complete' | null;
 
 /** 지금 할 수 있는 검토 버튼과 그 창 */
-export function ReviewActions({ data, onChanged }: PartProps) {
+export function ReviewActions({
+  data,
+  onChanged,
+  bar = false,
+}: PartProps & {
+  /** 모바일 업무 상세: 화면 아래에 붙은 버튼 줄로 그린다 */
+  bar?: boolean;
+}) {
   const { task } = data;
   const rights = taskRights(task, useSession());
   const [open, setOpen] = useState<OpenDialog>(null);
@@ -159,10 +173,15 @@ export function ReviewActions({ data, onChanged }: PartProps) {
   };
   const dialog = { data, busy, error, submit, onClose: () => setOpen(null) };
 
-  return (
+  const buttons = (
     <>
       {rights.requestReview && (
-        <Button onClick={() => show('request')}>검토 요청</Button>
+        <Button
+          {...(bar && { theme: 'accent', variant: 'primary' })}
+          onClick={() => show('request')}
+        >
+          {bar ? '검토 요청하기' : '검토 요청'}
+        </Button>
       )}
       {rights.sendBack && (
         <Button onClick={() => show('sendBack')}>보완 요청</Button>
@@ -176,6 +195,13 @@ export function ReviewActions({ data, onChanged }: PartProps) {
           완료
         </Button>
       )}
+    </>
+  );
+  const any = rights.requestReview || rights.sendBack || rights.complete;
+
+  return (
+    <>
+      {bar ? any && <ActionBar>{buttons}</ActionBar> : buttons}
       {open === 'request' && <RequestDialog {...dialog} />}
       {open === 'sendBack' && <SendBackDialog {...dialog} />}
       {open === 'complete' && (
@@ -369,11 +395,21 @@ const LogForm = styled.form<{ $columns: string }>`
   display: grid;
   grid-template-columns: ${({ $columns }) => $columns};
   gap: ${({ theme }) => theme.spacing[200]};
-
-  @media (max-width: 600px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
 `;
+
+export function LogTimeline({ task }: { task: TaskDetail }) {
+  return (
+    <Timeline
+      items={task.logs.map((log, index) => ({
+        id: String(log.id),
+        state: index === task.logs.length - 1 ? 'current' : 'done',
+        date: <time dateTime={log.at}>{formatShortDate(log.at)}</time>,
+        badge: log.kind,
+        title: log.text,
+      }))}
+    />
+  );
+}
 
 export function LogSection({ data, onChanged, narrow }: PartProps) {
   const { task } = data;
@@ -381,6 +417,7 @@ export function LogSection({ data, onChanged, narrow }: PartProps) {
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<OpenStatus | null>(null);
   const { busy, error, run } = useAction('기록을 추가하지 못했어요.');
+  const isMobile = useMobile();
   const note = publicNote(data, '기록이');
   const status = picked ?? task.status;
 
@@ -401,21 +438,17 @@ export function LogSection({ data, onChanged, narrow }: PartProps) {
 
   return (
     <Section title="진행 기록" wide narrow={narrow}>
-      <Timeline
-        items={task.logs.map((log, index) => ({
-          id: String(log.id),
-          state: index === task.logs.length - 1 ? 'current' : 'done',
-          date: <time dateTime={log.at}>{formatShortDate(log.at)}</time>,
-          badge: log.kind,
-          title: log.text,
-        }))}
-      />
+      <LogTimeline task={task} />
       <Stack $gap={200}>
         <LogForm
           $columns={
             narrow
               ? 'minmax(0, 1fr)'
-              : `${rights.changeStatus ? '140px ' : ''}minmax(0, 1fr) auto`
+              : isMobile
+                ? rights.changeStatus
+                  ? '120px minmax(0, 1fr)'
+                  : 'minmax(0, 1fr)'
+                : `${rights.changeStatus ? '140px ' : ''}minmax(0, 1fr) auto`
           }
           aria-label="기록 추가"
           onSubmit={(event) => void onSubmit(event)}
@@ -442,11 +475,18 @@ export function LogSection({ data, onChanged, narrow }: PartProps) {
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <Button type="submit" disabled={busy || !text.trim()}>
-            {narrow ? '기록 추가' : '기록'}
+          {isMobile && !narrow && note && (
+            <Note style={{ gridColumn: '1 / -1' }}>{note}</Note>
+          )}
+          <Button
+            type="submit"
+            disabled={busy || !text.trim()}
+            style={isMobile && !narrow ? { gridColumn: '1 / -1' } : undefined}
+          >
+            {narrow || isMobile ? '기록 추가' : '기록'}
           </Button>
         </LogForm>
-        {note && <Note>{note}</Note>}
+        {(narrow || !isMobile) && note && <Note>{note}</Note>}
         {error && (
           <Banner theme="negative" role="alert">
             {error}
@@ -459,13 +499,20 @@ export function LogSection({ data, onChanged, narrow }: PartProps) {
 
 /* ---------- 연결된 항목 ---------- */
 
-export function SiblingSection({ data, narrow }: Omit<PartProps, 'onChanged'>) {
+export function SiblingSection({
+  data,
+  narrow,
+  withSurveys = false,
+}: Omit<PartProps, 'onChanged'> & {
+  /** 활동의 설문까지 한 카드에 보인다 (모바일) */
+  withSurveys?: boolean;
+}) {
   const { task, siblings } = data;
   if (!task.activity) return null;
   const done = siblings.filter((item) => item.status === '완료').length;
   return (
     <Section
-      title={`활동 ${numberOf(task.activity.id)}의 업무`}
+      title={`활동 ${numberOf(task.activity.id)}의 업무${withSurveys ? '와 설문' : ''}`}
       narrow={narrow}
       aside={
         <Note as="span">
@@ -486,6 +533,17 @@ export function SiblingSection({ data, narrow }: Omit<PartProps, 'onChanged'>) {
             }
           />
         ))}
+        {withSurveys &&
+          task.activitySurveys.map((survey) => (
+            <ItemRow
+              key={`survey-${survey.id}`}
+              icon={iconArticle}
+              title={survey.title}
+              text="설문"
+              to={`/work/surveys/${survey.id}/results`}
+              aside={<Icon icon={iconArrowForwardIos} size={16} />}
+            />
+          ))}
       </List>
     </Section>
   );

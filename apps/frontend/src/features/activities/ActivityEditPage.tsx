@@ -8,11 +8,11 @@ import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import { Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
+  A11yTitle,
+  ActionBar,
   Breadcrumbs,
   ButtonLink,
-  Buttons,
   CardTitle,
-  ConfirmDialog,
   DateField,
   FieldRow,
   Select,
@@ -21,12 +21,12 @@ import {
 } from '../../components/ui/index.ts';
 import { today } from '../../lib/date.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { listDepartments, listMembers } from '../members/api.ts';
 import { DepartmentSelect, MemberSelect } from '../members/fields.tsx';
 import {
   activityScopes,
   activityStatuses,
-  deleteActivity,
   getActivity,
   updateActivity,
   type ActivityPlan,
@@ -41,6 +41,7 @@ import {
   staffText,
   stepsText,
 } from './plan.ts';
+import { DeleteActivityDialog, ScopeField } from './parts.tsx';
 import * as S from './styles.ts';
 
 export async function activityEditLoader({ params }: LoaderFunctionArgs) {
@@ -57,9 +58,9 @@ export function ActivityEditPage() {
   const { activity, members, departments } =
     useLoaderData<typeof activityEditLoader>();
   const session = useSession();
+  const isMobile = useMobile();
   const navigate = useNavigate();
   const save = useAction('활동을 저장하지 못했어요.');
-  const remove = useAction('활동을 지우지 못했어요.');
   const [deleting, setDeleting] = useState(false);
   const [tried, setTried] = useState(false);
   const detail = `/work/activities/${activity.id}`;
@@ -114,11 +115,6 @@ export function ActivityEditPage() {
       await navigate(detail);
     });
   };
-  const onDelete = () =>
-    void remove.run(async () => {
-      await deleteActivity(activity.id);
-      await navigate('/work/activities', { replace: true });
-    });
 
   return (
     <>
@@ -132,7 +128,7 @@ export function ActivityEditPage() {
       <PageHeader title="활동 수정" />
       <S.Form onSubmit={onSubmit} noValidate>
         <S.FormCard aria-labelledby="basic-title">
-          <CardTitle id="basic-title">기본 정보</CardTitle>
+          <A11yTitle id="basic-title">기본 정보</A11yTitle>
           <TextField
             label="제목"
             required
@@ -171,20 +167,28 @@ export function ActivityEditPage() {
               value={ownerId}
               onChange={setOwnerId}
             />
-            <Select
-              label="공개 범위"
-              required
-              value={scope}
-              disabled={!activity.canChangeScope}
-              hint={!activity.canChangeScope && '담당자만 바꿀 수 있어요.'}
-              onChange={(event) =>
-                setScope(event.target.value as ActivityScope)
-              }
-            >
-              {activityScopes.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </Select>
+            {isMobile ? (
+              <ScopeField
+                value={scope}
+                disabled={!activity.canChangeScope}
+                onChange={setScope}
+              />
+            ) : (
+              <Select
+                label="공개 범위"
+                required
+                value={scope}
+                disabled={!activity.canChangeScope}
+                hint={!activity.canChangeScope && '담당자만 바꿀 수 있어요.'}
+                onChange={(event) =>
+                  setScope(event.target.value as ActivityScope)
+                }
+              >
+                {activityScopes.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </Select>
+            )}
           </FieldRow>
         </S.FormCard>
 
@@ -241,17 +245,11 @@ export function ActivityEditPage() {
           </Banner>
         )}
         <S.EditButtons>
-          <Button
-            theme="negative"
-            onClick={() => {
-              remove.setError('');
-              setDeleting(true);
-            }}
-          >
+          <Button theme="negative" onClick={() => setDeleting(true)}>
             활동 삭제
           </Button>
-          <Buttons>
-            <ButtonLink to={detail}>취소</ButtonLink>
+          <ActionBar $plain>
+            {!isMobile && <ButtonLink to={detail}>취소</ButtonLink>}
             <Button
               type="submit"
               theme="accent"
@@ -260,22 +258,14 @@ export function ActivityEditPage() {
             >
               저장하기
             </Button>
-          </Buttons>
+          </ActionBar>
         </S.EditButtons>
       </S.Form>
       {deleting && (
-        <ConfirmDialog
-          danger
-          title="활동을 삭제할까요?"
-          confirmLabel="삭제하기"
-          busy={remove.busy}
-          error={remove.error}
-          onConfirm={onDelete}
+        <DeleteActivityDialog
+          id={activity.id}
           onClose={() => setDeleting(false)}
-        >
-          추진 이력도 함께 지워지고 되돌릴 수 없어요. 연결된 업무와 질의는
-          연결만 풀리고 남아요.
-        </ConfirmDialog>
+        />
       )}
     </>
   );

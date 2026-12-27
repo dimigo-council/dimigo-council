@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import styled, { css } from 'styled-components';
+import { mobile } from '../lib/useMobile.ts';
 
 /* 화면 제목 */
 const Root = styled.header`
@@ -8,7 +9,7 @@ const Root = styled.header`
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[400]};
 
-  @media (max-width: 600px) {
+  ${mobile} {
     flex-direction: column;
     align-items: stretch;
   }
@@ -30,12 +31,16 @@ const Title = styled.h1`
   `}
 `;
 
-const Description = styled.p`
-  ${({ theme: t }) => css`
+const Description = styled.p<{ $small: boolean }>`
+  ${({ theme: t, $small }) => css`
     ${t.text.bodyRegular}
     margin: 0;
     color: ${t.colors.core.glyph.secondary};
     text-wrap: pretty;
+
+    ${mobile} {
+      ${$small && t.text.calloutRegular}
+    }
   `}
 `;
 
@@ -47,6 +52,13 @@ const PageHeaderActions = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.spacing[300]};
 
+  ${mobile} {
+    > a,
+    > button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
   /* 인쇄: 설문 결과처럼 본문만 남긴다 */
   @media print {
     display: none;
@@ -58,6 +70,8 @@ export interface PageHeaderProps {
   /** 탭 제목. 없으면 화면 제목과 같다. */
   tabTitle?: string;
   description?: ReactNode;
+  /** 모바일에서 설명을 작게 쓴다 (홈의 인사) */
+  smallDescription?: boolean;
   /** 오른쪽 위 주요 동작 (질의 작성하기, 활동 등록 등) */
   actions?: ReactNode;
 }
@@ -72,6 +86,7 @@ export function PageHeader({
   title,
   tabTitle = title,
   description,
+  smallDescription = false,
   actions,
 }: PageHeaderProps) {
   return (
@@ -79,7 +94,9 @@ export function PageHeader({
       <TabTitle>{tabTitle}</TabTitle>
       <Text>
         <Title>{title}</Title>
-        {description && <Description>{description}</Description>}
+        {description && (
+          <Description $small={smallDescription}>{description}</Description>
+        )}
       </Text>
       {actions && <PageHeaderActions>{actions}</PageHeaderActions>}
     </Root>

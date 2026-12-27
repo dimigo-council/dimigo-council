@@ -1,6 +1,8 @@
 /* 채팅: 채팅방 목록 360 · 대화 · 옆 패널 320, 사이 16 */
 import styled, { css } from 'styled-components';
 import { interactive, resetButton } from '../../dimi-ui-kit/index.ts';
+import { visuallyHidden } from '../../components/ui/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
 
 /** 이보다 좁으면 목록과 대화를 따로 보여준다. */
 export const narrow = '@media (max-width: 960px)';
@@ -27,7 +29,8 @@ export const Layout = styled.div<{ $panel: boolean; $room: boolean }>`
       > :nth-child(${$room ? 1 : 2}) {
         display: none;
       }
-      > :nth-child(3) {
+      /* 옆 패널만. 창(dialog)도 셋째 자식일 수 있다. */
+      > aside {
         position: absolute;
         inset: 0;
         z-index: 2;
@@ -101,6 +104,9 @@ export const RoomRow = styled.li<{ $current: boolean }>`
 
     &:last-child {
       border-bottom: 0;
+    }
+    ${mobile} {
+      padding: ${t.spacing[300]} 0;
     }
   `}
 `;
@@ -225,6 +231,11 @@ export const Messages = styled.div`
     overflow-y: auto;
     /* 앞의 메시지를 불러와도 보던 곳은 직접 지킨다. */
     overflow-anchor: none;
+    overscroll-behavior: contain;
+
+    ${mobile} {
+      padding: ${t.spacing[400]};
+    }
 
     > :first-child {
       margin-top: auto;
@@ -278,6 +289,12 @@ export const MessageRow = styled.article<{ $mine: boolean; $flash: boolean }>`
         opacity: 1;
       }
     }
+    /* 모바일에서는 메시지를 길게 눌러 메뉴를 연다. 버튼은 스크린 리더와 키보드를 위해 남긴다. */
+    ${mobile} {
+      [data-actions]:not(:focus-within) {
+        ${visuallyHidden}
+      }
+    }
   `}
 `;
 
@@ -328,6 +345,10 @@ export const Bubble = styled.div<{ $mine: boolean; $deleted: boolean }>`
     }
     p a {
       color: inherit;
+    }
+    ${mobile} {
+      -webkit-touch-callout: none;
+      user-select: none;
     }
     p b {
       ${t.text.bodyStrong}
@@ -420,6 +441,10 @@ export const Pinned = styled.div`
     padding: ${t.spacing[300]} ${t.spacing[500]} 0;
     overflow-y: auto;
 
+    ${mobile} {
+      padding: ${t.spacing[400]} ${t.spacing[400]} 0;
+    }
+
     > div {
       ${box}
       display: flex;
@@ -452,6 +477,10 @@ export const Composer = styled.form`
     padding: ${t.spacing[300]} ${t.spacing[400]};
     border-top: 1px solid ${t.colors.core.line};
     background: ${t.colors.background.primary};
+
+    ${mobile} {
+      padding-bottom: max(${t.spacing[300]}, env(safe-area-inset-bottom));
+    }
   `}
 `;
 
@@ -556,6 +585,11 @@ export const MenuItems = styled.div`
       padding-top: ${t.spacing[100]};
       border-top: 1px solid ${t.colors.core.line};
     }
+    ${mobile} {
+      &:not(:first-child) {
+        border-top: 0;
+      }
+    }
   `}
 `;
 
@@ -569,6 +603,34 @@ export const MenuButton = styled.button<{ $danger?: boolean }>`
     gap: ${t.spacing[300]};
     padding: ${t.spacing[200]} 0;
     color: ${$danger ? t.colors.core.glyph.negative : t.colors.core.glyph.primary};
+
+    ${mobile} {
+      width: 100%;
+      min-height: 48px;
+    }
+  `}
+`;
+
+/** 모바일 메시지 메뉴 위의 이모지 */
+export const QuickEmoji = styled.div`
+  ${({ theme: t }) => css`
+    display: flex;
+    justify-content: space-between;
+
+    > button {
+      ${interactive(t)}
+      ${resetButton}
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: ${t.radius.circle};
+      background: ${t.colors.components.fill.primary};
+      font-size: 24px;
+    }
+    > [aria-pressed='true'] {
+      background: ${t.colors.core.status.translucent.accent};
+    }
   `}
 `;
 
@@ -591,6 +653,14 @@ export const EmojiGrid = styled.div`
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: ${t.spacing[100]};
+
+    ${mobile} {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+
+      > button {
+        height: 44px;
+      }
+    }
 
     > button {
       ${interactive(t, { radius: 'm' })}
@@ -652,5 +722,68 @@ export const Subtitle = styled.h3`
     ${t.text.calloutStrong}
     margin: 0;
     color: ${t.colors.core.glyph.primary};
+  `}
+`;
+
+/* ---------- 모바일 ---------- */
+
+/** 상단 바 아래를 꽉 채우는 대화 화면. 메시지만 스크롤된다. */
+export const MobileRoom = styled.section<{ $covered: boolean }>`
+  ${({ theme: t, $covered }) => css`
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 66px - env(safe-area-inset-top));
+    margin: -${t.spacing[400]};
+    ${
+      // 크기가 남아 있어야 스크롤 위치와 읽음을 바르게 센다.
+      $covered &&
+      css`
+        position: fixed;
+        inset: 0 0 auto;
+        margin: 0;
+        visibility: hidden;
+      `
+    }
+
+    > header {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: ${t.spacing[300]};
+      padding: 0 ${t.spacing[400]} ${t.spacing[300]};
+      background: ${t.colors.background.primary};
+    }
+    > header > h1 {
+      ${t.text.headlineStrong}
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      color: ${t.colors.core.glyph.primary};
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  `}
+`;
+
+/** 대화 위의 업무 요약 */
+export const TaskSummary = styled.div`
+  flex: none;
+  padding: ${({ theme }) => `${theme.spacing[400]} ${theme.spacing[400]} 0`};
+`;
+
+/** 채팅방 정보의 제목 */
+export const RoomTitle = styled.div`
+  ${({ theme: t }) => css`
+    h1 {
+      ${t.text.titleStrong}
+      margin: 0;
+      color: ${t.colors.core.glyph.primary};
+    }
+    p {
+      ${t.text.bodyRegular}
+      margin: 0;
+      color: ${t.colors.core.glyph.secondary};
+    }
   `}
 `;

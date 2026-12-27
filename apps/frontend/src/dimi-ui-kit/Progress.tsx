@@ -542,6 +542,7 @@ const BreadcrumbRoot = styled.nav`
       display: inline-flex;
       align-items: center;
       gap: ${t.spacing[150]};
+      min-width: 0;
     }
     ${IconSvg} {
       color: ${t.colors.core.glyph.tertiary};
@@ -551,6 +552,9 @@ const BreadcrumbRoot = styled.nav`
 
 const BreadcrumbLink = styled.a`
   ${({ theme: t }) => textButtonStyles(t, { size: 'small' })}
+  /* 긴 이름은 화면 밖으로 나가지 않고 줄을 바꾼다. */
+  min-width: 0;
+  white-space: normal;
 `;
 
 const BreadcrumbCurrent = styled.span`

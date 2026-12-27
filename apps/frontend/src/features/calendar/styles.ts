@@ -1,7 +1,11 @@
 /* 일정 */
 import { Link } from 'react-router';
 import styled, { css } from 'styled-components';
-import { chipStyles, interactive } from '../../dimi-ui-kit/index.ts';
+import {
+  chipStyles,
+  interactive,
+  resetButton,
+} from '../../dimi-ui-kit/index.ts';
 
 /** 한 시간의 높이 */
 export const HOUR_HEIGHT = 56;
@@ -189,5 +193,179 @@ export const Hours = styled.div`
     ${EventLink} {
       position: absolute;
     }
+  `}
+`;
+
+/* ---------- 모바일 ---------- */
+
+export const Scope = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
+/** 달 이름 · 오늘 · 앞뒤 */
+export const MobileHead = styled.div`
+  ${({ theme: t }) => css`
+    display: flex;
+    align-items: center;
+    gap: ${t.spacing[100]};
+    margin-bottom: ${t.spacing[200]};
+
+    > span {
+      display: flex;
+      gap: ${t.spacing[550]};
+      margin-left: auto;
+    }
+    > span > button::before {
+      content: '';
+      position: absolute;
+      inset: -12px;
+    }
+  `}
+`;
+
+export const MiniMonth = styled.div`
+  ${({ theme: t }) => css`
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: ${t.spacing[200]};
+
+    > span {
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
+      text-align: center;
+    }
+  `}
+`;
+
+export const MiniDay = styled.button<{ $outside: boolean }>`
+  ${({ theme: t, $outside }) => css`
+    ${interactive(t, { radius: 'm' })}
+    ${resetButton}
+    ${t.text.calloutRegular}
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: ${t.spacing[100]};
+    height: 48px;
+    padding-top: ${t.spacing[100]};
+    color: ${$outside ? t.colors.core.glyph.quaternary : t.colors.core.glyph.primary};
+
+    b {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: ${t.radius.circle};
+      font-weight: inherit;
+    }
+    &[aria-current] b {
+      box-shadow: inset 0 0 0 1px ${t.colors.core.status.accent};
+    }
+    &[aria-pressed='true'] b {
+      background: ${t.colors.core.status.accent};
+      color: ${t.colors.core.onColor.primary};
+    }
+    i {
+      display: flex;
+      gap: ${t.spacing[50]};
+    }
+    u {
+      width: 6px;
+      height: 6px;
+      border-radius: ${t.radius.circle};
+      background: ${t.colors.core.status.accent};
+    }
+  `}
+`;
+
+export const Events = styled.ul`
+  ${({ theme: t }) => css`
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: ${t.spacing[300]};
+      padding: ${t.spacing[300]} 0;
+      border-bottom: 1px solid ${t.colors.core.line};
+    }
+    > li:last-child {
+      border-bottom: 0;
+    }
+    > li::before {
+      content: '';
+      align-self: stretch;
+      width: 4px;
+      border-radius: ${t.radius.xs};
+      background: ${t.colors.core.status.accent};
+    }
+    > li > div {
+      display: grid;
+      flex: 1;
+      gap: ${t.spacing[50]};
+      min-width: 0;
+    }
+    strong {
+      ${t.text.bodyStrong}
+      color: ${t.colors.core.glyph.primary};
+      overflow-wrap: anywhere;
+    }
+    div > span {
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
+    }
+    svg {
+      color: ${t.colors.core.glyph.secondary};
+    }
+  `}
+`;
+
+export const NoEvent = styled.p`
+  ${({ theme: t }) => css`
+    ${t.text.calloutRegular}
+    margin: 0;
+    padding: ${t.spacing[400]} 0;
+    color: ${t.colors.core.glyph.secondary};
+  `}
+`;
+
+/** 주 보기의 하루: 요일과 날짜, 그날의 일정 */
+export const AgendaDay = styled.div`
+  ${({ theme: t }) => css`
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: ${t.spacing[300]};
+    padding: ${t.spacing[200]} 0;
+
+    > div {
+      ${t.text.footnoteRegular}
+      display: grid;
+      align-content: start;
+      justify-items: center;
+      padding-top: ${t.spacing[200]};
+      color: ${t.colors.core.glyph.secondary};
+    }
+    > div > strong {
+      ${t.text.headlineStrong}
+      color: ${t.colors.core.glyph.primary};
+    }
+    &[aria-current] > div,
+    &[aria-current] > div > strong {
+      color: ${t.colors.core.glyph.accent};
+    }
+  `}
+`;
+
+export const Person = styled.div`
+  ${({ theme: t }) => css`
+    ${t.text.bodyStrong}
+    display: flex;
+    align-items: center;
+    gap: ${t.spacing[300]};
+    color: ${t.colors.core.glyph.primary};
   `}
 `;

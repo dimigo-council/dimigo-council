@@ -3,12 +3,14 @@ import {
   Link,
   redirect,
   useLoaderData,
+  useNavigate,
   useRevalidator,
   type LoaderFunctionArgs,
 } from 'react-router';
 import styled, { css } from 'styled-components';
 import { TabTitle } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
+import { currentSession } from '../../app/session.ts';
 import {
   Badge,
   Banner,
@@ -33,6 +35,7 @@ import {
   iconPerson,
   iconPersonAdd,
   iconShare,
+  iconStylusNote,
 } from '../../dimi-ui-kit/icons';
 import {
   Breadcrumbs,
@@ -47,8 +50,11 @@ import {
   FieldGroup,
   FieldRow,
   FilterChips,
+  InfoList,
   ItemRow,
   List,
+  NavActions,
+  NavMenu,
   Note,
   OptionCard,
   ScopeBadge,
@@ -62,8 +68,10 @@ import {
 import { formatFullDate, formatShortDate, today } from '../../lib/date.ts';
 import { nameOf, numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { FileRow } from '../files/FileRow.tsx';
-import { getInquiry, type Inquiry } from '../inquiries/api.ts';
+import { getInquiry, isDisclosed, type Inquiry } from '../inquiries/api.ts';
+import { listSurveys } from '../surveys/api.ts';
 import { listTasks, type Task } from '../tasks/api.ts';
 import {
   activityScopes,
@@ -80,6 +88,7 @@ import {
   type HistoryKind,
   type InternalContext,
 } from './api.ts';
+import { DeleteActivityDialog } from './parts.tsx';
 import * as S from './styles.ts';
 
 interface DetailData {
@@ -99,11 +108,22 @@ export async function activityLoader({
   const activity = await getActivity(params.activityId ?? '');
   if (activity.scope !== '전체 공개')
     return redirect(`/work/activities/${activity.id}`);
+  const inquiries = await linkedInquiries(activity);
+  const base = { tasks: [], internal: null };
+  if (!currentSession()?.isCouncil) return { activity, inquiries, ...base };
+  // 서버는 학생회에게 공개되지 않은 질의와 시작 전 설문도 준다. 방문자 모드에서는 뺀다.
+  const open = new Set(
+    activity.surveys.length > 0
+      ? (await listSurveys({ mode: 'visitor' })).map(({ id }) => id)
+      : [],
+  );
   return {
-    activity,
-    inquiries: await linkedInquiries(activity),
-    tasks: [],
-    internal: null,
+    activity: {
+      ...activity,
+      surveys: activity.surveys.filter(({ id }) => open.has(id)),
+    },
+    inquiries: inquiries.filter((item) => item.mine || isDisclosed(item)),
+    ...base,
   };
 }
 
@@ -125,6 +145,43 @@ export function ActivityDetailPage() {
     useLoaderData() as DetailData;
   const council = useIsCouncil();
   const base = useBasePath();
+  const isMobile = useMobile();
+
+  const history = <HistoryCard key={activity.id} activity={activity} />;
+  const plan = <PlanCard title={activity.title} plan={activity.plan} />;
+  const scope = council && (
+    <ScopeCard key={activity.scope} activity={activity} />
+  );
+  const surveys = <SurveysCard activity={activity} />;
+  const work = (
+    <>
+      {council && <TasksCard tasks={tasks} />}
+      {internal && <InternalCard internal={internal} />}
+    </>
+  );
+  const linked = (
+    <Card $wide aria-labelledby="inquiries-title">
+      <Stack $gap={300}>
+        <CardTitle id="inquiries-title">연결된 질문과 건의</CardTitle>
+        {inquiries.length > 0 ? (
+          <List>
+            {inquiries.map((inquiry) => (
+              <ItemRow
+                key={inquiry.id}
+                icon={iconForum}
+                title={inquiry.title}
+                text={`#${inquiry.id} · ${inquiry.status}`}
+                to={base(`/inquiries?id=${inquiry.id}`)}
+                aside={<Icon icon={iconArrowForwardIos} size={16} />}
+              />
+            ))}
+          </List>
+        ) : (
+          <EmptyState compact>연결된 질문과 건의가 없어요.</EmptyState>
+        )}
+      </Stack>
+    </Card>
+  );
 
   return (
     <>
@@ -136,39 +193,29 @@ export function ActivityDetailPage() {
         ]}
       />
       <Head activity={activity} inquiries={inquiries} />
-      <TwoColumn $aside="380px">
-        <Stack>
-          <HistoryCard key={activity.id} activity={activity} />
-          {council && <TasksCard tasks={tasks} />}
-          {internal && <InternalCard internal={internal} />}
-          <Card $wide aria-labelledby="inquiries-title">
-            <Stack $gap={300}>
-              <CardTitle id="inquiries-title">연결된 질문과 건의</CardTitle>
-              {inquiries.length > 0 ? (
-                <List>
-                  {inquiries.map((inquiry) => (
-                    <ItemRow
-                      key={inquiry.id}
-                      icon={iconForum}
-                      title={inquiry.title}
-                      text={`#${inquiry.id} · ${inquiry.status}`}
-                      to={base(`/inquiries?id=${inquiry.id}`)}
-                      aside={<Icon icon={iconArrowForwardIos} size={16} />}
-                    />
-                  ))}
-                </List>
-              ) : (
-                <EmptyState compact>연결된 질문과 건의가 없어요.</EmptyState>
-              )}
-            </Stack>
-          </Card>
-        </Stack>
-        <Stack>
-          <PlanCard title={activity.title} plan={activity.plan} />
-          {council && <ScopeCard key={activity.scope} activity={activity} />}
-          <SurveysCard activity={activity} />
-        </Stack>
-      </TwoColumn>
+      {isMobile ? (
+        <>
+          {history}
+          {work}
+          {scope}
+          {plan}
+          {linked}
+          {surveys}
+        </>
+      ) : (
+        <TwoColumn $aside="380px">
+          <Stack>
+            {history}
+            {work}
+            {linked}
+          </Stack>
+          <Stack>
+            {plan}
+            {scope}
+            {surveys}
+          </Stack>
+        </TwoColumn>
+      )}
     </>
   );
 }
@@ -178,6 +225,9 @@ function Head({
   inquiries,
 }: Pick<DetailData, 'activity' | 'inquiries'>) {
   const council = useIsCouncil();
+  const isMobile = useMobile();
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
   const toast = useToast();
   const meta: [KitIcon, ReactNode][] = [
     [iconGroups, `담당 ${activity.department?.name ?? '부서 없음'}`],
@@ -223,29 +273,89 @@ function Head({
         </S.Badges>
         <h1>{activity.title}</h1>
         {activity.description && <p>{activity.description}</p>}
-        <S.Meta>
-          {meta.map(([icon, text], index) => (
-            <li key={index}>
-              <Icon icon={icon} size={16} />
-              {text}
-            </li>
-          ))}
-        </S.Meta>
+        {isMobile && (
+          <InfoList
+            items={[
+              [
+                '담당',
+                [activity.department?.name, activity.owner?.name]
+                  .filter(Boolean)
+                  .join(' · ') || '없음',
+              ],
+              ['등록일', formatFullDate(activity.registeredAt)],
+              [
+                '연결 질의',
+                inquiries
+                  .map(
+                    ({ id, likes }) =>
+                      `#${id}${likes > 0 ? ` · 공감 ${likes}` : ''}`,
+                  )
+                  .join(', '),
+              ],
+            ]}
+          />
+        )}
+        {!isMobile && (
+          <S.Meta>
+            {meta.map(([icon, text], index) => (
+              <li key={index}>
+                <Icon icon={icon} size={16} />
+                {text}
+              </li>
+            ))}
+          </S.Meta>
+        )}
       </S.HeadMain>
+      {isMobile && council && (
+        <NavMenu
+          title="활동"
+          items={[
+            {
+              icon: iconStylusNote,
+              label: '활동 수정',
+              onClick: () =>
+                void navigate(`/work/activities/${activity.id}/edit`),
+            },
+            {
+              icon: iconDelete,
+              label: '활동 삭제',
+              danger: true,
+              onClick: () => setDeleting(true),
+            },
+          ]}
+        />
+      )}
+      <NavActions>
+        <IconButton
+          theme="plain"
+          icon={iconShare}
+          label="공유"
+          onClick={() => void onShare()}
+        />
+      </NavActions>
+      {deleting && (
+        <DeleteActivityDialog
+          id={activity.id}
+          onClose={() => setDeleting(false)}
+        />
+      )}
       <Actions>
-        {council && (
+        {council && !isMobile && (
           <ButtonLink to={`/work/activities/${activity.id}/edit`}>
             수정
           </ButtonLink>
         )}
-        <Button leadingIcon={iconShare} onClick={() => void onShare()}>
+        <Button
+          leadingIcon={isMobile ? undefined : iconShare}
+          onClick={() => void onShare()}
+        >
           공유
         </Button>
         {council && activity.status !== '완료' && (
           <ButtonLink
             theme="accent"
             variant="primary"
-            leadingIcon={iconPersonAdd}
+            leadingIcon={isMobile ? undefined : iconPersonAdd}
             to={`/work/tasks/new?activity=${activity.id}`}
           >
             업무 배정
@@ -256,10 +366,10 @@ function Head({
   );
 }
 
-const Actions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing[300]};
+const Actions = styled(S.HeadButtons)`
+  @media (min-width: 601px) {
+    gap: ${({ theme }) => theme.spacing[300]};
+  }
 `;
 
 /* ---------- 추진 이력 ---------- */
@@ -579,9 +689,10 @@ function PlanCard({
   title: string;
   plan: ActivityPlan | null;
 }) {
+  const isMobile = useMobile();
   const rows: [string, ReactNode][] = plan
     ? [
-        ['활동명', title],
+        ['활동명', !isMobile && title],
         ['기간', plan.period],
         [
           '진행 방법',
@@ -614,7 +725,8 @@ function PlanCard({
           <CardTitle id="plan-title">활동 계획서</CardTitle>
           {plan && (
             <Note as="span">
-              작성 {plan.author}
+              {!isMobile && '작성 '}
+              {plan.author}
               {plan.writtenAt && ` · ${formatShortDate(plan.writtenAt)}`}
             </Note>
           )}
@@ -644,6 +756,8 @@ const scopeDescription: Record<ActivityScope, string> = {
 /** 공개 범위 변경 (AGD-U1) */
 function ScopeCard({ activity }: { activity: ActivityDetail }) {
   const revalidator = useRevalidator();
+  const isMobile = useMobile();
+  const note = <Note as="span">담당자만 바꿀 수 있어요.</Note>;
   const { busy, error, run } = useAction('공개 범위를 바꾸지 못했어요.');
   const onChange = (scope: ActivityScope) =>
     void run(async () => {
@@ -655,7 +769,7 @@ function ScopeCard({ activity }: { activity: ActivityDetail }) {
       <Stack $gap={400}>
         <CardHead>
           <CardTitle id="scope-title">공개 범위</CardTitle>
-          {activity.owner && <Note as="span">담당자만 바꿀 수 있어요.</Note>}
+          {activity.owner && !isMobile && note}
         </CardHead>
         <Stack $gap={300} role="radiogroup" aria-labelledby="scope-title">
           {activityScopes.map((scope) => (
@@ -670,6 +784,7 @@ function ScopeCard({ activity }: { activity: ActivityDetail }) {
             />
           ))}
         </Stack>
+        {activity.owner && isMobile && note}
         {error && (
           <Banner theme="negative" role="alert">
             {error}
@@ -682,6 +797,9 @@ function ScopeCard({ activity }: { activity: ActivityDetail }) {
 
 function SurveysCard({ activity }: { activity: ActivityDetail }) {
   const council = useIsCouncil();
+  const isMobile = useMobile();
+  const pathOf = (id: number) =>
+    council ? `/work/surveys/${id}/results` : `/surveys/${id}`;
   return (
     <Card aria-labelledby="surveys-title">
       <Stack $gap={300}>
@@ -696,19 +814,20 @@ function SurveysCard({ activity }: { activity: ActivityDetail }) {
                 text={
                   survey.closesAt && `${formatShortDate(survey.closesAt)} 마감`
                 }
-                asideAction
+                to={isMobile ? pathOf(survey.id) : undefined}
+                asideAction={!isMobile}
                 aside={
-                  <TextButtonLink
-                    size="small"
-                    to={
-                      council
-                        ? `/work/surveys/${survey.id}/results`
-                        : `/surveys/${survey.id}`
-                    }
-                    aria-label={`${survey.title} 바로가기`}
-                  >
-                    바로가기
-                  </TextButtonLink>
+                  isMobile ? (
+                    <Icon icon={iconArrowForwardIos} size={16} />
+                  ) : (
+                    <TextButtonLink
+                      size="small"
+                      to={pathOf(survey.id)}
+                      aria-label={`${survey.title} 바로가기`}
+                    >
+                      바로가기
+                    </TextButtonLink>
+                  )
                 }
               />
             ))}

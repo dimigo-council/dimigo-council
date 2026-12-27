@@ -1,12 +1,20 @@
 import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
-import { PageHeader } from '../../app/PageHeader.tsx';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
+import * as A from '../activities/styles.ts';
 import {
   Badge,
   Button,
   Chip,
+  Icon,
+  IconButton,
   SegmentedControl,
 } from '../../dimi-ui-kit/index.ts';
-import { iconCampaign } from '../../dimi-ui-kit/icons';
+import {
+  iconArrowForwardIos,
+  iconCampaign,
+  iconKeyboardArrowLeft,
+  iconKeyboardArrowRight,
+} from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   Card,
@@ -15,12 +23,16 @@ import {
   InfoList,
   ItemRow,
   List,
+  NavPage,
+  PersonAvatar,
+  RowLink,
   Stack,
   statusTone,
 } from '../../components/ui/index.ts';
 import {
   addDays,
   formatEventTime,
+  formatLongDate,
   formatMonth,
   formatTimeRange,
   hourOf,
@@ -31,6 +43,7 @@ import {
   weekdayOf,
 } from '../../lib/date.ts';
 import { nameOf, numberOf } from '../../lib/types.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { useQueryParams } from '../../lib/useParams.ts';
 import { getActivity, type ActivityDetail } from '../activities/api.ts';
 import {
@@ -139,6 +152,130 @@ export function CalendarPage() {
             ? ''
             : `${Number(last.slice(5, 7))}월 `
         }${Number(last.slice(8))}일`;
+  const isMobile = useMobile();
+  const closeEvent = () => setParams({ event: null, date });
+
+  if (isMobile && detail)
+    return (
+      <MobileEvent event={detail} activity={activity} onBack={closeEvent} />
+    );
+  if (isMobile) {
+    const views = (
+      <SegmentedControl<View>
+        label="달력 보기"
+        value={view}
+        onChange={(next) =>
+          setParams({ view: next === 'month' ? null : next, date })
+        }
+        items={[
+          { value: 'month', label: '월' },
+          { value: 'week', label: '주' },
+        ]}
+      />
+    );
+    const head = (
+      <S.MobileHead>
+        <CardTitle aria-live="polite">
+          {view === 'month' ? title : title.replace(/^\d+년 /, '')}
+        </CardTitle>
+        <Button size="small" onClick={() => setParams({ date: today() })}>
+          오늘
+        </Button>
+        <span>
+          <IconButton
+            theme="plain"
+            icon={iconKeyboardArrowLeft}
+            label="이전"
+            onClick={() => move(-1)}
+          />
+          <IconButton
+            theme="plain"
+            icon={iconKeyboardArrowRight}
+            label="다음"
+            onClick={() => move(1)}
+          />
+        </span>
+      </S.MobileHead>
+    );
+    const picked = itemsOn(items, date);
+    return (
+      <>
+        <PageHeader title="일정" />
+        {views}
+        <S.Scope>
+          <S.FixedChip>내 일정</S.FixedChip>
+          <Chip
+            selected={department}
+            onClick={() => setParams({ department: department ? null : '' })}
+          >
+            부서
+          </Chip>
+          <Chip
+            selected={council}
+            onClick={() => setParams({ council: council ? null : '' })}
+          >
+            학생회 전체
+          </Chip>
+        </S.Scope>
+        {view === 'month' ? (
+          <>
+            <Card aria-label={title}>
+              {head}
+              <S.MiniMonth>
+                {days.slice(0, 7).map((day) => (
+                  <span key={day}>{weekdayName(day)}</span>
+                ))}
+                {days.map((day) => {
+                  const count = itemsOn(items, day).length;
+                  return (
+                    <S.MiniDay
+                      key={day}
+                      type="button"
+                      $outside={!day.startsWith(date.slice(0, 7))}
+                      aria-pressed={day === date}
+                      aria-current={day === today() ? 'date' : undefined}
+                      aria-label={`${formatLongDate(day)}${count > 0 ? `, 일정 ${count}개` : ''}`}
+                      onClick={() => setParams({ date: day })}
+                    >
+                      <b>{Number(day.slice(8))}</b>
+                      <i aria-hidden="true">
+                        {Array.from({ length: Math.min(3, count) }, (_, n) => (
+                          <u key={n} />
+                        ))}
+                      </i>
+                    </S.MiniDay>
+                  );
+                })}
+              </S.MiniMonth>
+            </Card>
+            <Card aria-labelledby="day-title">
+              <CardTitle id="day-title">
+                {formatLongDate(date).replace(/^\d+년 /, '')}{' '}
+                {weekdayName(date)}요일
+              </CardTitle>
+              <MobileEvents items={picked} pathOf={pathOf} />
+            </Card>
+          </>
+        ) : (
+          <Card aria-label={title}>
+            {head}
+            {days.map((day) => (
+              <S.AgendaDay
+                key={day}
+                aria-current={day === today() ? 'date' : undefined}
+              >
+                <div>
+                  {weekdayName(day)}
+                  <strong>{Number(day.slice(8))}</strong>
+                </div>
+                <MobileEvents items={itemsOn(items, day)} pathOf={pathOf} />
+              </S.AgendaDay>
+            ))}
+          </Card>
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -202,11 +339,7 @@ export function CalendarPage() {
         </Stack>
       </Card>
       {detail && (
-        <EventDialog
-          event={detail}
-          activity={activity}
-          onClose={() => setParams({ event: null, date })}
-        />
+        <EventDialog event={detail} activity={activity} onClose={closeEvent} />
       )}
     </>
   );
@@ -272,8 +405,8 @@ function placeItems(items: CalendarItem[], day: string) {
   const placed = itemsOn(items, day)
     .filter(isTimed)
     .map((item) => {
-      const start = hour(item.startsAt);
-      // 짧은 일정도 제목을 읽을 수 있게 30분만큼은 차지한다.
+      // 짧은 일정도 제목을 읽을 수 있게 30분만큼은 차지한다. 자정을 넘기지는 않는다.
+      const start = Math.min(hour(item.startsAt), 23.5);
       const end = Math.max(hour(item.endsAt), start + 0.5);
       return { item, start, end, lane: 0, lanes: 1 };
     })
@@ -361,6 +494,127 @@ function WeekView({ items, days, pathOf }: ViewProps) {
   );
 }
 
+const typeName = { task: '업무', survey: '설문', event: '' };
+
+/** 모바일의 하루 일정 */
+function MobileEvents({ items, pathOf }: Pick<ViewProps, 'items' | 'pathOf'>) {
+  if (items.length === 0) return <S.NoEvent>일정이 없어요</S.NoEvent>;
+  return (
+    <S.Events>
+      {items.map((item) => (
+        <li key={keyOf(item)}>
+          <div>
+            <strong>
+              <RowLink to={pathOf(item)}>{itemLabel(item)}</RowLink>
+            </strong>
+            <span>
+              {[
+                isTimed(item)
+                  ? formatTimeRange(item.startsAt, item.endsAt)
+                  : '종일',
+                typeName[item.target.type],
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+          <Icon icon={iconArrowForwardIos} size={16} />
+        </li>
+      ))}
+    </S.Events>
+  );
+}
+
+const locationOf = (location: string | null) =>
+  location && /^https?:\/\/\S+$/i.test(location) ? (
+    <a href={location} target="_blank" rel="noreferrer">
+      {location}
+    </a>
+  ) : (
+    location
+  );
+
+/** 모바일의 일정 상세 (CAL-R2) */
+function MobileEvent({
+  event,
+  activity,
+  onBack,
+}: {
+  event: CalendarEvent;
+  activity: ActivityDetail | null;
+  onBack: () => void;
+}) {
+  const { departments, members } = event;
+  return (
+    <>
+      <NavPage onBack={onBack} />
+      <TabTitle>{event.title}</TabTitle>
+      <A.HeadCard as="header">
+        <A.HeadMain>
+          <h1>{event.title}</h1>
+          <p>{formatEventTime(event)}</p>
+          <InfoList
+            items={[
+              ['장소', locationOf(event.location)],
+              [
+                '참여자',
+                event.forEveryone
+                  ? '학생회 전체'
+                  : [
+                      departments.map(({ name }) => name).join(', '),
+                      members.length > 0 && `${members.length}명`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+              ],
+              ['설명', event.description],
+            ]}
+          />
+        </A.HeadMain>
+      </A.HeadCard>
+      {activity && (
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>연결된 활동</CardTitle>
+            <List>
+              <ItemRow
+                icon={iconCampaign}
+                title={activity.title}
+                text={[numberOf(activity.id), activity.department?.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+                to={`/work/activities/${activity.id}`}
+                aside={
+                  <Badge theme={statusTone.activity[activity.status]}>
+                    {activity.status}
+                  </Badge>
+                }
+              />
+            </List>
+          </Stack>
+        </Card>
+      )}
+      {members.length > 0 && (
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>참여자</CardTitle>
+            {members.map((member) => (
+              <S.Person key={member.id}>
+                <PersonAvatar
+                  size="medium"
+                  name={nameOf(member)}
+                  aria-hidden="true"
+                />
+                {nameOf(member)}
+              </S.Person>
+            ))}
+          </Stack>
+        </Card>
+      )}
+    </>
+  );
+}
+
 /** 일정 상세 (CAL-R2) */
 function EventDialog({
   event,
@@ -371,7 +625,6 @@ function EventDialog({
   activity: ActivityDetail | null;
   onClose: () => void;
 }) {
-  const { location } = event;
   const people = event.members.map((member) => nameOf(member)).join(', ');
   const participants = event.forEveryone
     ? '학생회 전체'
@@ -397,16 +650,7 @@ function EventDialog({
     >
       <InfoList
         items={[
-          [
-            '장소',
-            location && /^https?:\/\/\S+$/i.test(location) ? (
-              <a href={location} target="_blank" rel="noreferrer">
-                {location}
-              </a>
-            ) : (
-              location
-            ),
-          ],
+          ['장소', locationOf(event.location)],
           ['참여자', participants],
           ['설명', event.description],
         ]}

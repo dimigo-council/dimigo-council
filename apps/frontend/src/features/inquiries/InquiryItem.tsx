@@ -8,14 +8,20 @@ import {
 } from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
+  Card,
+  CardTitle,
+  Like,
+  ListRow,
   Note,
   PersonAvatar,
   RowLink,
+  Stack,
   ScopeBadge,
   statusTone,
 } from '../../components/ui/index.ts';
 import { formatShortDate } from '../../lib/date.ts';
 import { isDisclosed, type Inquiry, type InquiryStatus } from './api.ts';
+import * as A from '../activities/styles.ts';
 import * as S from './styles.ts';
 
 export function StatusBadge({ status }: { status: InquiryStatus }) {
@@ -156,5 +162,145 @@ export function InquiryItem({
       </S.Row>
       {open && <S.Detail>{children}</S.Detail>}
     </S.Item>
+  );
+}
+
+/* ---------- 모바일 ---------- */
+
+/** 모바일 목록의 한 줄. 공개된 질의에는 공감이 붙는다. */
+export function MobileInquiryRow({
+  inquiry,
+  to,
+  onLike,
+}: {
+  inquiry: Inquiry;
+  to: string;
+  /** 없으면 수만 보여준다 (학생회) */
+  onLike?: () => void;
+}) {
+  const { anonymous, department, status, mine } = inquiry;
+  const text = [
+    `#${inquiry.id}`,
+    onLike && mine ? `내 질의${anonymous ? ' (익명)' : ''}` : authorOf(inquiry),
+    department?.name ?? (onLike && status === '접수' && '담당자 배정 대기'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <ListRow
+      title={inquiry.title}
+      to={to}
+      badges={
+        <>
+          <StatusBadge status={status} />
+          <ScopeBadge scope={inquiry.scope} />
+        </>
+      }
+      date={
+        <time dateTime={inquiry.submittedAt}>
+          {formatShortDate(inquiry.submittedAt)}
+        </time>
+      }
+      meta={
+        <S.MobileMeta>
+          {text}
+          {isDisclosed(inquiry) && (
+            <Like
+              count={inquiry.likes}
+              liked={inquiry.liked}
+              subject={inquiry.title}
+              onToggle={onLike}
+            />
+          )}
+        </S.MobileMeta>
+      }
+    />
+  );
+}
+
+function Message({
+  avatar,
+  from,
+  at,
+  children,
+}: {
+  avatar: ReactNode;
+  from: string;
+  at: string;
+  children: string;
+}) {
+  return (
+    <S.Message>
+      {avatar}
+      <div>
+        <span>
+          {from} · {formatShortDate(at)}
+        </span>
+        <p>{children}</p>
+      </div>
+    </S.Message>
+  );
+}
+
+/** 모바일 질의 상세의 앞부분: 질의, 답변, 반려 사유 */
+export function MobileThread({ inquiry }: { inquiry: Inquiry }) {
+  const { answer, rejectReason, department, statusDates } = inquiry;
+  const school = <Avatar type="classroom" size="medium" aria-hidden="true" />;
+  return (
+    <>
+      <A.HeadCard as="header">
+        <A.HeadMain>
+          <A.Badges>
+            <StatusBadge status={inquiry.status} />
+            <ScopeBadge scope={inquiry.scope} />#{inquiry.id}
+          </A.Badges>
+          <h1>{inquiry.title}</h1>
+          <Stepper aria-label="처리 단계" items={stepsOf(inquiry)} />
+          <Message
+            avatar={
+              <PersonAvatar
+                size="medium"
+                name={inquiry.author ?? '익명'}
+                aria-hidden="true"
+              />
+            }
+            from={[authorOf(inquiry), inquiry.authorClass]
+              .filter(Boolean)
+              .join(' · ')}
+            at={inquiry.submittedAt}
+          >
+            {inquiry.body}
+          </Message>
+        </A.HeadMain>
+      </A.HeadCard>
+      {answer && (
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>답변</CardTitle>
+            <Message
+              avatar={school}
+              from={answer.department?.name ?? '학생회'}
+              at={answer.at}
+            >
+              {answer.body}
+            </Message>
+          </Stack>
+        </Card>
+      )}
+      {rejectReason && (
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>반려 사유</CardTitle>
+            <Message
+              avatar={school}
+              from={department?.name ?? '학생회'}
+              at={statusDates.반려 ?? inquiry.submittedAt}
+            >
+              {rejectReason}
+            </Message>
+          </Stack>
+        </Card>
+      )}
+    </>
   );
 }

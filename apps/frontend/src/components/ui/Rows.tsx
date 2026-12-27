@@ -2,17 +2,32 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import styled, { css } from 'styled-components';
-import { Icon, IconSvg, type KitIcon } from '../../dimi-ui-kit/index.ts';
+import {
+  Icon,
+  IconSvg,
+  resetButton,
+  type KitIcon,
+} from '../../dimi-ui-kit/index.ts';
 import { iconArrowForwardIos } from '../../dimi-ui-kit/icons';
+import { mobile } from '../../lib/useMobile.ts';
 
 export const List = styled.ul`
   margin: 0;
   padding: 0;
   list-style: none;
+
+  ${mobile} {
+    /* 줄마다 위아래 12가 있다. 카드 제목과는 16, 카드 가장자리와도 16이 되게 당긴다. */
+    * + & {
+      margin-top: -8px;
+    }
+    section > &:only-child {
+      margin-block: -12px;
+    }
+  }
 `;
 
-/** 행 전체를 덮는 제목 링크. 행은 position: relative여야 한다. */
-export const RowLink = styled(Link)`
+const rowLinkStyles = css`
   ${({ theme: t }) => css`
     color: inherit;
     text-decoration: none;
@@ -35,6 +50,22 @@ export const RowLink = styled(Link)`
   `}
 `;
 
+/** 행 전체를 덮는 제목 링크. 행은 position: relative여야 한다. */
+export const RowLink = styled(Link)`
+  ${rowLinkStyles}
+`;
+/** 밖으로 나가는 링크 */
+export const RowAnchor = styled.a`
+  ${rowLinkStyles}
+`;
+
+/** 행 전체를 덮는 버튼 */
+export const RowButton = styled.button.attrs({ type: 'button' })`
+  ${resetButton}
+  ${rowLinkStyles}
+  cursor: pointer;
+`;
+
 /* ---------- ListRow: 활동·질의·기록 목록 (Figma ListRow) ---------- */
 
 const ListRowRoot = styled.li`
@@ -49,8 +80,16 @@ const ListRowRoot = styled.li`
     &:last-child {
       border-bottom: 0;
     }
-    @media (max-width: 600px) {
-      padding-inline: 0;
+    /* 모바일: 배지와 날짜 / 제목 / 설명 */
+    ${mobile} {
+      display: grid;
+      grid-template:
+        'badges date' auto
+        'title title' auto
+        'meta meta' auto / minmax(0, 1fr) auto;
+      gap: ${t.spacing[100]} ${t.spacing[200]};
+      padding: ${t.spacing[300]} 0;
+      border-bottom-color: ${t.colors.core.line};
     }
   `}
 `;
@@ -60,6 +99,21 @@ const ListRowMain = styled.div`
   flex: 1;
   gap: ${({ theme }) => theme.spacing[50]};
   min-width: 0;
+
+  ${mobile} {
+    display: contents;
+  }
+`;
+
+const ListRowBadges = styled.span`
+  display: contents;
+
+  ${mobile} {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: badges;
+    gap: ${({ theme }) => theme.spacing[100]};
+  }
 `;
 
 const ListRowTitle = styled.h3`
@@ -71,6 +125,17 @@ const ListRowTitle = styled.h3`
     gap: ${t.spacing[100]} ${t.spacing[200]};
     margin: 0;
     color: ${t.colors.core.glyph.primary};
+
+    ${mobile} {
+      display: contents;
+
+      > a {
+        grid-area: title;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
   `}
 `;
 
@@ -79,6 +144,10 @@ const ListRowText = styled.p`
     ${t.text.footnoteRegular}
     margin: 0;
     color: ${t.colors.core.glyph.secondary};
+
+    ${mobile} {
+      grid-area: meta;
+    }
   `}
 `;
 
@@ -91,6 +160,13 @@ const ListRowAside = styled(ListRowText).attrs({ as: 'div' })`
 
     > ${IconSvg} {
       color: ${t.colors.core.glyph.quaternary};
+    }
+    ${mobile} {
+      grid-area: date;
+
+      > ${IconSvg} {
+        display: none;
+      }
     }
   `}
 `;
@@ -121,7 +197,7 @@ export function ListRow({
       <ListRowMain>
         <ListRowTitle as={`h${headingLevel}`}>
           <RowLink to={to}>{title}</RowLink>
-          {badges}
+          <ListRowBadges>{badges}</ListRowBadges>
         </ListRowTitle>
         {meta && <ListRowText>{meta}</ListRowText>}
       </ListRowMain>
@@ -187,6 +263,8 @@ const ItemRowAside = styled.div<{ $above: boolean }>`
 
 export interface ItemRowProps {
   icon?: KitIcon;
+  /** 아이콘 대신 앞에 두는 것 (프로필 사진) */
+  lead?: ReactNode;
   title: ReactNode;
   text?: ReactNode;
   /** 있으면 행 전체가 링크다 */
@@ -198,6 +276,7 @@ export interface ItemRowProps {
 
 export function ItemRow({
   icon,
+  lead,
   title,
   text,
   to,
@@ -206,7 +285,7 @@ export function ItemRow({
 }: ItemRowProps) {
   return (
     <ItemRowRoot>
-      {icon && <Icon icon={icon} size={24} />}
+      {icon ? <Icon icon={icon} size={24} /> : lead}
       <ItemRowText>
         <span>{to ? <RowLink to={to}>{title}</RowLink> : title}</span>
         {text && <span>{text}</span>}

@@ -75,6 +75,15 @@ const shared = {
     const m = await records();
     return { Component: m.RecordViewerPage, loader: m.recordLoader };
   },
+  // 모바일에서만 메뉴로 여는 화면. 넓은 화면에서는 헤더가 같은 일을 한다.
+  more: async () => {
+    const m = await import('../pages/MenuPage.tsx');
+    return { Component: m.MenuPage };
+  },
+  notifications: async () => {
+    const m = await import('../features/notifications/NotificationsPage.tsx');
+    return { Component: m.NotificationsPage };
+  },
   'settings/notifications': async () => {
     const m =
       await import('../features/notifications/NotificationSettingsPage.tsx');

@@ -10,6 +10,7 @@ import { useBasePath } from '../../app/mode.ts';
 import { currentSession } from '../../app/session.ts';
 import { Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
+  ActionBar,
   Breadcrumbs,
   Card,
   CardTitle,
@@ -18,7 +19,7 @@ import {
 } from '../../components/ui/index.ts';
 import { formatShortDate } from '../../lib/date.ts';
 import { useAction } from '../../lib/useAction.ts';
-import * as A from '../activities/styles.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   getSurvey,
   isAnswered,
@@ -91,6 +92,7 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
   const navigate = useNavigate();
   const base = useBasePath();
   const toast = useToast();
+  const isMobile = useMobile();
   const { busy, error, run } = useAction('응답을 제출하지 못했어요.');
   const [answers, setAnswers] = useState<Answers>({});
   const [page, setPage] = useState(0);
@@ -138,7 +140,7 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
       <>
         {breadcrumbs}
         <PageHeader
-          title="답변 확인"
+          title={isMobile ? '답변을 확인해 주세요' : '답변 확인'}
           description="제출한 뒤에는 고치거나 취소할 수 없어요."
         />
         <Card>
@@ -163,7 +165,7 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
           </S.Review>
         </Card>
         {errorBanner}
-        <A.FormButtons>
+        <ActionBar>
           <Button onClick={onPrevious}>이전</Button>
           <Button
             // '답변 확인' 버튼과 다른 버튼이다. key가 없으면 포커스가 옮겨 와 Enter를 두 번 누를 때 바로 제출된다.
@@ -175,15 +177,40 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
           >
             제출하기
           </Button>
-        </A.FormButtons>
+        </ActionBar>
       </>
     );
 
   const last = page === pageCount - 1;
+  const cards = shown.map((question, index) => (
+    <QuestionCard
+      key={question.id}
+      question={question}
+      number={page * PER_PAGE + index + 1}
+      total={questions.length}
+      value={answers[question.id]}
+      disabled={blocked !== null}
+      error={tried && missing(question) ? '이 문항에 답해 주세요.' : undefined}
+      onChange={(value) =>
+        setAnswers((current) => ({ ...current, [question.id]: value }))
+      }
+    />
+  ));
   return (
     <>
       {breadcrumbs}
-      <PageHeader title="설문 참여" tabTitle={survey.title} />
+      {isMobile ? (
+        <S.QuestionTitle>
+          <PageHeader title={survey.title} />
+          <Note>
+            {questions.length}문항
+            {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
+          </Note>
+          {page === 0 && survey.intro && <Note>{survey.intro}</Note>}
+        </S.QuestionTitle>
+      ) : (
+        <PageHeader title="설문 참여" tabTitle={survey.title} />
+      )}
       {blocked ? (
         <Banner theme="warning" title={blocked.title}>
           {blocked.text}
@@ -195,39 +222,28 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
           </Banner>
         )
       )}
-      <S.Sheet aria-labelledby="survey-title">
-        <Note>
-          {survey.status} · {questions.length}문항
-          {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
-        </Note>
-        <CardTitle id="survey-title">{survey.title}</CardTitle>
-        {survey.intro && <Note>{survey.intro}</Note>}
-        {shown.map((question, index) => (
-          <QuestionCard
-            key={question.id}
-            question={question}
-            number={page * PER_PAGE + index + 1}
-            total={questions.length}
-            value={answers[question.id]}
-            disabled={blocked !== null}
-            error={
-              tried && missing(question) ? '이 문항에 답해 주세요.' : undefined
-            }
-            onChange={(value) =>
-              setAnswers((current) => ({ ...current, [question.id]: value }))
-            }
-          />
-        ))}
-      </S.Sheet>
-      <A.FormButtons>
+      {isMobile ? (
+        cards.map((card) => <Card key={card.key}>{card}</Card>)
+      ) : (
+        <S.Sheet aria-labelledby="survey-title">
+          <Note>
+            {survey.status} · {questions.length}문항
+            {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
+          </Note>
+          <CardTitle id="survey-title">{survey.title}</CardTitle>
+          {survey.intro && <Note>{survey.intro}</Note>}
+          {cards}
+        </S.Sheet>
+      )}
+      <ActionBar>
         <Button onClick={onPrevious}>이전</Button>
         {!(blocked && last) && (
           <Button theme="accent" variant="primary" onClick={onNext}>
             {last ? '답변 확인' : '다음'}
           </Button>
         )}
-      </A.FormButtons>
-      {!blocked && (
+      </ActionBar>
+      {!blocked && !isMobile && (
         <Note>
           {questions.length}문항을 모두 완료한 뒤 답변을 확인하고 제출할 수
           있어요.

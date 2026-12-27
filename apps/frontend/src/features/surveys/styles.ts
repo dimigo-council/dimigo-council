@@ -2,6 +2,7 @@
 import styled, { css } from 'styled-components';
 import { ButtonRoot } from '../../dimi-ui-kit/index.ts';
 import { Card } from '../../components/ui/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
 
 /* ---------- 목록 ---------- */
 
@@ -13,6 +14,10 @@ export const Grid = styled.ul`
   margin: 0;
   padding: 0;
   list-style: none;
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 export const SurveyBody = styled.div`
@@ -32,6 +37,13 @@ export const SurveyBody = styled.div`
       flex: 1;
       margin: 0;
       color: ${t.colors.core.glyph.secondary};
+    }
+    ${mobile} {
+      gap: ${t.spacing[300]};
+
+      > h3 + p {
+        margin-top: -8px;
+      }
     }
   `}
 `;
@@ -65,6 +77,13 @@ export const InquiryCta = styled(Card).attrs({ $wide: true })`
       margin: 0;
       color: ${t.colors.core.glyph.secondary};
     }
+    ${mobile} {
+      gap: ${t.spacing[300]};
+
+      > a {
+        width: 100%;
+      }
+    }
   `}
 `;
 
@@ -73,13 +92,30 @@ export const InquiryCta = styled(Card).attrs({ $wide: true })`
 /** 문항 카드: 줄 사이 20 */
 export const Sheet = styled(Card).attrs({ $wide: true })`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing[500]};
+`;
+
+/** 모바일의 문항 번호 1 / 4 */
+export const QuestionNumber = styled.span`
+  ${({ theme }) => theme.text.footnoteStrong}
+  color: ${({ theme }) => theme.colors.core.glyph.accent};
+`;
+
+/** 모바일 결과의 문항: 제목과 막대 */
+export const MobileBars = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[400]};
 `;
 
 export const Question = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing[500]};
   min-width: 0;
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[200]};
+  }
 `;
 
 export const QuestionTitle = styled.div`
@@ -167,6 +203,11 @@ export const Between = styled.div`
   `}
 `;
 
+export const ChipRow = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
 export const GradePicker = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing[200]};
@@ -211,6 +252,15 @@ export const Stats = styled.dl`
       ${t.text.headlineStrong}
       margin: 0;
       color: ${t.colors.core.glyph.primary};
+    }
+    ${mobile} {
+      gap: ${t.spacing[200]};
+
+      > div {
+        gap: 0;
+        padding: ${t.spacing[300]};
+        border-radius: ${t.radius.m};
+      }
     }
   `}
 `;

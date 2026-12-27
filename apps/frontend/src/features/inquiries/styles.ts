@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import styled, { css } from 'styled-components';
 import { IconSvg, textButtonStyles } from '../../dimi-ui-kit/index.ts';
 import { Card } from '../../components/ui/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
 
 /** 질의 목록 카드: 안쪽 28 */
 export const ListCard = styled(Card)`
@@ -130,6 +131,52 @@ export const Bubble = styled.div<{ $tinted: boolean }>`
   `}
 `;
 
+/** 모바일 목록의 번호·작성자·부서와 공감 */
+export const MobileMeta = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
+/** 모바일 상세의 글: 테두리 없이 아바타 옆에 쓴다 */
+export const Message = styled.div`
+  ${({ theme: t }) => css`
+    display: flex;
+    gap: ${t.spacing[300]};
+
+    > div {
+      display: grid;
+      flex: 1;
+      align-content: start;
+      gap: ${t.spacing[50]};
+      min-width: 0;
+    }
+    > div > span {
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
+    }
+    p {
+      ${t.text.calloutRegular}
+      margin: 0;
+      color: ${t.colors.core.glyph.primary};
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+  `}
+`;
+
+/** 모바일의 글자 + 토글 한 줄 */
+export const ToggleRow = styled.label`
+  ${({ theme: t }) => css`
+    ${t.text.calloutStrong}
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: ${t.colors.core.glyph.primary};
+  `}
+`;
+
 export const Foot = styled.div`
   ${({ theme: t }) => css`
     display: flex;
@@ -150,7 +197,11 @@ export const ActivityLink = styled(Link)`
 /** 오른쪽 카드: 새 질의 작성, 질의 처리. 안쪽 28, 묶음 사이 24 */
 export const SideCard = styled(ListCard)`
   gap: ${({ theme }) => theme.spacing[550]};
-  scroll-margin-top: 96px;
+  scroll-margin-top: 112px;
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[500]};
+  }
 `;
 
 export const Divider = styled.hr`

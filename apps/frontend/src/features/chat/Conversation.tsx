@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import { Banner, Icon } from '../../dimi-ui-kit/index.ts';
 import { iconPinFill } from '../../dimi-ui-kit/icons';
@@ -64,6 +65,7 @@ export function Conversation({
   rooms,
   target,
   onTarget,
+  top,
 }: {
   roomId: number;
   members: RoomMember[];
@@ -71,6 +73,8 @@ export function Conversation({
   /** 찾아갈 메시지 (알림, 검색, 고정, 답글) */
   target: number | null;
   onTarget: (id: number | null) => void;
+  /** 메시지 위에 두는 업무 요약 (모바일) */
+  top?: ReactNode;
 }) {
   const session = useSession();
   const toast = useToast();
@@ -210,6 +214,12 @@ export function Conversation({
       case 'edit':
         setComposing({ mode: action, message });
         break;
+      case 'copy':
+        navigator.clipboard.writeText(message.text).then(
+          () => toast('메시지를 복사했어요.'),
+          () => toast('메시지를 복사하지 못했어요.'),
+        );
+        break;
       case 'forward':
         setForwarding(message);
         break;
@@ -254,6 +264,7 @@ export function Conversation({
 
   return (
     <>
+      {top}
       {pinned.length > 0 && (
         <S.Pinned aria-label="고정된 메시지">
           {pinned.map((message) => (

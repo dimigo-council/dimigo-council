@@ -6,16 +6,18 @@ import {
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
-import { Banner, Button } from '../../dimi-ui-kit/index.ts';
+import { Banner, Button, SegmentedControl } from '../../dimi-ui-kit/index.ts';
 import {
+  A11yTitle,
+  ActionBar,
   Breadcrumbs,
   ButtonLink,
-  CardTitle,
   FieldGroup,
   FilterChips,
 } from '../../components/ui/index.ts';
 import { addDays, today } from '../../lib/date.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import * as S from '../activities/styles.ts';
 import { DepartmentSelect, MemberSelect } from '../members/fields.tsx';
 import {
@@ -27,6 +29,7 @@ import {
 import {
   ActivityField,
   checkTask,
+  cleanTask,
   DescriptionField,
   loadTaskOptions,
   ScheduleFields,
@@ -42,11 +45,14 @@ export async function taskNewLoader({ request }: LoaderFunctionArgs) {
   return { ...options, activityId: picked?.id ?? null };
 }
 
+const statusItems = openStatuses.map((value) => ({ value, label: value }));
+
 /** 업무 추가 (TSK-C1) */
 export function TaskNewPage() {
   const { activities, members, departments, activityId } =
     useLoaderData<typeof taskNewLoader>();
   const session = useSession();
+  const isMobile = useMobile();
   const navigate = useNavigate();
   const { busy, error, run } = useAction('업무를 추가하지 못했어요.');
   const [tried, setTried] = useState(false);
@@ -75,7 +81,7 @@ export function TaskNewPage() {
     setTried(true);
     if (Object.keys(problems).length > 0) return;
     void run(async () => {
-      const { id } = await createTask({ ...input, status });
+      const { id } = await createTask({ ...cleanTask(input), status });
       await navigate(`/work/tasks/${id}`);
     });
   };
@@ -89,14 +95,14 @@ export function TaskNewPage() {
       <S.Form onSubmit={onSubmit} noValidate>
         <S.FormGrid>
           <S.FormCard aria-labelledby="task-info">
-            <CardTitle id="task-info">업무 정보</CardTitle>
+            <A11yTitle id="task-info">업무 정보</A11yTitle>
             <TitleField {...fields} />
             <DescriptionField {...fields} />
             <TagField {...fields} />
             <ActivityField {...fields} activities={activities} />
           </S.FormCard>
           <S.FormCard aria-labelledby="task-schedule">
-            <CardTitle id="task-schedule">담당 및 일정</CardTitle>
+            <A11yTitle id="task-schedule">담당 및 일정</A11yTitle>
             <DepartmentSelect
               departments={departments}
               value={input.departmentId}
@@ -120,14 +126,23 @@ export function TaskNewPage() {
             />
             <ScheduleFields {...fields} />
             <FieldGroup label="상태">
-              {() => (
-                <FilterChips
-                  aria-label="상태"
-                  value={status}
-                  onChange={setStatus}
-                  items={openStatuses.map((value) => ({ value, label: value }))}
-                />
-              )}
+              {() =>
+                isMobile ? (
+                  <SegmentedControl
+                    label="상태"
+                    value={status}
+                    onChange={setStatus}
+                    items={statusItems}
+                  />
+                ) : (
+                  <FilterChips
+                    aria-label="상태"
+                    value={status}
+                    onChange={setStatus}
+                    items={statusItems}
+                  />
+                )
+              }
             </FieldGroup>
           </S.FormCard>
         </S.FormGrid>
@@ -136,17 +151,17 @@ export function TaskNewPage() {
             {error}
           </Banner>
         )}
-        <S.FormButtons>
-          <ButtonLink to="/work/tasks">취소</ButtonLink>
+        <ActionBar>
+          {!isMobile && <ButtonLink to="/work/tasks">취소</ButtonLink>}
           <Button
             type="submit"
             theme="accent"
             variant="primary"
             disabled={busy}
           >
-            업무 저장
+            {isMobile ? '업무 추가' : '업무 저장'}
           </Button>
-        </S.FormButtons>
+        </ActionBar>
       </S.Form>
     </>
   );

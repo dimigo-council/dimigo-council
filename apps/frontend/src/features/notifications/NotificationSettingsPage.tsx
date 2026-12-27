@@ -14,6 +14,7 @@ import {
 } from '../../dimi-ui-kit/icons';
 import { Card, ItemRow, List } from '../../components/ui/index.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { mobile } from '../../lib/useMobile.ts';
 import {
   getPreferences,
   setPreference,
@@ -30,15 +31,23 @@ const Column = styled.div`
     gap: ${t.spacing[550]};
     align-self: center;
     width: min(100%, 800px);
+
+    ${mobile} {
+      gap: ${t.spacing[400]};
+    }
   `}
 `;
 
 const Settings = styled(Card)`
   padding-block: ${({ theme }) => theme.spacing[200]};
+
+  ${mobile} {
+    padding-block: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 /** 화면에 보이는 순서와 설명 (5.10 알림을 보내는 때) */
-const features: [NotificationFeature, KitIcon, string][] = [
+export const features: [NotificationFeature, KitIcon, string][] = [
   ['업무', iconAssignment, '검토 요청, 검토 결과, 마감 하루 전'],
   ['활동', iconCampaign, '활동 담당자 지정'],
   ['질문과 건의', iconForum, '새 질의, 담당 부서 지정, 내 질의의 답변'],

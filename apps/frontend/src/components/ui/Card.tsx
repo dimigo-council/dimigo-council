@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import styled, { css } from 'styled-components';
+import { visuallyHidden } from './VisuallyHidden.ts';
+import { mobile } from '../../lib/useMobile.ts';
 import { Badge, Icon, textButtonStyles } from '../../dimi-ui-kit/index.ts';
 import {
   iconArrowForwardIos,
@@ -40,6 +42,13 @@ export const CardTitle = styled.h2`
     margin: 0;
     color: ${t.colors.core.glyph.primary};
   `}
+`;
+
+/** 모바일에서는 화면 제목이 대신해서 보이지 않는 카드 제목 (작성 화면) */
+export const A11yTitle = styled(CardTitle)`
+  ${mobile} {
+    ${visuallyHidden}
+  }
 `;
 
 /** 작은 보조 글: 카드 제목 오른쪽(3개 진행 중), 입력칸 아래 안내 등 */
@@ -92,14 +101,23 @@ export const TwoColumn = styled.div<{ $aside?: string }>`
     @media (max-width: 960px) {
       grid-template-columns: minmax(0, 1fr);
     }
+    ${mobile} {
+      gap: ${t.spacing[400]};
+    }
   `}
 `;
 
 /** 세로로 쌓기. 기본 간격은 화면 카드 사이와 같은 24. */
 export const Stack = styled.div<{ $gap?: 200 | 300 | 400 | 500 | 550 }>`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme, $gap = 550 }) => theme.spacing[$gap]};
   min-width: 0;
+
+  /* 모바일에서는 카드 사이도, 카드 안의 묶음 사이도 16이다. */
+  ${mobile} {
+    ${({ theme, $gap = 550 }) => $gap > 400 && `gap: ${theme.spacing[400]};`}
+  }
 `;
 
 /** 나란히 놓인 입력칸. 좁으면 한 줄에 하나씩. */
@@ -122,4 +140,44 @@ export const Buttons = styled.div<{ $end?: boolean }>`
   align-items: center;
   justify-content: ${({ $end }) => ($end ? 'flex-end' : 'flex-start')};
   gap: ${({ theme }) => theme.spacing[200]};
+  min-width: 0;
+  max-width: 100%;
 `;
+
+const DraftRoot = styled(Card)`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[300]};
+
+  > div {
+    display: grid;
+    flex: 1;
+    gap: ${({ theme }) => theme.spacing[50]};
+    min-width: 0;
+  }
+  strong {
+    ${({ theme }) => theme.text.bodyStrong}
+    color: ${({ theme }) => theme.colors.core.glyph.primary};
+  }
+`;
+
+/** 모바일 목록 위의 임시 저장 안내. 넓은 화면에서는 헤더의 불러오기 버튼이 대신한다. */
+export function DraftCard({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text: ReactNode;
+  action: ReactNode;
+}) {
+  return (
+    <DraftRoot>
+      <div>
+        <strong>{title}</strong>
+        <Note>{text}</Note>
+      </div>
+      {action}
+    </DraftRoot>
+  );
+}

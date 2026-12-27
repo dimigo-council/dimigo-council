@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Link,
   Navigate,
@@ -9,12 +9,22 @@ import {
   useNavigation,
 } from 'react-router';
 import styled, { css } from 'styled-components';
-import { ButtonLink, ToastProvider } from '../components/ui/index.ts';
+import {
+  ButtonLink,
+  NavContext,
+  ToastProvider,
+} from '../components/ui/index.ts';
 import { Icon, interactive, textButtonStyles } from '../dimi-ui-kit/index.ts';
 import { iconSearch } from '../dimi-ui-kit/icons';
 import { NotificationBell } from '../features/notifications/NotificationBell.tsx';
 import { useRealtime } from '../lib/realtime.ts';
+import { mobile, useMobile } from '../lib/useMobile.ts';
 import { BrandLogo } from './BrandMark.tsx';
+import {
+  BottomTabBar,
+  isTabScreen,
+  MobileNavigationBar,
+} from './MobileShell.tsx';
 import { savedMode, saveMode, type Mode } from './mode.ts';
 import { ProfileMenu } from './ProfileMenu.tsx';
 import { useOptionalSession, useSession } from './session.ts';
@@ -52,12 +62,17 @@ const narrow = '@media (max-width: 860px)';
 /** 로고·메뉴·동작이 한 줄에 들어가지 않으면 메뉴를 다음 줄로 내린다. */
 const gnbWrap = '@media (max-width: 1180px)';
 
-const Shell = styled.div`
+const Shell = styled.div<{ $plain: boolean }>`
   ${koreanWrap}
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   background: ${({ theme }) => theme.colors.background.secondary};
+
+  ${mobile} {
+    ${({ theme, $plain }) =>
+      $plain && `background: ${theme.colors.background.primary};`}
+  }
 `;
 
 const Gnb = styled.header`
@@ -70,6 +85,10 @@ const Gnb = styled.header`
 
     @media print {
       display: none;
+    }
+    ${mobile} {
+      padding-top: env(safe-area-inset-top);
+      border-bottom: 0;
     }
   `}
 `;
@@ -219,6 +238,23 @@ const Main = styled.main`
   ${narrow} {
     padding-block: ${({ theme }) => `${theme.spacing[600]} ${theme.spacing[850]}`};
   }
+  /* Figma 모바일 Body: 안쪽 16, 자식 사이 16. 아래에 떠 있는 것이 마지막 내용을 가리지 않게 비운다. */
+  ${mobile} {
+    box-sizing: border-box;
+    width: 100%;
+    gap: ${({ theme }) => theme.spacing[400]};
+    padding: ${({ theme }) => theme.spacing[400]};
+
+    &:has([data-floating]) {
+      padding-bottom: ${({ theme }) => theme.spacing[1000]};
+    }
+    &:has([data-action-bar]) {
+      padding-bottom: calc(97px + env(safe-area-inset-bottom));
+    }
+    &:has([data-action-bar='column']) {
+      padding-bottom: calc(161px + env(safe-area-inset-bottom));
+    }
+  }
 `;
 
 /** 상단 메뉴 + 본문 + 푸터 */
@@ -234,6 +270,18 @@ function Layout({ mode, signedIn }: { mode: Mode; signedIn: boolean }) {
   // 좁은 화면에서는 메뉴가 옆으로 밀려 있어, 현재 메뉴가 보이게 옮긴다.
   const navRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  const isMobile = useMobile();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [back, setBackState] = useState<{ go: () => void } | null>(null);
+  const nav = useMemo(
+    () => ({
+      slot,
+      setBack: (go: (() => void) | null) => setBackState(go && { go }),
+    }),
+    [slot],
+  );
+  const landing = pathname === '/landing';
+  const plain = /^\/(login|signup|google|terms|privacy)/.test(pathname);
   useEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -243,57 +291,74 @@ function Layout({ mode, signedIn }: { mode: Mode; signedIn: boolean }) {
     nav.scrollLeft += item.left + item.width / 2 - box.left - box.width / 2;
   }, [pathname]);
 
-  return (
+  const page = (
     <ToastProvider>
-      <Shell>
+      <Shell $plain={plain}>
         <SkipLink href="#main">본문으로 건너뛰기</SkipLink>
-        <Gnb>
-          <GnbInner>
-            <Brand to={home}>
-              <BrandLogo label="한국디지털미디어고등학교 학생자치회 홈" />
-            </Brand>
-            <GnbNav ref={navRef} aria-label="주요 메뉴">
-              {(council ? councilNav : visitorNav).map((item) => (
-                <GnbLink key={item.to} to={item.to} end={item.end}>
-                  {item.label}
-                </GnbLink>
-              ))}
-            </GnbNav>
-            <GnbActions>
-              {signedIn ? (
-                <>
-                  <GnbIcons>
-                    <SearchLink
-                      to={council ? '/work/search' : '/search'}
-                      aria-label="검색"
-                    >
-                      <Icon icon={iconSearch} size={24} />
-                    </SearchLink>
-                    <NotificationBell mode={mode} />
-                  </GnbIcons>
-                  <GnbSeparator aria-hidden="true" />
-                  <ProfileMenu mode={mode} />
-                </>
-              ) : (
-                <>
-                  <ButtonLink to="/login">로그인</ButtonLink>
-                  <ButtonLink theme="accent" variant="primary" to="/signup">
-                    회원가입
-                  </ButtonLink>
-                </>
-              )}
-            </GnbActions>
-          </GnbInner>
-          {loading && (
-            <LoadingBar role="progressbar" aria-label="불러오는 중" />
-          )}
-        </Gnb>
+        {!(isMobile && landing) && (
+          <Gnb>
+            {isMobile ? (
+              <MobileNavigationBar
+                mode={mode}
+                signedIn={signedIn}
+                onBack={back && back.go}
+                setSlot={setSlot}
+              />
+            ) : (
+              <GnbInner>
+                <Brand to={home}>
+                  <BrandLogo label="한국디지털미디어고등학교 학생자치회 홈" />
+                </Brand>
+                <GnbNav ref={navRef} aria-label="주요 메뉴">
+                  {(council ? councilNav : visitorNav).map((item) => (
+                    <GnbLink key={item.to} to={item.to} end={item.end}>
+                      {item.label}
+                    </GnbLink>
+                  ))}
+                </GnbNav>
+                <GnbActions>
+                  {signedIn ? (
+                    <>
+                      <GnbIcons>
+                        <SearchLink
+                          to={council ? '/work/search' : '/search'}
+                          aria-label="검색"
+                        >
+                          <Icon icon={iconSearch} size={24} />
+                        </SearchLink>
+                        <NotificationBell mode={mode} />
+                      </GnbIcons>
+                      <GnbSeparator aria-hidden="true" />
+                      <ProfileMenu mode={mode} />
+                    </>
+                  ) : (
+                    <>
+                      <ButtonLink to="/login">로그인</ButtonLink>
+                      <ButtonLink theme="accent" variant="primary" to="/signup">
+                        회원가입
+                      </ButtonLink>
+                    </>
+                  )}
+                </GnbActions>
+              </GnbInner>
+            )}
+            {loading && (
+              <LoadingBar role="progressbar" aria-label="불러오는 중" />
+            )}
+          </Gnb>
+        )}
 
         <Main id="main" tabIndex={-1} aria-busy={loading}>
           <Outlet />
         </Main>
 
-        <SiteFooter />
+        {isMobile ? (
+          signedIn &&
+          !back &&
+          isTabScreen(pathname, mode) && <BottomTabBar mode={mode} />
+        ) : (
+          <SiteFooter />
+        )}
       </Shell>
       {/* 주소로 바로 연 화면은 키가 모두 'default'라서, 다른 화면의 위치를 쓰지 않게 주소로 나눈다. */}
       <ScrollRestoration
@@ -301,6 +366,7 @@ function Layout({ mode, signedIn }: { mode: Mode; signedIn: boolean }) {
       />
     </ToastProvider>
   );
+  return <NavContext.Provider value={nav}>{page}</NavContext.Provider>;
 }
 
 /** 로그인하지 않아도 볼 수 있는 화면. 로그인했으면 쓰던 모드의 메뉴를 보여준다. */

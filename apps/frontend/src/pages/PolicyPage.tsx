@@ -1,4 +1,5 @@
 import styled, { css } from 'styled-components';
+import { mobile } from '../lib/useMobile.ts';
 import { privacy, terms, type PolicyDocument } from './policyContent.ts';
 
 /* Figma 공통 / 약관: 가운데 800 문서, 안쪽 40, 조 사이 32, 조 제목과 문단 12, 문단 사이 8 */
@@ -20,8 +21,10 @@ const Document = styled.article`
       margin: 0;
       color: ${t.colors.core.glyph.primary};
     }
-    @media (max-width: 600px) {
-      padding: ${t.spacing[550]};
+    /* 모바일에서는 흰 화면이 그대로 문서다. */
+    ${mobile} {
+      padding: ${t.spacing[200]} 0;
+      border: 0;
     }
   `}
 `;

@@ -1,9 +1,12 @@
 import {
   Fragment,
   useEffect,
+  useRef,
   useState,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
+  type TouchEvent,
 } from 'react';
 import { Chip, Icon, IconButton } from '../../dimi-ui-kit/index.ts';
 import { iconDownload, iconDraft, iconMore } from '../../dimi-ui-kit/icons';
@@ -11,6 +14,7 @@ import { PersonAvatar, useToast } from '../../components/ui/index.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { formatTime } from '../../lib/date.ts';
 import { nameOf } from '../../lib/types.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import type { AttachedFile } from '../activities/api.ts';
 import {
   downloadFile,
@@ -180,6 +184,44 @@ export interface MessageItemProps {
   onJump: (id: number) => void;
 }
 
+/** 길게 누르면 메뉴를 연다. 손을 뗄 때 따라오는 누르기는 막는다. */
+function useLongPress(onPress: ((anchor: DOMRect) => void) | null) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const start = useRef({ x: 0, y: 0 });
+  const pressed = useRef(false);
+  const cancel = () => clearTimeout(timer.current);
+  useEffect(() => cancel, []);
+  if (!onPress) return {};
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      const element = event.currentTarget;
+      pressed.current = false;
+      start.current = { x: event.clientX, y: event.clientY };
+      cancel();
+      timer.current = setTimeout(() => {
+        pressed.current = true;
+        onPress(element.getBoundingClientRect());
+      }, 450);
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const { x, y } = start.current;
+      if (Math.hypot(event.clientX - x, event.clientY - y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (event: MouseEvent) => event.preventDefault(),
+    onTouchEnd: (event: TouchEvent) => {
+      if (pressed.current) event.preventDefault();
+    },
+    onClickCapture: (event: MouseEvent) => {
+      if (!pressed.current) return;
+      pressed.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
+}
+
 export function MessageItem({
   message,
   mine,
@@ -191,6 +233,10 @@ export function MessageItem({
 }: MessageItemProps) {
   const { author, replyTo, deleted, attachments, reactions } = message;
   const name = nameOf(author, '알 수 없음');
+  const isMobile = useMobile();
+  const press = useLongPress(
+    isMobile && !deleted ? (anchor) => onMenu(message, anchor) : null,
+  );
   const link = deleted ? null : linkPattern().exec(message.text)?.[0];
   return (
     <S.MessageRow
@@ -209,7 +255,7 @@ export function MessageItem({
         {!mine && !continued && <small>{name}</small>}
         {message.forwarded && !deleted && <small>전달된 메시지</small>}
         <S.BubbleRow $mine={mine}>
-          <S.Bubble $mine={mine} $deleted={deleted}>
+          <S.Bubble $mine={mine} $deleted={deleted} {...press}>
             {replyTo && (
               <S.Reply type="button" onClick={() => onJump(replyTo.id)}>
                 <strong>{nameOf(replyTo.author, '알 수 없음')}에게 답글</strong>

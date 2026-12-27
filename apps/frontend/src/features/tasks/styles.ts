@@ -1,5 +1,6 @@
 /* 업무 보드 */
 import styled, { css } from 'styled-components';
+import { mobile } from '../../lib/useMobile.ts';
 import type { TaskStatus } from './api.ts';
 
 export const Toolbar = styled.div`
@@ -74,6 +75,10 @@ export const Cards = styled.ul`
   margin: 0;
   padding: 0;
   list-style: none;
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 export const TaskCard = styled.li<{ $done: boolean }>`
@@ -87,6 +92,10 @@ export const TaskCard = styled.li<{ $done: boolean }>`
     overflow: hidden;
     background: ${t.colors.background.primary};
     ${$done && 'opacity: 0.6;'}
+
+    ${mobile} {
+      gap: ${t.spacing[200]};
+    }
 
     > h3 {
       ${t.text.bodyStrong}
@@ -109,6 +118,29 @@ export const CardFoot = styled.div<{ $due: boolean }>`
     > span {
       margin-left: auto;
     }
+  `}
+`;
+
+/** 모바일 카드의 윗줄과 담당자 */
+export const CardHead = styled.div<{ $due: boolean }>`
+  ${({ theme: t, $due }) => css`
+    ${t.text.footnoteRegular}
+    display: flex;
+    align-items: center;
+    color: ${$due ? t.colors.core.glyph.accent : t.colors.core.glyph.secondary};
+
+    > time {
+      margin-left: auto;
+    }
+  `}
+`;
+export const CardPerson = styled.div`
+  ${({ theme: t }) => css`
+    ${t.text.footnoteRegular}
+    display: flex;
+    align-items: center;
+    gap: ${t.spacing[200]};
+    color: ${t.colors.core.glyph.secondary};
   `}
 `;
 

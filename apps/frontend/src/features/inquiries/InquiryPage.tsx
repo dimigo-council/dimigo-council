@@ -8,7 +8,7 @@ import {
   useRevalidator,
   type LoaderFunctionArgs,
 } from 'react-router';
-import { PageHeader } from '../../app/PageHeader.tsx';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
 import { currentSession } from '../../app/session.ts';
 import {
   Banner,
@@ -17,9 +17,15 @@ import {
   Icon,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
-import { iconAdd, iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
+  iconAdd,
+  iconArrowForwardIos,
+  iconCampaign,
+} from '../../dimi-ui-kit/icons';
+import {
+  ActionBar,
   ButtonLink,
+  Card,
   CardHead,
   CardTitle,
   Checkbox,
@@ -28,14 +34,20 @@ import {
   EmptyState,
   FieldGroup,
   FilterChips,
+  FloatingButton,
+  ItemRow,
   Like,
   List,
+  NavPage,
   Note,
+  Stack,
   TextArea,
   TextField,
   TwoColumn,
 } from '../../components/ui/index.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
+import { numberOf } from '../../lib/types.ts';
 import { useQueryOption, useQueryParams } from '../../lib/useParams.ts';
 import {
   createInquiry,
@@ -48,9 +60,15 @@ import {
   type Inquiry,
   type InquiryScope,
 } from './api.ts';
-import { InquiryItem, InquiryThread } from './InquiryItem.tsx';
+import * as A from '../activities/styles.ts';
+import {
+  InquiryItem,
+  InquiryThread,
+  MobileInquiryRow,
+  MobileThread,
+} from './InquiryItem.tsx';
 import * as S from './styles.ts';
-import { useSelectedInquiry } from './useSelected.ts';
+import { useInquiryBack, useSelectedInquiry } from './useSelected.ts';
 
 /** 공개된 질의와 내 질의. 학생회는 방문자에게 안 보이는 질의의 링크를 열면 학생회 모드로 간다. */
 export async function inquiryListLoader({ request }: LoaderFunctionArgs) {
@@ -83,6 +101,80 @@ export function InquiryPage() {
       ((filter === '전체' || inquiry.status === filter) &&
         (!mine || inquiry.mine)),
   );
+
+  const emptyList = (
+    <EmptyState>
+      {filter !== '전체'
+        ? `${filter} 상태인 질의가 없어요.`
+        : mine
+          ? '아직 보낸 질의가 없어요.'
+          : '아직 공개된 질의가 없어요.'}
+    </EmptyState>
+  );
+  const isMobile = useMobile();
+  const revalidator = useRevalidator();
+  const like = useAction('공감하지 못했어요.');
+  const back = useInquiryBack(linkTo(null));
+  if (isMobile && composing) return <ComposeCard />;
+  if (isMobile && selected)
+    return (
+      <>
+        <NavPage onBack={back} />
+        <TabTitle>{selected.title}</TabTitle>
+        <MobileInquiryDetail key={selected.id} inquiry={selected} />
+      </>
+    );
+  if (isMobile)
+    return (
+      <>
+        <PageHeader title="질문과 건의" />
+        <FloatingButton label="질의 작성하기" to="/inquiries/new" />
+        <S.ToggleRow as="div">
+          내 질의만 보기
+          <Control
+            type="toggle"
+            label="내 질의만 보기"
+            checked={mine}
+            onChange={(on) => setParams({ mine: on ? '' : null })}
+          />
+        </S.ToggleRow>
+        <FilterChips
+          aria-label="처리 상태"
+          value={filter}
+          onChange={setFilter}
+          items={filters.map((value) => ({ value, label: value }))}
+        />
+        {missing && (
+          <Banner theme="warning">볼 수 없거나 없는 질의예요.</Banner>
+        )}
+        {like.error && (
+          <Banner theme="negative" role="alert">
+            {like.error}
+          </Banner>
+        )}
+        <Card>
+          {visible.length > 0 ? (
+            <List>
+              {visible.map((inquiry) => (
+                <MobileInquiryRow
+                  key={inquiry.id}
+                  inquiry={inquiry}
+                  to={linkTo(inquiry.id)}
+                  onLike={() =>
+                    void like.run(async () => {
+                      await toggleLike(inquiry.id);
+                      await revalidator.revalidate();
+                    })
+                  }
+                />
+              ))}
+            </List>
+          ) : (
+            emptyList
+          )}
+        </Card>
+      </>
+    );
 
   const list = (
     <S.ListCard aria-labelledby="list-title">
@@ -121,13 +213,7 @@ export function InquiryPage() {
           })}
         </List>
       ) : (
-        <EmptyState>
-          {filter !== '전체'
-            ? `${filter} 상태인 질의가 없어요.`
-            : mine
-              ? '아직 보낸 질의가 없어요.'
-              : '아직 공개된 질의가 없어요.'}
-        </EmptyState>
+        emptyList
       )}
     </S.ListCard>
   );
@@ -154,6 +240,44 @@ export function InquiryPage() {
         </TwoColumn>
       ) : (
         list
+      )}
+    </>
+  );
+}
+
+/** 모바일의 질의 상세 */
+function MobileInquiryDetail({ inquiry }: { inquiry: Inquiry }) {
+  const [changingScope, setChangingScope] = useState(false);
+  const { activity } = inquiry;
+  return (
+    <>
+      <MobileThread inquiry={inquiry} />
+      {activity && (
+        <Card>
+          <Stack $gap={300}>
+            <CardTitle>연결된 활동</CardTitle>
+            <List>
+              <ItemRow
+                icon={iconCampaign}
+                title={activity.title}
+                text={numberOf(activity.id)}
+                to={`/activities/${activity.id}`}
+                aside={<Icon icon={iconArrowForwardIos} size={16} />}
+              />
+            </List>
+          </Stack>
+        </Card>
+      )}
+      {inquiry.mine && (
+        <Button fullWidth onClick={() => setChangingScope(true)}>
+          공개 범위 변경
+        </Button>
+      )}
+      {changingScope && (
+        <ScopeDialog
+          inquiry={inquiry}
+          onClose={() => setChangingScope(false)}
+        />
       )}
     </>
   );
@@ -312,6 +436,7 @@ function AnonymousField({
 /** 새 질의 작성 (SGT-C1) */
 function ComposeCard() {
   const navigate = useNavigate();
+  const isMobile = useMobile();
   const { busy, error, run } = useAction('질의를 제출하지 못했어요.');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -335,18 +460,12 @@ function ComposeCard() {
     });
   };
 
-  return (
-    <S.SideCard
-      as="form"
-      onSubmit={onSubmit}
-      noValidate
-      aria-labelledby="compose-title"
-    >
-      <CardTitle id="compose-title">새 질의 작성</CardTitle>
+  const content = (
+    <>
       <TextField
         label="제목"
         required
-        autoFocus
+        autoFocus={!isMobile}
         maxLength={60}
         value={title}
         error={tried && !title.trim() ? '제목을 적어 주세요.' : ''}
@@ -370,6 +489,10 @@ function ComposeCard() {
         }
         onChange={(event) => setBody(event.target.value)}
       />
+    </>
+  );
+  const visibility = (
+    <>
       <FieldGroup
         label="공개 범위"
         hint={
@@ -394,21 +517,47 @@ function ComposeCard() {
           onChange={setAnonymous}
         />
       )}
-      {error && (
-        <Banner theme="negative" role="alert">
-          {error}
-        </Banner>
-      )}
-      <Button
-        type="submit"
-        size="large"
-        theme="accent"
-        variant="primary"
-        fullWidth
-        disabled={busy}
-      >
-        질의 제출하기
-      </Button>
+    </>
+  );
+  const errorBanner = error && (
+    <Banner theme="negative" role="alert">
+      {error}
+    </Banner>
+  );
+  const submit = (
+    <Button
+      type="submit"
+      size="large"
+      theme="accent"
+      variant="primary"
+      fullWidth={!isMobile}
+      disabled={busy}
+    >
+      질의 제출하기
+    </Button>
+  );
+  if (isMobile)
+    return (
+      <A.Form onSubmit={onSubmit} noValidate aria-label="새 질의 작성">
+        <PageHeader title="새 질의 작성" />
+        <S.SideCard>{content}</S.SideCard>
+        <S.SideCard>{visibility}</S.SideCard>
+        {errorBanner}
+        <ActionBar>{submit}</ActionBar>
+      </A.Form>
+    );
+  return (
+    <S.SideCard
+      as="form"
+      onSubmit={onSubmit}
+      noValidate
+      aria-labelledby="compose-title"
+    >
+      <CardTitle id="compose-title">새 질의 작성</CardTitle>
+      {content}
+      {visibility}
+      {errorBanner}
+      {submit}
     </S.SideCard>
   );
 }

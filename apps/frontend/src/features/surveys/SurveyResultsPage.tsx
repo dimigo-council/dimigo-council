@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import {
+  redirect,
   useLoaderData,
   useRevalidator,
   type LoaderFunctionArgs,
 } from 'react-router';
-import { PageHeader } from '../../app/PageHeader.tsx';
+import styled from 'styled-components';
+import { PageHeader, TabTitle } from '../../app/PageHeader.tsx';
 import {
+  Badge,
   Banner,
   Button,
+  ProgressBar,
   SegmentedControl,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
 import {
+  ActionBar,
   Breadcrumbs,
   ButtonLink,
   Buttons,
@@ -20,11 +25,13 @@ import {
   EmptyState,
   FilterChips,
   Note,
+  statusTone,
 } from '../../components/ui/index.ts';
 import { formatShortDate } from '../../lib/date.ts';
 import { useRealtime } from '../../lib/realtime.ts';
 import { numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   getSurvey,
   getSurveyResults,
@@ -39,14 +46,20 @@ import * as S from './styles.ts';
 
 export async function surveyResultsLoader({ params }: LoaderFunctionArgs) {
   const id = params.surveyId ?? '';
-  const [results, survey] = await Promise.all([
-    getSurveyResults(id),
-    getSurvey(id),
-  ]);
-  return { results, survey };
+  const survey = await getSurvey(id);
+  // 활동과 업무에는 작성 중인 설문도 연결되어 있다. 아직 결과가 없으니 이어서 작성하게 한다.
+  if (survey.status === '작성 중')
+    throw redirect(`/work/surveys/${survey.id}/edit`);
+  return { results: await getSurveyResults(id), survey };
 }
 
 type View = 'all' | 'class';
+
+const PageTitle = styled.h1`
+  ${({ theme }) => theme.text.titleStrong}
+  margin: 0;
+  color: ${({ theme }) => theme.colors.core.glyph.primary};
+`;
 
 const isChoice = (
   question: ChoiceResult | TextResult,
@@ -54,10 +67,16 @@ const isChoice = (
 
 /** 설문 결과 (SRV-R2). 새 응답은 새로고침하지 않아도 반영된다. */
 export function SurveyResultsPage() {
+  const { survey } = useLoaderData<typeof surveyResultsLoader>();
+  return <Results key={survey.id} />;
+}
+
+function Results() {
   const { results, survey } = useLoaderData<typeof surveyResultsLoader>();
   const revalidator = useRevalidator();
   const [view, setView] = useState<View>('all');
   const [grade, setGrade] = useState('all');
+  const isMobile = useMobile();
   useRealtime((event) => {
     if (
       event.type === 'reconnected' ||
@@ -66,6 +85,22 @@ export function SurveyResultsPage() {
       void revalidator.revalidate();
   });
 
+  // 누를 것이 없으면 아래 버튼 줄을 두지 않는다.
+  const bar = isMobile && (survey.activity || canChangeAccepting(survey));
+  const buttons = (
+    <>
+      <AcceptingButton survey={survey} />
+      {survey.activity && (
+        <ButtonLink
+          theme="accent"
+          variant="primary"
+          to={`/work/activities/${survey.activity.id}`}
+        >
+          활동 {numberOf(survey.activity.id)} 보기
+        </ButtonLink>
+      )}
+    </>
+  );
   const { daysLeft } = results;
   const left =
     survey.status === '마감' || daysLeft === null || daysLeft < 0
@@ -79,10 +114,28 @@ export function SurveyResultsPage() {
       <Breadcrumbs
         items={[{ label: '설문', to: '/work/surveys' }, { label: '설문 결과' }]}
       />
-      <PageHeader title="설문 결과" />
+      {isMobile ? (
+        <TabTitle>설문 결과</TabTitle>
+      ) : (
+        <PageHeader title="설문 결과" />
+      )}
       <S.Sheet aria-labelledby="summary-title">
         <S.QuestionTitle>
-          <CardTitle id="summary-title">{survey.title}</CardTitle>
+          {isMobile && (
+            <Buttons>
+              <Badge theme={statusTone.survey[survey.status]}>
+                {survey.status}
+              </Badge>
+              {survey.status === '진행 중' && (
+                <Note as="span">실시간으로 반영돼요</Note>
+              )}
+            </Buttons>
+          )}
+          {isMobile ? (
+            <PageTitle id="summary-title">{survey.title}</PageTitle>
+          ) : (
+            <CardTitle id="summary-title">{survey.title}</CardTitle>
+          )}
           <Note>
             {survey.opensAt &&
               survey.closesAt &&
@@ -160,21 +213,15 @@ export function SurveyResultsPage() {
           학년과 반은 통계로만 보여 줘요. 누가 응답했는지는 볼 수 없어요.
         </Note>
       )}
-      <Buttons>
-        <AcceptingButton survey={survey} />
-        {survey.activity && (
-          <ButtonLink
-            theme="accent"
-            variant="primary"
-            to={`/work/activities/${survey.activity.id}`}
-          >
-            활동 {numberOf(survey.activity.id)} 보기
-          </ButtonLink>
-        )}
-      </Buttons>
+      {bar ? <ActionBar>{buttons}</ActionBar> : <Buttons>{buttons}</Buttons>}
     </>
   );
 }
+
+/** 진행 중이거나, 원래 마감일 전에 조기 마감한 설문 */
+const canChangeAccepting = ({ status, deadline }: SurveyDetail) =>
+  status === '진행 중' ||
+  (status === '마감' && deadline !== null && new Date(deadline) > new Date());
 
 /** 조기 마감과 재개 (SRV-U1). 원래 마감일이 지나면 다시 열 수 없다. */
 function AcceptingButton({ survey }: { survey: SurveyDetail }) {
@@ -215,12 +262,7 @@ function AcceptingButton({ survey }: { survey: SurveyDetail }) {
         )}
       </>
     );
-  if (
-    survey.status !== '마감' ||
-    !survey.deadline ||
-    new Date(survey.deadline) <= new Date()
-  )
-    return null;
+  if (!canChangeAccepting(survey)) return null;
   return (
     <>
       <Button disabled={busy} onClick={() => void change(true)}>
@@ -263,6 +305,7 @@ function ChoiceCard({
   number: number;
   question: ChoiceResult;
 }) {
+  const isMobile = useMobile();
   return (
     <S.Sheet>
       <Title
@@ -274,17 +317,32 @@ function ChoiceCard({
             : ''
         }`}
       />
-      <S.Bars>
-        {question.rows.map((row) => (
-          <li key={row.label}>
-            <span>{row.label}</span>
-            <S.Bar $ratio={row.ratio} aria-hidden="true" />
-            <span>
-              {row.count}표 · {percent(row.ratio)}
-            </span>
-          </li>
-        ))}
-      </S.Bars>
+      {isMobile && (
+        <S.MobileBars>
+          {question.rows.map((row) => (
+            <ProgressBar
+              key={row.label}
+              direction="column"
+              label={row.label}
+              value={Math.min(1, row.ratio) * 100}
+              valueLabel={`${row.count}표 · ${percent(row.ratio)}`}
+            />
+          ))}
+        </S.MobileBars>
+      )}
+      {!isMobile && (
+        <S.Bars>
+          {question.rows.map((row) => (
+            <li key={row.label}>
+              <span>{row.label}</span>
+              <S.Bar $ratio={row.ratio} aria-hidden="true" />
+              <span>
+                {row.count}표 · {percent(row.ratio)}
+              </span>
+            </li>
+          ))}
+        </S.Bars>
+      )}
     </S.Sheet>
   );
 }

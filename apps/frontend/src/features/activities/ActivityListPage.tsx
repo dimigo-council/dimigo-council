@@ -5,18 +5,27 @@ import { iconAdd } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   Card,
+  DraftCard,
   EmptyState,
   FilterChips,
+  FloatingButton,
   List,
 } from '../../components/ui/index.ts';
+import { formatShortDate } from '../../lib/date.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { useQueryOption } from '../../lib/useParams.ts';
 import { ActivityRow } from './ActivityRow.tsx';
-import { activityStatuses, getActivityDraft, listActivities } from './api.ts';
+import {
+  activityStatuses,
+  getActivityDraft,
+  listActivities,
+  type ActivityDraft,
+} from './api.ts';
 
 export async function activityListLoader() {
   return {
     activities: await listActivities({ mode: 'visitor' }),
-    hasDraft: false,
+    draft: null as ActivityDraft | null,
   };
 }
 
@@ -26,15 +35,16 @@ export async function councilActivityListLoader() {
     listActivities(),
     getActivityDraft(),
   ]);
-  return { activities, hasDraft: draft !== null };
+  return { activities, draft };
 }
 
 const filters = ['전체', ...activityStatuses] as const;
 
 /** 활동 조회 (AGD-R1) */
 export function ActivityListPage() {
-  const { activities, hasDraft } = useLoaderData<typeof activityListLoader>();
+  const { activities, draft } = useLoaderData<typeof activityListLoader>();
   const council = useIsCouncil();
+  const isMobile = useMobile();
   const base = useBasePath();
   const [filter, setFilter] = useQueryOption('status', filters, '전체');
   const visible = activities.filter(
@@ -46,9 +56,10 @@ export function ActivityListPage() {
       <PageHeader
         title="활동"
         actions={
-          council && (
+          council &&
+          !isMobile && (
             <>
-              {hasDraft && (
+              {draft && (
                 <ButtonLink to="/work/activities/new?draft">
                   불러오기
                 </ButtonLink>
@@ -71,6 +82,20 @@ export function ActivityListPage() {
         onChange={setFilter}
         items={filters.map((value) => ({ value, label: value }))}
       />
+      {isMobile && draft && (
+        <DraftCard
+          title="임시 저장한 활동이 있어요"
+          text={`${draft.data.title || '제목 없음'} · ${formatShortDate(draft.savedAt)} 저장`}
+          action={
+            <ButtonLink size="small" to="/work/activities/new?draft">
+              불러오기
+            </ButtonLink>
+          }
+        />
+      )}
+      {council && (
+        <FloatingButton label="활동 등록" to="/work/activities/new" />
+      )}
       <Card>
         {visible.length > 0 ? (
           <List aria-label="활동 목록">

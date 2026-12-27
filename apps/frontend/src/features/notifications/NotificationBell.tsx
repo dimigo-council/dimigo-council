@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useRevalidator } from 'react-router';
 import styled, { css } from 'styled-components';
 import type { Mode } from '../../app/mode.ts';
 import {
@@ -109,7 +109,7 @@ const Item = styled.button`
   `}
 `;
 
-const Dot = styled.i`
+export const Dot = styled.i`
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -122,11 +122,10 @@ const More = styled.div`
   padding: ${({ theme }) => theme.spacing[400]};
 `;
 
-type Filter = 'all' | 'unread';
+export type Filter = 'all' | 'unread';
 
-/** HED-04, NTF-R1. 헤더의 종을 누르면 알림함이 열린다. */
-export function NotificationBell({ mode }: { mode: Mode }) {
-  const { ref, open, setOpen } = usePopover<HTMLDivElement>();
+/** 읽지 않은 알림의 수 */
+function useUnread() {
   const { key } = useLocation();
   const [unread, setUnread] = useState(0);
 
@@ -147,13 +146,38 @@ export function NotificationBell({ mode }: { mode: Mode }) {
       clearInterval(timer);
     };
   }, [key]);
+  return [unread, setUnread] as const;
+}
+
+const bellLabel = (unread: number) =>
+  unread > 0 ? `알림, 읽지 않음 ${unread}개` : '알림';
+
+/** 모바일의 종. 누르면 알림 화면으로 간다. */
+export function NotificationLink({ to }: { to: string }) {
+  const [unread] = useUnread();
+  const navigate = useNavigate();
+  return (
+    <IconButton
+      onClick={() => void navigate(to)}
+      icon={iconNotifications}
+      theme="plain"
+      label={bellLabel(unread)}
+      badge={unread}
+    />
+  );
+}
+
+/** HED-04, NTF-R1. 헤더의 종을 누르면 알림함이 열린다. */
+export function NotificationBell({ mode }: { mode: Mode }) {
+  const { ref, open, setOpen } = usePopover<HTMLDivElement>();
+  const [unread, setUnread] = useUnread();
 
   return (
     <Root ref={ref}>
       <IconButton
         icon={iconNotifications}
         theme="plain"
-        label={unread > 0 ? `알림, 읽지 않음 ${unread}개` : '알림'}
+        label={bellLabel(unread)}
         badge={unread}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -169,16 +193,15 @@ export function NotificationBell({ mode }: { mode: Mode }) {
   );
 }
 
-function Inbox({
-  mode,
-  onUnread,
-  onClose,
-}: {
-  mode: Mode;
-  onUnread: (count: number) => void;
-  onClose: () => void;
-}) {
+/** 알림함의 내용. 헤더의 판과 모바일의 알림 화면이 함께 쓴다. */
+export function useInbox(
+  mode: Mode,
+  onUnread?: (count: number) => void,
+  onClose?: () => void,
+) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const revalidator = useRevalidator();
   const [filter, setFilter] = useState<Filter>('all');
   const [size, setSize] = useState(PAGE);
   const [page, setPage] = useState<{
@@ -187,16 +210,21 @@ function Inbox({
   } | null>(null);
   const [error, setError] = useState('');
 
+  /** 보기를 빠르게 바꾸면 늦게 온 앞의 응답은 버린다. */
+  const version = useRef(0);
   const load = useCallback(async () => {
+    const current = ++version.current;
     try {
       const result = await getNotifications({
         unread: filter === 'unread' || undefined,
         pageSize: size,
       });
+      if (current !== version.current) return;
       setPage(result);
-      onUnread(result.unreadCount);
+      onUnread?.(result.unreadCount);
       setError('');
     } catch (caught) {
+      if (current !== version.current) return;
       setError(errorMessage(caught, '알림을 불러오지 못했어요.'));
     }
   }, [filter, size, onUnread]);
@@ -209,9 +237,43 @@ function Inbox({
     const path = notificationPath(item, mode);
     if (!item.read) void markRead(item.id).then(load, () => undefined);
     if (!path) return;
-    onClose();
-    void navigate(path);
+    onClose?.();
+    void Promise.resolve(navigate(path)).then(() => {
+      // 같은 화면 안에서 옮기면 불러 둔 목록을 그대로 쓰므로, 알림이 온 뒤의 내용으로 다시 받는다.
+      if (path.split('?')[0] === pathname) void revalidator.revalidate();
+    });
   };
+
+  return {
+    filter,
+    setFilter: (next: Filter) => {
+      setFilter(next);
+      setSize(PAGE);
+    },
+    page,
+    error,
+    onOpen,
+    onMore:
+      page && page.total > page.items.length && size < 100
+        ? () => setSize(Math.min(100, size + PAGE))
+        : null,
+  };
+}
+
+function Inbox({
+  mode,
+  onUnread,
+  onClose,
+}: {
+  mode: Mode;
+  onUnread: (count: number) => void;
+  onClose: () => void;
+}) {
+  const { filter, setFilter, page, error, onOpen, onMore } = useInbox(
+    mode,
+    onUnread,
+    onClose,
+  );
 
   return (
     <Panel aria-labelledby="notifications-title">
@@ -220,10 +282,7 @@ function Inbox({
         <FilterChips<Filter>
           aria-label="알림 보기"
           value={filter}
-          onChange={(next) => {
-            setFilter(next);
-            setSize(PAGE);
-          }}
+          onChange={setFilter}
           items={[
             { value: 'all', label: '전체' },
             { value: 'unread', label: '읽지 않음' },
@@ -268,11 +327,9 @@ function Inbox({
           ))}
         </List>
       )}
-      {page && page.total > page.items.length && size < 100 && (
+      {onMore && (
         <More>
-          <TextButton onClick={() => setSize(Math.min(100, size + PAGE))}>
-            더보기
-          </TextButton>
+          <TextButton onClick={onMore}>더보기</TextButton>
         </More>
       )}
     </Panel>

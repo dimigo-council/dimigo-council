@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   redirect,
   useLoaderData,
@@ -9,6 +9,7 @@ import { PageHeader } from '../../app/PageHeader.tsx';
 import {
   Banner,
   Button,
+  Chip,
   Control,
   IconButton,
   Input,
@@ -17,13 +18,16 @@ import {
 } from '../../dimi-ui-kit/index.ts';
 import { iconAdd, iconClose, iconDelete } from '../../dimi-ui-kit/icons';
 import {
+  ActionBar,
   Breadcrumbs,
+  CardHead,
   CardTitle,
   ChipSelect,
   ConfirmDialog,
   ControlMark,
   DateField,
   FieldGroup,
+  Note,
   OptionCard,
   Select,
   Stack,
@@ -35,6 +39,7 @@ import { ApiError, errorMessage } from '../../lib/api.ts';
 import { startOfDay, toDay } from '../../lib/date.ts';
 import { numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { listActivities } from '../activities/api.ts';
 import * as A from '../activities/styles.ts';
 import {
@@ -137,6 +142,7 @@ function SurveyEditor() {
   const { survey, activities } = useLoaderData<typeof surveyEditLoader>();
   const navigate = useNavigate();
   const toast = useToast();
+  const isMobile = useMobile();
   const [draft, setDraft] = useState(() => draftOf(survey));
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -159,12 +165,17 @@ function SurveyEditor() {
       setBusy(false);
     }
   };
-  const save = () =>
-    saveSurvey(survey?.id ?? null, {
+  /** 새 설문은 처음 저장할 때 만들어진다. 게시에 실패해도 다음에는 그 설문을 이어서 저장한다. */
+  const savedId = useRef(survey?.id ?? null);
+  const save = async () => {
+    const saved = await saveSurvey(savedId.current, {
       ...draft,
       title: draft.title.trim(),
       intro: draft.intro.trim(),
     });
+    savedId.current = saved.id;
+    return saved;
+  };
 
   const onSave = () =>
     run(async () => {
@@ -195,6 +206,180 @@ function SurveyEditor() {
     if (grades.length > 0) update({ grades });
   };
 
+  const onAdd = () =>
+    update({
+      questions: [...draft.questions, newQuestion(draft.questions)],
+    });
+  const titleField = (
+    <TextField
+      label="제목"
+      required
+      maxLength={60}
+      value={draft.title}
+      onChange={(event) => update({ title: event.target.value })}
+    />
+  );
+  const introField = (
+    <TextArea
+      label="설명"
+      maxLength={200}
+      placeholder="설문을 왜 하는지 적어 주세요"
+      value={draft.intro}
+      onChange={(event) => update({ intro: event.target.value })}
+    />
+  );
+  const activityField = (
+    <Select
+      label="연결 활동"
+      required
+      value={draft.activityId ?? ''}
+      onChange={(event) =>
+        update({ activityId: Number(event.target.value) || null })
+      }
+    >
+      <option value="">선택해 주세요</option>
+      {activities.map((activity) => (
+        <option key={activity.id} value={activity.id}>
+          {numberOf(activity.id)} {activity.title}
+        </option>
+      ))}
+    </Select>
+  );
+  const startField = (
+    <DateField
+      label="시작일"
+      required
+      value={draft.opensAt ? toDay(draft.opensAt) : ''}
+      onChange={(day) => update({ opensAt: startOfDay(day).toISOString() })}
+    />
+  );
+  const endField = (
+    <DateField
+      label="마감일"
+      required
+      min={draft.opensAt ? toDay(draft.opensAt) : undefined}
+      value={draft.closesAt ? toDay(draft.closesAt) : ''}
+      hint="마감일 밤 11시 59분까지 응답을 받아요."
+      onChange={(day) =>
+        update({
+          closesAt: new Date(`${day}T23:59:00+09:00`).toISOString(),
+        })
+      }
+    />
+  );
+  const problemBanner = problems.length > 0 && (
+    <Banner
+      theme="negative"
+      role="alert"
+      title="아직 저장하거나 게시하지 못했어요"
+    >
+      {problems.map((problem) => (
+        <div key={problem}>{problem}</div>
+      ))}
+    </Banner>
+  );
+  const deleteDialog = deleting && survey && (
+    <ConfirmDialog
+      danger
+      title="설문을 삭제할까요?"
+      confirmLabel="삭제하기"
+      busy={remove.busy}
+      error={remove.error}
+      onConfirm={() =>
+        void remove.run(async () => {
+          await deleteSurvey(survey.id);
+          await navigate('/work/surveys', { replace: true });
+        })
+      }
+      onClose={() => setDeleting(false)}
+    >
+      삭제한 설문은 되돌릴 수 없어요.
+    </ConfirmDialog>
+  );
+
+  if (isMobile)
+    return (
+      <>
+        <PageHeader title="설문 만들기" />
+        <S.Sheet aria-label="설문 정보">
+          {titleField}
+          {introField}
+          {activityField}
+          {startField}
+          {endField}
+          <FieldGroup label="응답 학년">
+            {(labelId) => (
+              <S.ChipRow role="group" aria-labelledby={labelId}>
+                {allGrades.map((grade) => (
+                  <Chip
+                    key={grade}
+                    selected={draft.grades.includes(grade)}
+                    aria-pressed={draft.grades.includes(grade)}
+                    onClick={() => toggleGrade(grade)}
+                  >
+                    {grade}학년
+                  </Chip>
+                ))}
+              </S.ChipRow>
+            )}
+          </FieldGroup>
+          <S.Between>
+            <div>
+              학년과 반 수집
+              <Note>결과에 학년·반별 투표 수를 보여 줘요.</Note>
+            </div>
+            <Control
+              type="toggle"
+              label="학년과 반 수집"
+              checked={draft.collectsClass}
+              onChange={(collectsClass) => update({ collectsClass })}
+            />
+          </S.Between>
+        </S.Sheet>
+        {draft.questions.map((question, index) => (
+          <MobileQuestionEditor
+            key={question.id}
+            number={index + 1}
+            question={question}
+            onChange={(next) => setQuestion(index, next)}
+            onDelete={
+              draft.questions.length > 1
+                ? () =>
+                    update({ questions: draft.questions.toSpliced(index, 1) })
+                : undefined
+            }
+          />
+        ))}
+        <Button
+          fullWidth
+          disabled={draft.questions.length >= MAX_QUESTIONS}
+          onClick={onAdd}
+        >
+          문항 추가
+        </Button>
+        {survey && (
+          <Button fullWidth theme="negative" onClick={() => setDeleting(true)}>
+            작성 중인 설문 삭제
+          </Button>
+        )}
+        {problemBanner}
+        <ActionBar>
+          <Button disabled={busy} onClick={() => void onSave()}>
+            임시 저장
+          </Button>
+          <Button
+            theme="accent"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void onPublish()}
+          >
+            게시하기
+          </Button>
+        </ActionBar>
+        {deleteDialog}
+      </>
+    );
+
   return (
     <>
       <Breadcrumbs
@@ -207,35 +392,9 @@ function SurveyEditor() {
       <A.FormGrid>
         <S.Sheet aria-labelledby="content-title">
           <CardTitle id="content-title">설문 내용</CardTitle>
-          <TextField
-            label="제목"
-            required
-            maxLength={60}
-            value={draft.title}
-            onChange={(event) => update({ title: event.target.value })}
-          />
-          <TextArea
-            label="설명"
-            maxLength={200}
-            placeholder="설문을 왜 하는지 적어 주세요"
-            value={draft.intro}
-            onChange={(event) => update({ intro: event.target.value })}
-          />
-          <Select
-            label="연결 활동"
-            required
-            value={draft.activityId ?? ''}
-            onChange={(event) =>
-              update({ activityId: Number(event.target.value) || null })
-            }
-          >
-            <option value="">선택해 주세요</option>
-            {activities.map((activity) => (
-              <option key={activity.id} value={activity.id}>
-                {numberOf(activity.id)} {activity.title}
-              </option>
-            ))}
-          </Select>
+          {titleField}
+          {introField}
+          {activityField}
           {draft.questions.map((question, index) => (
             <QuestionEditor
               key={question.id}
@@ -254,11 +413,7 @@ function SurveyEditor() {
             <Button
               leadingIcon={iconAdd}
               disabled={draft.questions.length >= MAX_QUESTIONS}
-              onClick={() =>
-                update({
-                  questions: [...draft.questions, newQuestion(draft.questions)],
-                })
-              }
+              onClick={onAdd}
             >
               문항 추가
             </Button>
@@ -268,26 +423,8 @@ function SurveyEditor() {
         <Stack $gap={500}>
           <S.Sheet aria-labelledby="settings-title">
             <CardTitle id="settings-title">설문 설정</CardTitle>
-            <DateField
-              label="시작일"
-              required
-              value={draft.opensAt ? toDay(draft.opensAt) : ''}
-              onChange={(day) =>
-                update({ opensAt: startOfDay(day).toISOString() })
-              }
-            />
-            <DateField
-              label="마감일"
-              required
-              min={draft.opensAt ? toDay(draft.opensAt) : undefined}
-              value={draft.closesAt ? toDay(draft.closesAt) : ''}
-              hint="마감일 밤 11시 59분까지 응답을 받아요."
-              onChange={(day) =>
-                update({
-                  closesAt: new Date(`${day}T23:59:00+09:00`).toISOString(),
-                })
-              }
-            />
+            {startField}
+            {endField}
             <FieldGroup label="학년/반 수집 여부" required>
               {(labelId) => (
                 <Stack $gap={300} role="radiogroup" aria-labelledby={labelId}>
@@ -332,17 +469,7 @@ function SurveyEditor() {
               )}
             </FieldGroup>
           </S.Sheet>
-          {problems.length > 0 && (
-            <Banner
-              theme="negative"
-              role="alert"
-              title="아직 저장하거나 게시하지 못했어요"
-            >
-              {problems.map((problem) => (
-                <div key={problem}>{problem}</div>
-              ))}
-            </Banner>
-          )}
+          {problemBanner}
           <S.EditorButtons>
             <Button size="large" disabled={busy} onClick={() => void onSave()}>
               임시 저장
@@ -366,24 +493,7 @@ function SurveyEditor() {
           )}
         </Stack>
       </A.FormGrid>
-      {deleting && survey && (
-        <ConfirmDialog
-          danger
-          title="설문을 삭제할까요?"
-          confirmLabel="삭제하기"
-          busy={remove.busy}
-          error={remove.error}
-          onConfirm={() =>
-            void remove.run(async () => {
-              await deleteSurvey(survey.id);
-              await navigate('/work/surveys', { replace: true });
-            })
-          }
-          onClose={() => setDeleting(false)}
-        >
-          삭제한 설문은 되돌릴 수 없어요.
-        </ConfirmDialog>
-      )}
+      {deleteDialog}
     </>
   );
 }
@@ -483,13 +593,80 @@ function QuestionEditor({
   );
 }
 
+/** 모바일의 문항 카드. 칸마다 제목이 있고 한 줄에 하나씩 놓인다. */
+function MobileQuestionEditor({
+  question,
+  number,
+  onChange,
+  onDelete,
+}: Parameters<typeof QuestionEditor>[0]) {
+  const name = `문항 ${number}`;
+  return (
+    <S.Sheet aria-label={name}>
+      <CardHead>
+        <CardTitle>{name}</CardTitle>
+        {onDelete && (
+          <IconButton
+            theme="plain"
+            icon={iconDelete}
+            label={`${name} 삭제`}
+            onClick={onDelete}
+          />
+        )}
+      </CardHead>
+      <TextField
+        label="질문"
+        required
+        maxLength={100}
+        placeholder="질문을 적어 주세요"
+        value={question.title}
+        onChange={(event) =>
+          onChange({ ...question, title: event.target.value })
+        }
+      />
+      <Select
+        label="질문 형식"
+        value={question.type}
+        onChange={(event) =>
+          onChange(withType(question, event.target.value as Question['type']))
+        }
+      >
+        {Object.entries(questionTypes).map(([type, label]) => (
+          <option key={type} value={type}>
+            {label}
+          </option>
+        ))}
+      </Select>
+      {hasOptions(question) && (
+        <OptionsEditor
+          mobile
+          name={name}
+          question={question}
+          onChange={onChange}
+        />
+      )}
+      <S.Between>
+        응답 필수
+        <Control
+          type="toggle"
+          label={`${name} 응답 필수`}
+          checked={question.required}
+          onChange={(required) => onChange({ ...question, required })}
+        />
+      </S.Between>
+    </S.Sheet>
+  );
+}
+
 function OptionsEditor({
   name,
   question,
+  mobile = false,
   onChange,
 }: {
   name: string;
   question: ChoiceQuestion;
+  mobile?: boolean;
   onChange: (question: ChoiceQuestion) => void;
 }) {
   const { options, maxSelections } = question;
@@ -502,14 +679,16 @@ function OptionsEditor({
         maxSelections: Math.min(maxSelections, next.length),
       }),
     });
-  return (
+  const rows = (
     <>
       {options.map((option, index) => (
         <S.EditorRow key={index}>
-          <ControlMark
-            type={question.type === 'single' ? 'radio' : 'checkfill'}
-            checked={false}
-          />
+          {!mobile && (
+            <ControlMark
+              type={question.type === 'single' ? 'radio' : 'checkfill'}
+              checked={false}
+            />
+          )}
           <Input
             aria-label={`${name} 옵션 ${index + 1}`}
             maxLength={60}
@@ -532,14 +711,26 @@ function OptionsEditor({
       ))}
       <div>
         <Button
-          size="small"
-          leadingIcon={iconAdd}
+          size={mobile ? 'medium' : 'small'}
+          fullWidth={mobile}
+          leadingIcon={mobile ? undefined : iconAdd}
           disabled={options.length >= MAX_OPTIONS}
           onClick={() => setOptions([...options, ''])}
         >
           옵션 추가
         </Button>
       </div>
+    </>
+  );
+  return (
+    <>
+      {mobile ? (
+        <FieldGroup label="옵션">
+          {() => <Stack $gap={200}>{rows}</Stack>}
+        </FieldGroup>
+      ) : (
+        rows
+      )}
       {question.type === 'multiple' && (
         <Select
           label="최대 선택 수"

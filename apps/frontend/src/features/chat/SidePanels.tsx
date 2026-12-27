@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router';
 import styled from 'styled-components';
 import { TextButton } from '../../dimi-ui-kit/index.ts';
@@ -17,14 +23,21 @@ import {
   iconChatBubble,
   iconClose,
   iconDraft,
+  iconFolder,
   iconImage,
   iconLink,
+  iconArrowForwardIos,
   iconPersonAdd,
+  iconPin,
   iconPlayArrow,
+  iconStylusNote,
   iconSearch,
 } from '../../dimi-ui-kit/icons';
 import {
+  ActionBar,
+  ButtonLink,
   Buttons,
+  Card,
   CardHead,
   CardTitle,
   ChipSelect,
@@ -32,26 +45,35 @@ import {
   EmptyState,
   FieldRow,
   FilterChips,
+  Dialog,
   InfoList,
+  ItemRow,
   List,
+  NavPage,
   Note,
+  RowButton,
   PersonAvatar,
   Stack,
   statusTone,
 } from '../../components/ui/index.ts';
+import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { formatMonth, formatShortDate } from '../../lib/date.ts';
 import { nameOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { formatSize, isImage } from '../files/api.ts';
 import { tagOf } from '../tasks/api.ts';
+import * as A from '../activities/styles.ts';
+import { TaskHead } from '../tasks/TaskHead.tsx';
 import { TaskEditForm } from '../tasks/TaskEditForm.tsx';
 import {
   DeleteTaskDialog,
   FileSection,
   loadTask,
   LogSection,
+  LogTimeline,
   ReviewActions,
   SiblingSection,
   SurveySection,
@@ -72,6 +94,8 @@ import { useFileUrl } from './MessageItem.tsx';
 import * as S from './styles.ts';
 
 function PanelHead({ title, onClose }: { title: string; onClose: () => void }) {
+  // 모바일에서는 패널이 한 화면이라 제목은 본문 맨 위에, 닫기는 상단 바의 뒤로에 있다.
+  if (useMobile()) return <PageHeader title={title} />;
   return (
     <CardHead>
       <CardTitle>{title}</CardTitle>
@@ -84,6 +108,27 @@ function PanelHead({ title, onClose }: { title: string; onClose: () => void }) {
       />
     </CardHead>
   );
+}
+
+/** 옆 패널. 모바일에서는 채팅방을 덮는 화면이다. */
+function Pane({
+  onClose,
+  children,
+  ...rest
+}: HTMLAttributes<HTMLElement> & { onClose?: () => void }) {
+  if (useMobile())
+    return (
+      <>
+        {onClose && <NavPage onBack={onClose} />}
+        {children}
+      </>
+    );
+  return <S.SidePane {...rest}>{children}</S.SidePane>;
+}
+
+/** 모바일에서는 목록을 카드에 담는다. */
+function PaneCard({ children }: { children: ReactNode }) {
+  return useMobile() ? <Card>{children}</Card> : children;
 }
 
 function ErrorBanner({ children }: { children: string }) {
@@ -153,7 +198,7 @@ export function MembersPanel({
   const session = useSession();
   const { error, run } = useAction('채팅방을 고정하지 못했어요.');
   return (
-    <S.SidePane aria-label="참여자">
+    <Pane aria-label="참여자" onClose={onClose}>
       <PanelHead title="참여자" onClose={onClose} />
       <CardHead>
         <S.Subtitle as="span">목록 맨 위에 고정</S.Subtitle>
@@ -209,7 +254,144 @@ export function MembersPanel({
           구성원 초대
         </Button>
       )}
-    </S.SidePane>
+    </Pane>
+  );
+}
+
+/** 모바일의 채팅방 정보: 모아보기, 고정, 참여자, 이름 변경, 나가기 */
+export function RoomInfo({
+  room,
+  kind,
+  members,
+  pinned,
+  onChanged,
+  onFiles,
+  onInvite,
+  onRename,
+  onLeave,
+  onChat,
+  onClose,
+}: {
+  room: Room;
+  /** 업무 채팅방 · 참여 4명 */
+  kind: string;
+  members: RoomMember[];
+  pinned: boolean;
+  onChanged: () => Promise<unknown>;
+  onFiles: () => void;
+  onInvite: () => void;
+  onRename: () => void;
+  onLeave: () => void;
+  onChat: (member: RoomMember) => void;
+  onClose: () => void;
+}) {
+  const session = useSession();
+  const { error, run } = useAction('채팅방을 고정하지 못했어요.');
+  const arrow = <Icon icon={iconArrowForwardIos} size={16} />;
+  return (
+    <>
+      <NavPage onBack={onClose} />
+      <Card>
+        <S.RoomTitle>
+          <h1>{room.title}</h1>
+          <p>{kind}</p>
+        </S.RoomTitle>
+      </Card>
+      <Card aria-label="채팅방 메뉴">
+        <List>
+          <ItemRow
+            icon={iconFolder}
+            title={<RowButton onClick={onFiles}>모아보기</RowButton>}
+            text="사진·동영상, 파일, 링크"
+            aside={arrow}
+          />
+          {!room.department && !room.task && room.joined && (
+            <ItemRow
+              icon={iconStylusNote}
+              title={<RowButton onClick={onRename}>이름 변경</RowButton>}
+              aside={arrow}
+            />
+          )}
+          {room.joined && (
+            <ItemRow
+              icon={iconPin}
+              title="목록 맨 위에 고정"
+              aside={
+                <Control
+                  type="toggle"
+                  label="목록 맨 위에 고정"
+                  checked={pinned}
+                  onChange={(next) =>
+                    void run(async () => {
+                      await pinRoom(room.id, next);
+                      await onChanged();
+                    })
+                  }
+                />
+              }
+            />
+          )}
+        </List>
+      </Card>
+      <ErrorBanner>{error}</ErrorBanner>
+      <Card>
+        <Stack $gap={300}>
+          <CardHead>
+            <CardTitle>참여자</CardTitle>
+            {!room.department && (
+              <TextButton
+                size="small"
+                leadingIcon={iconPersonAdd}
+                onClick={onInvite}
+              >
+                초대
+              </TextButton>
+            )}
+          </CardHead>
+          <List>
+            {members.map((member) => (
+              <S.PersonRow key={member.id}>
+                <PersonAvatar
+                  size="medium"
+                  name={nameOf(member)}
+                  src={member.pictureUrl ?? undefined}
+                  aria-hidden="true"
+                />
+                <S.TwoLines>
+                  <strong>
+                    {member.name}
+                    {member.id === session.id && ' (나)'}
+                  </strong>
+                  <span>
+                    {[member.department ?? '부서 없음', member.position]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </S.TwoLines>
+                {member.id !== session.id && members.length > 2 && (
+                  <IconButton
+                    theme="plain"
+                    icon={iconChatBubble}
+                    label={`${member.name}님과 채팅하기`}
+                    onClick={() => onChat(member)}
+                  />
+                )}
+              </S.PersonRow>
+            ))}
+          </List>
+          <Note>
+            {room.department
+              ? '부서 채팅방은 부서에 속해 있는 동안 나갈 수 없어요.'
+              : '초대한 구성원은 이전 대화도 볼 수 있어요.'}
+          </Note>
+        </Stack>
+      </Card>
+      {!room.department && room.joined && (
+        <Button fullWidth theme="negative" onClick={onLeave}>
+          나가기
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -268,7 +450,7 @@ export function SearchPanel({
   }, [room.id, active, keyword, authorId, from, to, size]);
 
   return (
-    <S.SidePane aria-label="채팅방 안 검색">
+    <Pane aria-label="채팅방 안 검색" onClose={onClose}>
       <PanelHead title="채팅방 안 검색" onClose={onClose} />
       <Input
         type="search"
@@ -316,24 +498,26 @@ export function SearchPanel({
         <EmptyState compact>찾는 메시지가 없어요.</EmptyState>
       )}
       {found && found.items.length > 0 && (
-        <List>
-          {found.items.map((message) => (
-            <JumpRow
-              key={message.id}
-              icon={<Icon icon={iconChatBubble} size={24} />}
-              title={summaryOf(message)}
-              text={`${nameOf(message.author, '알 수 없음')} · ${formatShortDate(message.sentAt)}`}
-              onClick={() => onJump(message.id)}
-            />
-          ))}
-        </List>
+        <PaneCard>
+          <List>
+            {found.items.map((message) => (
+              <JumpRow
+                key={message.id}
+                icon={<Icon icon={iconChatBubble} size={24} />}
+                title={summaryOf(message)}
+                text={`${nameOf(message.author, '알 수 없음')} · ${formatShortDate(message.sentAt)}`}
+                onClick={() => onJump(message.id)}
+              />
+            ))}
+          </List>
+        </PaneCard>
       )}
       {found && found.total > found.items.length && size < 100 && (
         <Button onClick={() => setSize(Math.min(100, size + 20))}>
           더보기
         </Button>
       )}
-    </S.SidePane>
+    </Pane>
   );
 }
 
@@ -357,7 +541,7 @@ export function FilesPanel({
 }) {
   const [kind, setKind] = useState<AttachmentKind>('media');
   return (
-    <S.SidePane aria-label="모아보기">
+    <Pane aria-label="모아보기" onClose={onClose}>
       <PanelHead title="모아보기" onClose={onClose} />
       <FilterChips
         aria-label="종류"
@@ -366,7 +550,7 @@ export function FilesPanel({
         items={kinds}
       />
       <Attachments key={kind} room={room} kind={kind} onJump={onJump} />
-    </S.SidePane>
+    </Pane>
   );
 }
 
@@ -426,25 +610,27 @@ function Attachments({
               ))}
             </S.PhotoGrid>
           ) : (
-            <List>
-              {group.map((item) => (
-                <JumpRow
-                  key={`${item.messageId}-${item.file?.id ?? item.link}`}
-                  icon={
-                    <Icon icon={item.link ? iconLink : iconDraft} size={24} />
-                  }
-                  title={item.link ?? item.file?.name ?? ''}
-                  text={[
-                    nameOf(item.author, '알 수 없음'),
-                    formatShortDate(item.sentAt),
-                    item.file && formatSize(item.file.size),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  onClick={() => onJump(item.messageId)}
-                />
-              ))}
-            </List>
+            <PaneCard>
+              <List>
+                {group.map((item) => (
+                  <JumpRow
+                    key={`${item.messageId}-${item.file?.id ?? item.link}`}
+                    icon={
+                      <Icon icon={item.link ? iconLink : iconDraft} size={24} />
+                    }
+                    title={item.link ?? item.file?.name ?? ''}
+                    text={[
+                      nameOf(item.author, '알 수 없음'),
+                      formatShortDate(item.sentAt),
+                      item.file && formatSize(item.file.size),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    onClick={() => onJump(item.messageId)}
+                  />
+                ))}
+              </List>
+            </PaneCard>
           )}
         </Stack>
       ))}
@@ -490,6 +676,118 @@ const PanelButtons = styled.div`
   }
 `;
 
+function useTask(taskId: number) {
+  const [data, setData] = useState<TaskData>();
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try {
+      setData(await loadTask(taskId));
+      setError('');
+    } catch (caught) {
+      setError(errorMessage(caught, '업무를 불러오지 못했어요.'));
+    }
+  }, [taskId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return { data, error, load };
+}
+
+/** 모바일의 대화 위에 펼치는 업무 요약 */
+export function MobileTaskSummary({
+  taskId,
+  onFold,
+}: {
+  taskId: number;
+  onFold: () => void;
+}) {
+  const { data, error, load } = useTask(taskId);
+  const [logging, setLogging] = useState(false);
+  if (!data) return <ErrorBanner>{error}</ErrorBanner>;
+  const { task } = data;
+  return (
+    <S.TaskSummary>
+      <Card>
+        <Stack $gap={200}>
+          <CardHead>
+            <Buttons>
+              <Badge theme={statusTone.task[task.status]}>{task.status}</Badge>
+              <Note as="span">{formatShortDate(task.dueAt)} 마감</Note>
+            </Buttons>
+            <TextButton size="small" onClick={onFold}>
+              업무 접기
+            </TextButton>
+          </CardHead>
+          <InfoList
+            items={[
+              ['담당자', nameOf(task.assignee)],
+              ['검토자', nameOf(task.reviewer)],
+              ['최근 기록', task.logs.at(-1)?.text],
+            ]}
+          />
+          <A.HeadButtons>
+            <Button onClick={() => setLogging(true)}>기록 추가</Button>
+            <ButtonLink to={`/work/tasks/${task.id}`}>업무 상세</ButtonLink>
+          </A.HeadButtons>
+        </Stack>
+      </Card>
+      {logging && (
+        <Dialog
+          title={task.title}
+          footer={null}
+          onClose={() => setLogging(false)}
+        >
+          <LogSection narrow data={data} onChanged={load} />
+        </Dialog>
+      )}
+    </S.TaskSummary>
+  );
+}
+
+/** 모바일에서 업무 채팅방에 참여하기 전: 업무 내용과 참여 버튼 */
+export function MobileTaskPreview({
+  taskId,
+  busy,
+  error,
+  onJoin,
+}: {
+  taskId: number;
+  busy: boolean;
+  error: string;
+  onJoin: () => void;
+}) {
+  const { data, error: loadError } = useTask(taskId);
+  return (
+    <>
+      {data && (
+        <>
+          <A.HeadCard as="header">
+            <TaskHead data={data} />
+          </A.HeadCard>
+          <Card>
+            <Stack>
+              <CardTitle>진행 기록</CardTitle>
+              <LogTimeline task={data.task} />
+            </Stack>
+          </Card>
+        </>
+      )}
+      <ErrorBanner>{error || loadError}</ErrorBanner>
+      <ActionBar $column>
+        <Note>참여하면 이전 메시지도 모두 볼 수 있어요.</Note>
+        <Button
+          theme="accent"
+          variant="primary"
+          disabled={busy}
+          onClick={onJoin}
+        >
+          참여
+        </Button>
+      </ActionBar>
+    </>
+  );
+}
+
 /** 업무 상세와 같은 내용. 기록 추가, 업무 수정, 완료 검토를 그 자리에서 한다. */
 export function TaskPanel({
   taskId,
@@ -502,32 +800,21 @@ export function TaskPanel({
   onChanged: () => Promise<unknown>;
 }) {
   const navigate = useNavigate();
-  const [data, setData] = useState<TaskData>();
-  const [error, setError] = useState('');
+  const { data, error, load } = useTask(taskId);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setData(await loadTask(taskId));
-      setError('');
-    } catch (caught) {
-      setError(errorMessage(caught, '업무를 불러오지 못했어요.'));
-    }
-  }, [taskId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   if (!data)
     return (
-      <S.SidePane aria-label="업무" aria-busy={!error}>
+      <Pane aria-label="업무" aria-busy={!error}>
+        {onClose && <PanelHead title="업무" onClose={onClose} />}
         <ErrorBanner>{error}</ErrorBanner>
-      </S.SidePane>
+      </Pane>
     );
   const { task } = data;
   const part = { data, narrow: true, onChanged: load };
   return (
-    <S.SidePane aria-label="업무">
+    <Pane aria-label="업무">
       <ErrorBanner>{error}</ErrorBanner>
       {editing ? (
         <TaskEditForm
@@ -593,6 +880,6 @@ export function TaskPanel({
           onClose={() => setDeleting(false)}
         />
       )}
-    </S.SidePane>
+    </Pane>
   );
 }

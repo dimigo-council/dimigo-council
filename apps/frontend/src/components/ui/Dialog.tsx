@@ -8,8 +8,13 @@ import {
 } from 'react';
 import styled, { css } from 'styled-components';
 import { Banner, Button, type ButtonProps } from '../../dimi-ui-kit/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
+import { VisuallyHidden } from './VisuallyHidden.ts';
 
-/* Figma Dialog: 너비 560(확인은 400), 안쪽 24, 묶음 사이 24. 열려 있는 동안만 그린다. */
+/*
+ * Figma Dialog: 너비 560(확인은 400), 안쪽 24, 묶음 사이 24. 열려 있는 동안만 그린다.
+ * 모바일에서는 아래에서 올라오는 시트다 (Figma Bottom Sheet): 안쪽 16, 묶음 사이 16.
+ */
 
 const Root = styled.dialog<{ $width: number }>`
   ${({ theme: t, $width }) => css`
@@ -32,12 +37,35 @@ const Root = styled.dialog<{ $width: number }>`
     &::backdrop {
       background: rgb(0 0 0 / 0.5);
     }
+
+    ${mobile} {
+      width: 100%;
+      max-height: calc(100dvh - 48px);
+      margin: auto 0 0;
+      padding: ${t.spacing[300]} ${t.spacing[400]}
+        max(${t.spacing[400]}, env(safe-area-inset-bottom));
+      border-radius: ${t.radius['3xl']} ${t.radius['3xl']} 0 0;
+
+      &::before {
+        content: '';
+        display: block;
+        width: 36px;
+        height: 4px;
+        margin: 0 auto ${t.spacing[400]};
+        border-radius: ${t.radius.circle};
+        background: ${t.colors.components.translucent.primary};
+      }
+    }
   `}
 `;
 
 const Body = styled.form`
   display: grid;
   gap: ${({ theme }) => theme.spacing[550]};
+
+  ${mobile} {
+    gap: ${({ theme }) => theme.spacing[400]};
+  }
 `;
 
 const Heading = styled.div`
@@ -64,17 +92,36 @@ const Fields = styled.div`
 `;
 
 const Footer = styled.div<{ $fill: boolean }>`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing[200]};
+  ${({ theme: t, $fill }) => css`
+    display: flex;
+    justify-content: flex-end;
+    gap: ${t.spacing[200]};
 
-  > button {
-    ${({ $fill }) => $fill && 'flex: 1 1 0;'}
-  }
+    > button {
+      ${$fill && 'flex: 1 1 0;'}
+    }
+    ${mobile} {
+      > button,
+      > a {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: ${t.spacing[400]} ${t.spacing[300]};
+        font-size: ${t.font.size.body};
+        line-height: ${t.font.lineHeight.body};
+        letter-spacing: ${t.font.letterSpacing.body};
+      }
+      /* 시트는 밖을 눌러 닫으므로, 되돌릴 수 없는 일이 아니면 취소 버튼을 두지 않는다. */
+      > [data-cancel] {
+        display: none;
+      }
+    }
+  `}
 `;
 
 interface BaseProps {
   title: ReactNode;
+  /** 제목을 스크린 리더에만 알린다 */
+  hideTitle?: boolean;
   description?: ReactNode;
   children?: ReactNode;
   /** Esc, 바깥 누르기, 취소 버튼 */
@@ -88,6 +135,7 @@ interface BaseProps {
 
 function DialogBase({
   title,
+  hideTitle = false,
   description,
   children,
   onClose,
@@ -126,13 +174,20 @@ function DialogBase({
       role={confirm ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // 창 안의 파일 고르기를 취소한 것도 여기까지 올라온다.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
+      }}
+      onClose={(event) => {
+        // 브라우저가 onCancel 없이 바로 닫을 때가 있다. 다시 열린 뒤에 온 이벤트는 넘긴다.
+        if (event.target === event.currentTarget && !event.currentTarget.open)
+          onClose();
       }}
       onMouseDown={onMouseDown}
     >
       <Body as={onSubmit ? 'form' : 'div'} onSubmit={submit} noValidate>
-        <Heading>
+        <Heading as={hideTitle ? VisuallyHidden : undefined}>
           <h2 id={titleId}>{title}</h2>
           {description && <p>{description}</p>}
         </Heading>
@@ -167,9 +222,14 @@ export function Dialog({
     <DialogBase
       {...rest}
       footer={
-        footer ?? (
+        footer === undefined ? (
           <>
-            <Button onClick={rest.onClose}>
+            <Button
+              onClick={rest.onClose}
+              data-cancel={
+                (submitLabel && submitProps?.theme !== 'negative') || undefined
+              }
+            >
               {submitLabel ? '취소' : '닫기'}
             </Button>
             {submitLabel && (
@@ -183,6 +243,8 @@ export function Dialog({
               </Button>
             )}
           </>
+        ) : (
+          footer
         )
       }
     />

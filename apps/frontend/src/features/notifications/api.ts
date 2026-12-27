@@ -77,7 +77,7 @@ export function notificationPath(
       // 내 질의의 답변은 질의를 낸 방문자 화면에서, 나머지는 질의를 처리하는 학생회 화면에서 연다.
       return `${type === '질의 답변' ? '' : '/work'}/inquiries?id=${id}`;
     case 'record':
-      return `${base}/records/${id}`;
+      return `${base}/records/${encodeURIComponent(String(id))}`;
     case 'chatMessage':
       return `/work/chat/${target.roomId}?message=${id}`;
     case 'event':

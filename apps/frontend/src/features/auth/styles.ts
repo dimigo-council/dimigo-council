@@ -1,6 +1,7 @@
 /* 로그인 · 회원가입: Figma 공통 / 로그인 · 회원가입 */
 import styled, { css } from 'styled-components';
 import { ButtonRoot } from '../../dimi-ui-kit/index.ts';
+import { mobile } from '../../lib/useMobile.ts';
 
 /** 가운데 440 카드. 위아래 40, 좌우 24, 자식 사이 24 */
 export const AuthCard = styled.section`
@@ -15,6 +16,16 @@ export const AuthCard = styled.section`
     border: 1px solid ${t.colors.core.outline};
     border-radius: ${t.radius.l};
     background: ${t.colors.background.primary};
+
+    /* 모바일에서는 흰 화면이 그대로 카드다. */
+    ${mobile} {
+      align-self: stretch;
+      width: auto;
+      margin-inline: -${t.spacing[400]};
+      padding: ${t.spacing[200]} 0 ${t.spacing[550]};
+      border: 0;
+      border-radius: 0;
+    }
   `}
 `;
 
@@ -30,6 +41,23 @@ export const Inset = styled.div`
     gap: ${t.spacing[200]};
     padding: 0 ${t.spacing[400]};
   `}
+`;
+
+/** Google 버튼과 이메일 사이. 모바일에서는 "또는"을 함께 쓴다. */
+export const Or = styled(Inset)`
+  ${mobile} {
+    ${({ theme: t }) => css`
+      ${t.text.footnoteRegular}
+      flex-direction: row;
+      align-items: center;
+      gap: ${t.spacing[300]};
+      color: ${t.colors.core.glyph.secondary};
+
+      > * {
+        flex: 1;
+      }
+    `}
+  }
 `;
 
 export const AuthHeading = styled(Inset)`
@@ -57,6 +85,15 @@ export const GoogleSlot = styled(Inset)`
     ${ButtonRoot} > svg:first-child {
       position: absolute;
       left: ${t.spacing[500]};
+    }
+    ${mobile} {
+      ${ButtonRoot} {
+        border: 1px solid ${t.colors.core.outline};
+        background: ${t.colors.background.primary};
+      }
+      ${ButtonRoot} > svg:first-child {
+        position: static;
+      }
     }
   `}
 `;

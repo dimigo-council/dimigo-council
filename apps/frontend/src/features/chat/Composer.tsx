@@ -130,7 +130,9 @@ export function Composer({
     setFiles([]);
     setQuery(null);
   };
-  const empty = !text.trim() && files.length === 0;
+  // 파일이 있는 메시지는 고칠 때 글을 모두 지울 수 있다.
+  const attached = editing ? editing.attachments : files;
+  const empty = !text.trim() && attached.length === 0;
   const send = () => {
     if (empty || uploading || busy) return;
     const body = {
@@ -156,7 +158,8 @@ export function Composer({
 
   const onKeyDown = (event: KeyboardEvent) => {
     // 한글을 조합하는 중의 Enter는 글자를 정하는 것이다.
-    if (event.nativeEvent.isComposing) return;
+    // Safari는 조합을 끝낸 뒤에 키를 알려주므로 keyCode 229로 가린다.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (found.length > 0) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();

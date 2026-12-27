@@ -111,11 +111,17 @@ export function useMessages(roomId: number, target: number | null) {
   const apply = useCallback((message: Message) => {
     setState((state) => {
       if (!state) return state;
-      const last = state.items.at(-1);
       const items = merge(state.items, [message]);
       if (items.some(({ id }) => id === message.id)) return { ...state, items };
-      if (state.hasAfter || (last && message.id < last.id)) return state;
-      return { ...state, items: [...items, message] };
+      // 거의 함께 온 메시지는 응답 순서가 바뀔 수 있어 번호에 맞는 자리에 넣는다.
+      const next = items.findIndex(({ id }) => id > message.id);
+      // 불러 둔 범위 밖의 메시지는 그쪽으로 스크롤할 때 받는다.
+      if (next === -1 ? state.hasAfter : next === 0 && state.hasBefore)
+        return state;
+      return {
+        ...state,
+        items: items.toSpliced(next === -1 ? items.length : next, 0, message),
+      };
     });
     setPinned((current) =>
       !message.pinned
@@ -156,7 +162,11 @@ export function useMessages(roomId: number, target: number | null) {
     if (event.type === 'chat.room') refreshReads();
     else
       getMessage(event.messageId)
-        .then(apply)
+        .then((message) => {
+          // 처음 여는 중에 왔으면 목록에 없을 수 있으므로 다시 연다.
+          if (latest.current) apply(message);
+          else void open(target);
+        })
         .catch((caught: unknown) => {
           // 그사이 채팅방에서 나갔으면 볼 수 없다. 목록 화면이 알아서 바뀐다.
           if (!(caught instanceof ApiError && caught.status === 404))

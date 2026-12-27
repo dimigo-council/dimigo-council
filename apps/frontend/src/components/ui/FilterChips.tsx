@@ -1,10 +1,24 @@
 import styled from 'styled-components';
+import { mobile } from '../../lib/useMobile.ts';
 import { Chip } from '../../dimi-ui-kit/index.ts';
 
 const Root = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing[200]};
+
+  /* 모바일에서는 한 줄로 두고, 넘치면 옆으로 민다. */
+  ${mobile} {
+    flex-wrap: nowrap;
+    margin: -4px -16px;
+    padding: 4px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    > * {
+      flex: none;
+    }
+  }
 `;
 
 interface FilterChipItem<T extends string> {

@@ -15,6 +15,8 @@ const Root = styled.span`
     display: inline-flex;
     flex: none;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
     padding: 0;
 
     &:focus-within {
@@ -32,6 +34,8 @@ const Root = styled.span`
 const Control = styled.select`
   ${({ theme: t }) => css`
     ${t.text.footnoteRegular}
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: ${t.spacing[150]} calc(${t.spacing[300]} + 22px) ${t.spacing[150]}
       ${t.spacing[300]};
@@ -39,6 +43,11 @@ const Control = styled.select`
     background: none;
     color: ${t.colors.core.glyph.secondary};
     appearance: none;
+    /* 긴 값이 화살표 아래로 들어가지 않게 글자 영역에서 자른다. */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     cursor: pointer;
 
     &:focus-visible {

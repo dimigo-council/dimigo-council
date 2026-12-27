@@ -9,6 +9,7 @@ import {
 import { TextButtonLink } from '../../components/ui/index.ts';
 import { GoogleLogo } from './GoogleLogo.tsx';
 import { errorMessage } from '../../lib/api.ts';
+import { useMobile } from '../../lib/useMobile.ts';
 import {
   isSchoolEmail,
   requestCode,
@@ -49,6 +50,7 @@ const copy = {
 /** 로그인·회원가입 첫 단계: Google 계정 또는 학교 이메일로 인증 코드 받기 */
 export function EmailStep({ flow }: { flow: AuthFlow }) {
   const text = copy[flow];
+  const isMobile = useMobile();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -107,9 +109,15 @@ export function EmailStep({ flow }: { flow: AuthFlow }) {
         </Button>
         {googleError && <S.AuthError role="alert">{googleError}</S.AuthError>}
       </S.GoogleSlot>
-      <S.Inset>
+      <S.Or>
         <Divider />
-      </S.Inset>
+        {isMobile && (
+          <>
+            또는
+            <Divider />
+          </>
+        )}
+      </S.Or>
       <S.AuthForm onSubmit={onSubmit} noValidate>
         <InputField
           title="학교 이메일"
@@ -196,6 +204,7 @@ export function CodeStep({
 
   const onResend = async () => {
     setNotice('');
+    setError('');
     try {
       await requestCode(flow, email);
       setNotice('코드를 다시 보냈어요. 새 코드를 입력해 주세요.');

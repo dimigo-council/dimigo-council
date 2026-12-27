@@ -17,9 +17,9 @@ import {
 import { iconAdd, iconClose } from '../../dimi-ui-kit/icons';
 import {
   Breadcrumbs,
-  CardTitle,
+  A11yTitle,
+  ActionBar,
   FieldGroup,
-  OptionCard,
   Stack,
   TextArea,
   TextField,
@@ -30,13 +30,12 @@ import { isDisclosed, listInquiries } from '../inquiries/api.ts';
 import { listDepartments, listMembers } from '../members/api.ts';
 import { DepartmentSelect, MemberSelect } from '../members/fields.tsx';
 import {
-  activityScopes,
   createActivity,
   getActivityDraft,
   saveActivityDraft,
-  type ActivityScope,
   type NewActivity,
 } from './api.ts';
+import { ScopeField } from './parts.tsx';
 import * as S from './styles.ts';
 
 /**
@@ -53,12 +52,18 @@ export async function activityNewLoader({ request }: LoaderFunctionArgs) {
   ]);
   const from = inquiries.find(({ id }) => String(id) === params.get('inquiry'));
   const initial: Partial<NewActivity> =
-    draft ??
+    draft?.data ??
     (from
       ? {
           inquiryIds: [from.id],
           ...(isDisclosed(from)
-            ? { title: from.title, firstRecord: from.body.slice(0, 100).trim() }
+            ? {
+                title: from.title,
+                firstRecord: from.body
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 100),
+              }
             : { scope: '학생회' }),
         }
       : {});
@@ -138,7 +143,7 @@ export function ActivityNewPage() {
       <S.Form onSubmit={onSubmit} noValidate>
         <S.FormGrid>
           <S.FormCard aria-labelledby="activity-info">
-            <CardTitle id="activity-info">활동 정보</CardTitle>
+            <A11yTitle id="activity-info">활동 정보</A11yTitle>
             <TextField
               label="제목"
               required
@@ -222,7 +227,7 @@ export function ActivityNewPage() {
           </S.FormCard>
 
           <S.FormCard aria-labelledby="activity-manage">
-            <CardTitle id="activity-manage">관리 설정</CardTitle>
+            <A11yTitle id="activity-manage">관리 설정</A11yTitle>
             <DepartmentSelect
               departments={departments}
               value={values.departmentId}
@@ -248,7 +253,7 @@ export function ActivityNewPage() {
             {error}
           </Banner>
         )}
-        <S.FormButtons>
+        <ActionBar>
           <Button disabled={busy} onClick={onDraft}>
             임시 저장
           </Button>
@@ -260,38 +265,8 @@ export function ActivityNewPage() {
           >
             활동 등록
           </Button>
-        </S.FormButtons>
+        </ActionBar>
       </S.Form>
     </>
-  );
-}
-
-function ScopeField({
-  value,
-  onChange,
-}: {
-  value: ActivityScope;
-  onChange: (scope: ActivityScope) => void;
-}) {
-  return (
-    <FieldGroup
-      label="공개 범위"
-      required
-      hint="전체 공개는 모든 유저가, 학생회는 학생회만 볼 수 있어요."
-    >
-      {(labelId) => (
-        <Stack $gap={300} role="radiogroup" aria-labelledby={labelId}>
-          {activityScopes.map((scope) => (
-            <OptionCard
-              key={scope}
-              name="new-activity-scope"
-              title={scope}
-              checked={value === scope}
-              onChange={() => onChange(scope)}
-            />
-          ))}
-        </Stack>
-      )}
-    </FieldGroup>
   );
 }
