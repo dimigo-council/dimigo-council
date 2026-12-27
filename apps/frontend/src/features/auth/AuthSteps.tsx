@@ -8,7 +8,6 @@ import {
 } from '../../dimi-ui-kit/index.ts';
 import { TextButtonLink } from '../../components/ui/index.ts';
 import { GoogleLogo } from './GoogleLogo.tsx';
-import type { Session } from '../../app/session.ts';
 import { errorMessage } from '../../lib/api.ts';
 import {
   isSchoolEmail,
@@ -166,7 +165,7 @@ export function CodeStep({
 }: {
   flow: AuthFlow;
   email: string;
-  onVerified: (session: Session | null) => void;
+  onVerified: () => void;
 }) {
   const text = copy[flow];
   const [code, setCode] = useState('');
@@ -184,7 +183,8 @@ export function CodeStep({
     }
     setBusy(true);
     try {
-      onVerified(await verifyCode(flow, email, code));
+      await verifyCode(flow, email, code);
+      onVerified();
     } catch (caught) {
       setError(
         errorMessage(caught, '확인하지 못했어요. 잠시 후 다시 시도해 주세요.'),

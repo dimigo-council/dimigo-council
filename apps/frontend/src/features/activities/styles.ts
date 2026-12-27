@@ -1,68 +1,58 @@
-/* 활동: 활동 목록 · 활동 상세 · 활동 등록 */
-import { Link } from 'react-router';
+/* 활동·업무의 상세 화면과 작성 화면 */
 import styled, { css } from 'styled-components';
-import { chipStyles } from '../../dimi-ui-kit/index.ts';
-import { Card, CardHead, CardTitle, Stack } from '../../components/ui/index.ts';
+import { Card } from '../../components/ui/index.ts';
 
-/** Figma Toolbar: 칩 위아래 4 */
-export const Filters = styled.div`
-  padding: ${({ theme }) => theme.spacing[100]} 0;
-`;
-
-/* ---------- 상세 ---------- */
-
-export const HeadCard = styled(Card)`
-  padding: ${({ theme }) => theme.spacing[700]};
+/** 상세 화면 맨 위 카드: 왼쪽 정보, 오른쪽 버튼 */
+export const HeadCard = styled(Card).attrs({ $wide: true })`
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: ${({ theme }) => theme.spacing[400]};
 `;
 
 export const HeadMain = styled.div`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing[300]};
-  min-width: 0;
-  flex: 1 1 480px;
+  ${({ theme: t }) => css`
+    display: grid;
+    flex: 1 1 480px;
+    gap: ${t.spacing[300]};
+    min-width: 0;
+
+    @media (max-width: 600px) {
+      flex-basis: 100%;
+    }
+    > h1 {
+      ${t.text.titleStrong}
+      margin: 0;
+      color: ${t.colors.core.glyph.primary};
+    }
+    > p {
+      ${t.text.bodyRegular}
+      margin: 0;
+      color: ${t.colors.core.glyph.secondary};
+      white-space: pre-wrap;
+    }
+  `}
 `;
 
-export const HeadBadges = styled.div`
+/** 상태 배지 옆 번호 */
+export const Badges = styled.div`
   ${({ theme: t }) => css`
-    ${t.text.footnoteWeak}
+    ${t.text.footnoteRegular}
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: ${t.spacing[200]};
     color: ${t.colors.core.glyph.secondary};
+
+    a {
+      color: inherit;
+    }
   `}
 `;
 
-export const HeadTitle = styled.h1`
-  ${({ theme: t }) => css`
-    ${t.text.titleStrong}
-    margin: 0;
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-/** 등록·추가 화면 제목 */
-/** Figma "Page heading": 높이 56 (제목 34 + 아래 여백) */
-export const PageTitle = styled(HeadTitle)`
-  min-height: 56px;
-`;
-
-export const Restored = styled.div``;
-
-export const HeadDescription = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.calloutWeak}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-export const HeadMeta = styled.ul`
+/** 아이콘이 붙은 정보 줄: 담당 부서, 담당자, 날짜 */
+export const Meta = styled.ul`
   ${({ theme: t }) => css`
     ${t.text.calloutRegular}
     display: flex;
@@ -78,27 +68,61 @@ export const HeadMeta = styled.ul`
       align-items: center;
       gap: ${t.spacing[150]};
     }
-    a {
-      color: inherit;
+  `}
+`;
+
+/** 작성 화면: 내용 카드 + 설정 카드(416) */
+export const FormGrid = styled.div`
+  ${({ theme: t }) => css`
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 416px;
+    align-items: start;
+    gap: ${t.spacing[550]};
+
+    @media (max-width: 960px) {
+      grid-template-columns: minmax(0, 1fr);
     }
   `}
 `;
 
-export const HeadActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+/** 입력칸을 쌓는 카드 */
+export const FormCard = styled(Card).attrs({ $wide: true })`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[500]};
 `;
 
-export const ShareStatus = styled.span`
+export const Form = styled.form`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[550]};
+  min-width: 0;
+`;
+
+/** 작성 화면 아래 버튼 줄 */
+export const FormButtons = styled.div`
   ${({ theme: t }) => css`
-    ${t.text.footnoteWeak}
-    color: ${t.colors.core.glyph.secondary};
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${t.spacing[300]};
+
+    > * {
+      min-width: 120px;
+    }
+    > :last-child {
+      min-width: 160px;
+    }
   `}
 `;
 
-/* 활동 계획서 */
+/** 수정 화면 아래 버튼 줄: 왼쪽 삭제, 오른쪽 취소·저장 */
+export const EditButtons = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[200]};
+`;
+
+/* ---------- 활동 계획서 ---------- */
+
 export const PlanList = styled.dl`
   ${({ theme: t }) => css`
     ${t.text.calloutRegular}
@@ -106,10 +130,11 @@ export const PlanList = styled.dl`
     grid-template-columns: 64px minmax(0, 1fr);
     margin: 0;
     color: ${t.colors.core.glyph.primary};
+    overflow-wrap: anywhere;
 
-    /* Figma Row: 위 테두리 Outline, 위아래 12, 이름과 값 사이 16 */
     dt,
     dd {
+      margin: 0;
       padding: ${t.spacing[300]} 0;
       border-top: 1px solid ${t.colors.core.outline};
     }
@@ -118,239 +143,21 @@ export const PlanList = styled.dl`
       color: ${t.colors.core.glyph.secondary};
     }
     dd {
-      margin: 0;
       padding-left: ${t.spacing[400]};
+      white-space: pre-wrap;
     }
-    ol,
     ul {
       display: grid;
-      gap: ${t.spacing[100]};
+      gap: ${t.spacing[200]};
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    ol {
-      gap: ${t.spacing[200]};
-    }
-    ol li {
-      display: grid;
-      gap: ${t.spacing[100]};
-    }
-    ol strong {
+    strong {
       ${t.text.calloutStrong}
+      display: block;
     }
-    ol span {
-      ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.secondary};
-    }
-  `}
-`;
-
-/* 업무 · 연결된 질의 · 연결된 설문 */
-export const MiniList = styled.ul`
-  ${({ theme: t }) => css`
-    display: grid;
-    gap: ${t.spacing[300]};
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      display: flex;
-      align-items: center;
-      gap: ${t.spacing[300]};
-      min-width: 0;
-    }
-  `}
-`;
-
-export const MiniTitle = styled.span<{ $done?: boolean }>`
-  ${({ theme: t, $done }) => css`
-    ${t.text.calloutRegular}
-    flex: 1;
-    min-width: 0;
-    color: ${$done ? t.colors.core.glyph.secondary : t.colors.core.glyph.primary};
-    ${$done && 'text-decoration: line-through;'}
-  `}
-`;
-
-export const MiniTitleLink = styled(Link)`
-  ${({ theme: t }) => css`
-    ${t.text.calloutStrong}
-    flex: 1;
-    min-width: 0;
-    color: ${t.colors.core.glyph.primary};
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  `}
-`;
-
-export const MiniAside = styled.span`
-  ${({ theme: t }) => css`
-    ${t.text.footnoteWeak}
-    flex: none;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-export const SurveyIcon = styled.span`
-  ${({ theme: t }) => css`
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: ${t.radius.l};
-    background: ${t.colors.components.fill.primary};
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-export const ScopeOptions = styled.div`
-  display: grid;
-  gap: 8px;
-`;
-
-/* 이력 추가 */
-export const HistoryForm = styled.form`
-  ${({ theme: t }) => css`
-    display: grid;
-    gap: ${t.spacing[300]};
-    margin-bottom: ${t.spacing[550]};
-    padding: ${t.spacing[400]};
-    border-radius: ${t.radius.l};
-    background: ${t.colors.background.secondary};
-  `}
-`;
-
-export const HistoryFormRow = styled.div`
-  display: grid;
-  grid-template-columns: 140px 160px minmax(0, 1fr);
-  gap: 8px;
-
-  @media (max-width: 720px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`;
-
-export const Empty = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.calloutWeak}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-/* ---------- 등록 ---------- */
-
-/** 등록 화면: 내용 카드(760) + 설정 카드(416) */
-export const FormGrid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 416px;
-  align-items: start;
-  gap: ${({ theme }) => theme.spacing[550]};
-
-  @media (max-width: 960px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`;
-
-/** Figma 카드: 안쪽 32. 자식 간격 18은 kit Spacing에 없어 20으로 쓴다. */
-export const FormCard = styled(Card)`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing[500]};
-  padding: ${({ theme }) => theme.spacing[700]};
-`;
-
-/** 화면 전체 form: Body처럼 자식 사이 24 */
-export const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[550]};
-`;
-
-export const LinkedInquiries = styled.div`
-  display: grid;
-  gap: 8px;
-`;
-
-export const LinkedInquiryRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  > :first-child {
-    flex: 1;
-    min-width: 0;
-  }
-`;
-
-/** 아래 버튼 줄: 임시 저장(140) · 등록(160) */
-export const FormButtons = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing[300]};
-
-  > :nth-child(1) {
-    min-width: 120px;
-  }
-  > :nth-child(2) {
-    min-width: 160px;
-  }
-`;
-
-/** 추진 이력 카드: 안쪽 32, 제목과 이력 사이 24 */
-export const TimelineCard = styled(Card)`
-  ${({ theme: t }) => css`
-    padding: ${t.spacing[700]};
-
-    ${CardHead} {
-      margin-bottom: ${t.spacing[550]};
-    }
-  `}
-`;
-
-/** 오른쪽 카드 열: 카드 제목은 Body/Strong, 제목 줄과 내용 사이 16 */
-export const Side = styled(Stack)`
-  ${({ theme: t }) => css`
-    ${CardTitle} {
-      ${t.text.bodyStrong}
-    }
-    ${CardHead} {
-      margin-bottom: ${t.spacing[400]};
-    }
-  `}
-`;
-
-/** 이력의 연결 자료: kit Chip(Outline) 모양 링크 */
-export const ChipLink = styled(Link)`
-  ${({ theme: t }) => css`
-    ${chipStyles(t, { theme: 'outline' })}
-    align-self: flex-start;
-    text-decoration: none;
-  `}
-`;
-
-export const SurveyText = styled.span`
-  ${({ theme: t }) => css`
-    display: grid;
-    flex: 1;
-    gap: ${t.spacing[50]};
-    min-width: 0;
-
-    > a {
-      ${t.text.calloutStrong}
-      color: ${t.colors.core.glyph.primary};
-      text-decoration: none;
-    }
-    > a:hover {
-      text-decoration: underline;
-    }
-    > span {
+    small {
       ${t.text.footnoteRegular}
       color: ${t.colors.core.glyph.secondary};
     }

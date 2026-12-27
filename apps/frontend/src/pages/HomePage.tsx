@@ -1,108 +1,115 @@
 import { useLoaderData } from 'react-router';
+import { PageHeader } from '../app/PageHeader.tsx';
 import { useSession } from '../app/session.ts';
-import { Icon, Badge } from '../dimi-ui-kit/index.ts';
+import { Badge } from '../dimi-ui-kit/index.ts';
 import { iconAdd } from '../dimi-ui-kit/icons';
 import {
   ButtonLink,
   Card,
   CardHead,
   CardTitle,
+  EmptyState,
+  ItemRow,
+  List,
   MoreLink,
   Stack,
   statusTone,
   TwoColumn,
 } from '../components/ui/index.ts';
-import { api } from '../lib/api.ts';
-import { formatShortDate } from '../lib/date.ts';
-import { listPublicActivities } from '../features/activities/api.ts';
 import { ActivityStatusCard } from '../features/activities/ActivityStatusCard.tsx';
-import { listStudentInquiries } from '../features/inquiries/api.ts';
+import { listActivities } from '../features/activities/api.ts';
+import { listInquiries, type Inquiry } from '../features/inquiries/api.ts';
 import { listSurveys } from '../features/surveys/api.ts';
 import { UrgentSurveyCard } from '../features/surveys/UrgentSurveyCard.tsx';
-import * as S from './homeStyles.ts';
+import { api } from '../lib/api.ts';
+import { formatShortDate } from '../lib/date.ts';
 
-/** 학생 홈 (HOM-01~04) */
 export async function homeLoader() {
-  const [counts, activities, surveys, myInquiries] = await Promise.all([
+  const [counts, activities, surveys, inquiries] = await Promise.all([
     api<{ openSurveyCount: number; answeredInquiryCount: number }>(
       '/home/student',
     ),
-    listPublicActivities({ hideOnHold: true }),
-    listSurveys(),
-    listStudentInquiries({ mine: true }),
+    listActivities({ mode: 'visitor', hideOnHold: true }),
+    listSurveys({ mode: 'visitor' }),
+    listInquiries({ mode: 'visitor', mine: true }),
   ]);
-  return { counts, activities, surveys, myInquiries };
+  return { counts, activities, surveys, inquiries };
 }
 
+/** HOM-01: 0개인 항목은 말하지 않는다. */
+function summaryOf(surveys: number, answers: number) {
+  if (surveys && answers)
+    return `참여할 수 있는 설문이 ${surveys}개 있고, 내 질의 ${answers}건에 답변이 달렸어요.`;
+  if (surveys) return `참여할 수 있는 설문이 ${surveys}개 있어요.`;
+  if (answers) return `내 질의 ${answers}건에 답변이 달렸어요.`;
+  return '학생회에 궁금한 점이나 제안할 점이 있다면 질의를 남겨 주세요!';
+}
+
+/** 방문자 홈 (HOM-01~04) */
 export function HomePage() {
-  const { counts, activities, surveys, myInquiries } =
+  const { counts, activities, surveys, inquiries } =
     useLoaderData<typeof homeLoader>();
-  const session = useSession();
-
-  // HOM-01: 응답할 수 있는 진행 중 설문과 답변이 달린 내 질의 (서버가 센다)
-  const canJoin = counts.openSurveyCount;
-  const answered = counts.answeredInquiryCount;
-
+  const { name } = useSession();
   return (
     <>
-      <title>홈 | 디미고 학생회</title>
-      <S.Greeting>
-        <div>
-          <h1>안녕하세요, {session.name}님</h1>
-          <p>
-            참여할 수 있는 설문이 {canJoin}개 있고, 내 질의 {answered}건에
-            답변이 달렸어요.
-          </p>
-        </div>
-        <ButtonLink theme="accent" variant="primary" to="/inquiries/new">
-          <Icon icon={iconAdd} size={20} />
-          질의하기
-        </ButtonLink>
-      </S.Greeting>
-
+      <PageHeader
+        title={`안녕하세요, ${name}님`}
+        tabTitle="홈"
+        description={summaryOf(
+          counts.openSurveyCount,
+          counts.answeredInquiryCount,
+        )}
+        actions={
+          <ButtonLink
+            theme="accent"
+            variant="primary"
+            leadingIcon={iconAdd}
+            to="/inquiries/new"
+          >
+            질의하기
+          </ButtonLink>
+        }
+      />
       <TwoColumn>
-        <ActivityStatusCard
-          activities={activities}
-          moreTo="/activities"
-          activityTo={(activity) => `/activities/${activity.id}`}
-        />
+        <ActivityStatusCard activities={activities} base="/activities" />
         <Stack>
-          <UrgentSurveyCard
-            surveys={surveys}
-            respondTo={(survey) => `/surveys/${survey.id}`}
-          />
-          <Card aria-labelledby="my-inquiries-title">
-            <CardHead>
-              <CardTitle id="my-inquiries-title">내 질의</CardTitle>
-              <MoreLink size="small" to="/inquiries?mine">
-                질문과 건의
-              </MoreLink>
-            </CardHead>
-            {myInquiries.length > 0 ? (
-              <S.SideList>
-                {myInquiries.slice(0, 3).map((inquiry) => (
-                  <S.InquiryItem key={inquiry.id}>
-                    <S.ItemLink to={`/inquiries?mine&id=${inquiry.id}`}>
-                      {inquiry.title}
-                    </S.ItemLink>
-                    <S.ItemMeta>
-                      <Badge theme={statusTone.inquiry[inquiry.status]}>
-                        {inquiry.status}
-                      </Badge>
-                      {[
-                        inquiry.department ?? '담당자 배정 대기',
-                        formatShortDate(inquiry.submittedAt),
-                      ].join(' · ')}
-                    </S.ItemMeta>
-                  </S.InquiryItem>
-                ))}
-              </S.SideList>
-            ) : (
-              <S.Empty>아직 보낸 질의가 없어요.</S.Empty>
-            )}
-          </Card>
+          <UrgentSurveyCard surveys={surveys} />
+          <MyInquiries inquiries={inquiries} />
         </Stack>
       </TwoColumn>
     </>
+  );
+}
+
+/** 내 질의 (HOM-04) */
+function MyInquiries({ inquiries }: { inquiries: Inquiry[] }) {
+  return (
+    <Card aria-labelledby="my-inquiries-title">
+      <Stack $gap={300}>
+        <CardHead>
+          <CardTitle id="my-inquiries-title">내 질의</CardTitle>
+          <MoreLink to="/inquiries?mine">질문과 건의</MoreLink>
+        </CardHead>
+        {inquiries.length > 0 ? (
+          <List>
+            {inquiries.slice(0, 3).map((inquiry) => (
+              <ItemRow
+                key={inquiry.id}
+                title={inquiry.title}
+                text={`${inquiry.department?.name ?? '담당자 배정 대기'} · ${formatShortDate(inquiry.submittedAt)}`}
+                to={`/inquiries?mine&id=${inquiry.id}`}
+                aside={
+                  <Badge theme={statusTone.inquiry[inquiry.status]}>
+                    {inquiry.status}
+                  </Badge>
+                }
+              />
+            ))}
+          </List>
+        ) : (
+          <EmptyState compact>아직 보낸 질의가 없어요.</EmptyState>
+        )}
+      </Stack>
+    </Card>
   );
 }

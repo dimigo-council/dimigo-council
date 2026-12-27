@@ -1,82 +1,77 @@
 import { useState } from 'react';
-import styled from 'styled-components';
 import {
   Card,
   CardHead,
   CardTitle,
   EmptyState,
   FilterChips,
+  List,
   MoreLink,
+  Stack,
 } from '../../components/ui/index.ts';
-import { ActivityList, ActivityRow } from './ActivityRows.tsx';
-import type { Activity } from './types.ts';
+import type { Activity } from './api.ts';
+import { ActivityRow } from './ActivityRow.tsx';
 
-/* Figma Filters: 위아래 4, 카드 간격 12 */
-const Chips = styled.div`
-  padding: ${({ theme }) => theme.spacing[100]} 0;
-  margin-bottom: ${({ theme }) => theme.spacing[300]};
-`;
-
-const filters = ['all', '검토 중', '추진 중', '완료'] as const;
+/** 보류는 랜딩과 홈에 보이지 않는다 (LND-02, HOM-02). */
+const filters = ['전체', '검토 중', '추진 중', '완료'] as const;
 type Filter = (typeof filters)[number];
 
-/**
- * 홈·랜딩의 "활동 추진 현황": 전체 · 검토 중 · 추진 중 · 완료와 "더보기".
- * 보류 상태의 활동은 보여주지 않는다 (기능 명세서 LND-02, HOM-02).
- */
+const LIMIT = 5;
+
+/** 홈·랜딩의 활동 추진 현황 */
 export function ActivityStatusCard({
   activities,
-  title = '활동 추진 현황',
-  moreTo,
-  moreLabel = '더보기',
-  activityTo,
-  limit = 5,
+  base,
+  landing = false,
 }: {
   activities: Activity[];
-  title?: string;
-  moreTo: string;
-  moreLabel?: string;
-  activityTo: (activity: Activity) => string;
-  limit?: number;
+  /** 활동 화면의 주소: /activities, /work/activities */
+  base: string;
+  landing?: boolean;
 }) {
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('전체');
   const shown = activities
-    .filter((activity) => activity.status !== '보류')
-    .filter((activity) => filter === 'all' || activity.status === filter)
-    .slice(0, limit);
+    .filter((item) => filter === '전체' || item.status === filter)
+    .slice(0, LIMIT);
 
   return (
     <Card aria-labelledby="activity-status-title">
-      <CardHead>
-        <CardTitle id="activity-status-title">{title}</CardTitle>
-        <MoreLink to={moreTo} aria-label={`${title} ${moreLabel}`}>
-          {moreLabel}
-        </MoreLink>
-      </CardHead>
-      <Chips>
+      <Stack $gap={300}>
+        <CardHead>
+          <CardTitle id="activity-status-title">활동 추진 현황</CardTitle>
+          <MoreLink
+            to={base}
+            size={landing ? 'medium' : 'small'}
+            aria-label={`활동 ${landing ? '전체 보기' : '더보기'}`}
+          >
+            {landing ? '전체 보기' : '더보기'}
+          </MoreLink>
+        </CardHead>
         <FilterChips
           aria-label="활동 상태"
           value={filter}
           onChange={setFilter}
-          items={filters.map((value) => ({
-            value,
-            label: value === 'all' ? '전체' : value,
-          }))}
+          items={filters.map((value) => ({ value, label: value }))}
         />
-      </Chips>
-      {shown.length > 0 ? (
-        <ActivityList aria-label={title}>
-          {shown.map((activity) => (
-            <ActivityRow
-              key={activity.id}
-              activity={activity}
-              to={activityTo(activity)}
-            />
-          ))}
-        </ActivityList>
-      ) : (
-        <EmptyState>이 상태의 활동이 없어요.</EmptyState>
-      )}
+        {shown.length > 0 ? (
+          <List>
+            {shown.map((activity) => (
+              <ActivityRow
+                key={activity.id}
+                activity={activity}
+                to={`${base}/${activity.id}`}
+                linked={!landing}
+              />
+            ))}
+          </List>
+        ) : (
+          <EmptyState compact>
+            {filter === '전체'
+              ? '아직 등록된 활동이 없어요.'
+              : `${filter}인 활동이 없어요.`}
+          </EmptyState>
+        )}
+      </Stack>
     </Card>
   );
 }

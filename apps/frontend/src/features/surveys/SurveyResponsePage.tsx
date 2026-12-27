@@ -1,201 +1,228 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
+  redirect,
   useLoaderData,
   useNavigate,
   type LoaderFunctionArgs,
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath } from '../../app/mode.ts';
-import { Button } from '../../dimi-ui-kit/index.ts';
-import { Breadcrumbs } from '../../components/ui/index.ts';
-import { errorMessage } from '../../lib/api.ts';
+import { Banner, Button } from '../../dimi-ui-kit/index.ts';
+import {
+  Breadcrumbs,
+  Card,
+  CardTitle,
+  Note,
+  useToast,
+} from '../../components/ui/index.ts';
 import { formatShortDate } from '../../lib/date.ts';
-import { getSurvey, saveDraft, submitResponse } from './api.ts';
-import { isAnswered } from './format.ts';
+import { useAction } from '../../lib/useAction.ts';
+import * as A from '../activities/styles.ts';
+import {
+  getSurvey,
+  isAnswered,
+  submitResponse,
+  type Answers,
+  type Question,
+  type Survey,
+  type SurveyDetail,
+} from './api.ts';
 import { QuestionCard } from './QuestionCard.tsx';
-import type {
-  Answers,
-  AnswerValue,
-  Question,
-  SurveyWithResponse,
-} from './types.ts';
 import * as S from './styles.ts';
 
 export async function surveyLoader({ params }: LoaderFunctionArgs) {
-  return getSurvey(params.surveyId ?? '');
+  const survey = await getSurvey(params.surveyId ?? '');
+  // 작성 중인 설문은 학생회만 받는다. 응답할 화면이 없으니 이어서 작성하게 한다.
+  if (survey.status === '작성 중')
+    throw redirect(`/work/surveys/${survey.id}/edit`);
+  return survey;
 }
 
-/** 한 화면에 보이는 문항 수 (Figma: 1–2 문항, 3–4 문항) */
+/** 한 화면에 보이는 문항 수 */
 const PER_PAGE = 2;
 
 export function SurveyResponsePage() {
   const survey = useLoaderData<typeof surveyLoader>();
-  // 다른 설문으로 이동하면 입력 상태를 새로 시작한다.
   return <SurveyForm key={survey.id} survey={survey} />;
 }
 
-function answerText(value: AnswerValue | undefined) {
-  if (!isAnswered(value)) return '답하지 않음';
-  return Array.isArray(value) ? value.join(', ') : value;
+/** 응답할 수 없는 이유 (SRV-C3) */
+function blockedText(survey: Survey): { title: string; text: string } | null {
+  switch (survey.blockedReason) {
+    case null:
+      return null;
+    case '시작 전':
+      return {
+        title: '아직 시작하지 않은 설문이에요',
+        text: survey.opensAt
+          ? `${formatShortDate(survey.opensAt)}부터 응답할 수 있어요.`
+          : '문항만 볼 수 있어요.',
+      };
+    case '마감':
+      return { title: '마감된 설문이에요', text: '문항만 볼 수 있어요.' };
+    case '응답 완료':
+      return {
+        title: '이미 응답한 설문이에요',
+        text: '제출한 응답은 고치거나 취소할 수 없어요.',
+      };
+    case '대상 학년 아님':
+      return {
+        title: `${survey.audience}만 응답할 수 있는 설문이에요`,
+        text: '문항만 볼 수 있어요.',
+      };
+    case '학년/반 정보 없음':
+      return {
+        title: '학년과 반을 입력한 사람만 응답할 수 있어요',
+        text: '회원가입할 때 학년과 반을 입력하지 않아 문항만 볼 수 있어요.',
+      };
+  }
 }
 
-/** 학생 / 설문 참여 (SRV-C3). 두 문항씩 넘기고, 마지막에 답변을 확인한 뒤 제출한다. */
-function SurveyForm({ survey }: { survey: SurveyWithResponse }) {
+/** 설문 참여 (SRV-C3): 두 문항씩 답하고, 마지막에 내 답변을 확인한 뒤 제출한다. */
+function SurveyForm({ survey }: { survey: SurveyDetail }) {
   const navigate = useNavigate();
   const base = useBasePath();
-  const [answers, setAnswers] = useState<Answers>(survey.myAnswers);
+  const toast = useToast();
+  const { busy, error, run } = useAction('응답을 제출하지 못했어요.');
+  const [answers, setAnswers] = useState<Answers>({});
   const [page, setPage] = useState(0);
   const [tried, setTried] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
-  const [error, setError] = useState('');
 
   const { questions } = survey;
-  const total = questions.length;
-  const pageCount = Math.ceil(total / PER_PAGE);
-  // 마지막 페이지 다음은 답변 확인 (설계되지 않은 화면, 기능 명세서 7장)
+  const blocked = blockedText(survey);
+  const pageCount = Math.ceil(questions.length / PER_PAGE);
   const reviewing = page === pageCount;
   const shown = questions.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
-  const missing = (list: Question[]) =>
-    list.filter((q) => q.required && !isAnswered(answers[q.id]));
-  const submitted = survey.myStatus === 'submitted';
-  // 응답은 한 번만 낼 수 있고, 마감됐거나 응답 대상이 아니면 볼 수만 있다.
-  const locked = survey.isClosed || submitted || !survey.canRespond;
-
-  const meta = `${survey.isClosed ? '마감' : '진행 중'} · ${total}문항 · ${formatShortDate(survey.closesAt)} 마감`;
+  const missing = (question: Question) =>
+    question.required && !isAnswered(answers[question.id]);
 
   const goTo = (next: number) => {
     setPage(next);
     setTried(false);
     window.scrollTo({ top: 0 });
   };
-
   const onNext = () => {
-    if (!locked && missing(shown).length > 0) {
-      setTried(true);
-      return;
-    }
-    if (!locked) void saveDraft(survey.id, answers);
-    goTo(page + 1);
+    if (!blocked && shown.some(missing)) setTried(true);
+    else goTo(page + 1);
   };
-
-  const onPrevious = async () => {
-    if (page === 0) {
-      if (!locked) await saveDraft(survey.id, answers);
-      await navigate(base('/surveys'));
-      return;
-    }
-    goTo(page - 1);
-  };
-
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!reviewing) {
-      onNext();
-      return;
-    }
-    if (locked || status === 'saving') return;
-    setStatus('saving');
-    try {
+  const onPrevious = () =>
+    page === 0 ? void navigate(base('/surveys')) : goTo(page - 1);
+  const onSubmit = () =>
+    void run(async () => {
       await submitResponse(survey.id, answers);
+      toast('응답을 제출했어요.');
       await navigate(base('/surveys'));
-    } catch (caught) {
-      setStatus('error');
-      setError(
-        errorMessage(
-          caught,
-          '제출하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        ),
-      );
-    }
-  };
+    });
 
+  const breadcrumbs = (
+    <Breadcrumbs
+      items={[{ label: '설문', to: base('/surveys') }, { label: '설문 참여' }]}
+    />
+  );
+  const errorBanner = error && (
+    <Banner theme="negative" role="alert">
+      {error}
+    </Banner>
+  );
+
+  if (reviewing)
+    return (
+      <>
+        {breadcrumbs}
+        <PageHeader
+          title="답변 확인"
+          description="제출한 뒤에는 고치거나 취소할 수 없어요."
+        />
+        <Card>
+          <S.Review>
+            {questions.map((question, index) => {
+              const value = answers[question.id];
+              return (
+                <div key={question.id}>
+                  <dt>
+                    {index + 1}. {question.title}
+                  </dt>
+                  <dd>
+                    {!isAnswered(value)
+                      ? '답하지 않음'
+                      : Array.isArray(value)
+                        ? value.join(', ')
+                        : value}
+                  </dd>
+                </div>
+              );
+            })}
+          </S.Review>
+        </Card>
+        {errorBanner}
+        <A.FormButtons>
+          <Button onClick={onPrevious}>이전</Button>
+          <Button
+            theme="accent"
+            variant="primary"
+            disabled={busy}
+            onClick={onSubmit}
+          >
+            제출하기
+          </Button>
+        </A.FormButtons>
+      </>
+    );
+
+  const last = page === pageCount - 1;
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: '설문', to: base('/surveys') },
-          { label: '설문 참여' },
-        ]}
-      />
-      <PageHeader title="설문 참여" tall />
-      <S.SurveySheet
-        onSubmit={onSubmit}
-        noValidate
-        aria-labelledby="survey-title"
-      >
-        <S.SurveyMeta>{meta}</S.SurveyMeta>
-        <S.SurveyTitle id="survey-title">{survey.title}</S.SurveyTitle>
-        {survey.intro && <S.SurveyLead>{survey.intro}</S.SurveyLead>}
-
-        {reviewing ? (
-          <S.ReviewList aria-label="내 답변">
-            {questions.map((question, index) => (
-              <div key={question.id}>
-                <dt>
-                  {index + 1} / {total} · {question.title}
-                </dt>
-                <dd>{answerText(answers[question.id])}</dd>
-              </div>
-            ))}
-          </S.ReviewList>
-        ) : (
-          shown.map((question, index) => {
-            const number = page * PER_PAGE + index + 1;
-            const unanswered =
-              tried && question.required && !isAnswered(answers[question.id]);
-            return (
-              <QuestionCard
-                key={question.id}
-                question={question}
-                number={number}
-                total={total}
-                value={answers[question.id]}
-                disabled={locked}
-                error={unanswered ? '이 문항에 답해 주세요.' : undefined}
-                onChange={(value) =>
-                  setAnswers((prev) => ({ ...prev, [question.id]: value }))
-                }
-              />
-            );
-          })
-        )}
-        {status === 'error' && (
-          <S.QuestionError role="alert">{error}</S.QuestionError>
-        )}
-      </S.SurveySheet>
-
-      <S.SurveyActions>
-        <Button onClick={() => void onPrevious()}>이전</Button>
-        {reviewing ? (
-          !locked && (
-            <Button
-              theme="accent"
-              variant="primary"
-              disabled={status === 'saving'}
-              onClick={(event) => void onSubmit(event)}
-            >
-              제출하기
-            </Button>
-          )
-        ) : (
+      {breadcrumbs}
+      <PageHeader title="설문 참여" tabTitle={survey.title} />
+      {blocked ? (
+        <Banner theme="warning" title={blocked.title}>
+          {blocked.text}
+        </Banner>
+      ) : (
+        survey.collectsClass && (
+          <Banner title="학년과 반을 함께 저장해요">
+            누가 응답했는지는 학생회에도 보이지 않아요.
+          </Banner>
+        )
+      )}
+      <S.Sheet aria-labelledby="survey-title">
+        <Note>
+          {survey.status} · {questions.length}문항
+          {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
+        </Note>
+        <CardTitle id="survey-title">{survey.title}</CardTitle>
+        {survey.intro && <Note>{survey.intro}</Note>}
+        {shown.map((question, index) => (
+          <QuestionCard
+            key={question.id}
+            question={question}
+            number={page * PER_PAGE + index + 1}
+            total={questions.length}
+            value={answers[question.id]}
+            disabled={blocked !== null}
+            error={
+              tried && missing(question) ? '이 문항에 답해 주세요.' : undefined
+            }
+            onChange={(value) =>
+              setAnswers((current) => ({ ...current, [question.id]: value }))
+            }
+          />
+        ))}
+      </S.Sheet>
+      <A.FormButtons>
+        <Button onClick={onPrevious}>이전</Button>
+        {!(blocked && last) && (
           <Button theme="accent" variant="primary" onClick={onNext}>
-            {page === pageCount - 1 ? '답변 확인' : '다음 문항'}
+            {last ? '답변 확인' : '다음'}
           </Button>
         )}
-      </S.SurveyActions>
-      <S.SurveyNote>
-        {survey.isClosed
-          ? '마감된 설문입니다. 응답을 새로 낼 수 없습니다.'
-          : submitted
-            ? '이미 응답한 설문입니다. 응답은 한 번만 낼 수 있고 고칠 수 없습니다.'
-            : !survey.canRespond
-              ? survey.collectsClass
-                ? '응답 대상이 아닙니다. 학년·반을 수집하는 설문은 회원가입 때 학년·반을 입력한 학생만 응답할 수 있습니다.'
-                : `응답 대상(${survey.audience})이 아닙니다.`
-              : reviewing
-                ? '제출한 뒤에는 응답을 고칠 수 없습니다.'
-                : `${total}문항을 모두 완료한 뒤 답변을 확인하고 제출할 수 있습니다.`}
-      </S.SurveyNote>
+      </A.FormButtons>
+      {!blocked && (
+        <Note>
+          {questions.length}문항을 모두 완료한 뒤 답변을 확인하고 제출할 수
+          있어요.
+        </Note>
+      )}
     </>
   );
 }

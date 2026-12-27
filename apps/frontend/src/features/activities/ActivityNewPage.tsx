@@ -1,338 +1,297 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   useLoaderData,
   useNavigate,
   type LoaderFunctionArgs,
 } from 'react-router';
+import styled from 'styled-components';
+import { PageHeader } from '../../app/PageHeader.tsx';
 import { useSession } from '../../app/session.ts';
 import {
   Banner,
   Button,
   Dropdown,
+  IconButton,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
+import { iconAdd, iconClose } from '../../dimi-ui-kit/icons';
 import {
   Breadcrumbs,
   CardTitle,
-  FieldFoot,
-  FieldHint,
-  FieldLabel,
-  FieldRoot,
+  FieldGroup,
   OptionCard,
-  Select,
+  Stack,
   TextArea,
   TextField,
+  useToast,
 } from '../../components/ui/index.ts';
-import { errorMessage } from '../../lib/api.ts';
-import { listCouncilInquiries } from '../inquiries/api.ts';
+import { useAction } from '../../lib/useAction.ts';
+import { isDisclosed, listInquiries } from '../inquiries/api.ts';
 import { listDepartments, listMembers } from '../members/api.ts';
-import type { Department } from '../members/types.ts';
-import { createActivity, getActivityDraft, saveActivityDraft } from './api.ts';
+import { DepartmentSelect, MemberSelect } from '../members/fields.tsx';
 import {
   activityScopes,
-  type ActivityDraft,
+  createActivity,
+  getActivityDraft,
+  saveActivityDraft,
   type ActivityScope,
-} from './types.ts';
+  type NewActivity,
+} from './api.ts';
 import * as S from './styles.ts';
 
 /**
- * 활동 등록. ?inquiry=128이면 그 질의를 연결해 시작하고(질의함의 "활동으로 등록"),
- * ?draft면 임시 저장한 내용을 불러온다(활동 목록의 "불러오기").
+ * ?inquiry=128: 그 질의를 연결해 시작한다 (SGT-U2). 공개되지 않은 질의의 내용은 채우지 않는다.
+ * ?draft: 임시 저장한 내용을 불러온다 (AGD-C2).
  */
 export async function activityNewLoader({ request }: LoaderFunctionArgs) {
   const params = new URL(request.url).searchParams;
   const [inquiries, members, departments, draft] = await Promise.all([
-    listCouncilInquiries(),
+    listInquiries(),
     listMembers(),
     listDepartments(),
-    params.has('draft') ? getActivityDraft() : Promise.resolve(null),
+    params.has('draft') ? getActivityDraft() : null,
   ]);
-  const inquiryId = params.get('inquiry');
-  const fromInquiry = inquiries.find((inquiry) => inquiry.id === inquiryId);
-  const initial: ActivityDraft = draft ?? {
-    title: fromInquiry?.title ?? '',
-    inquiryIds: fromInquiry ? [fromInquiry.id] : [],
-    firstRecord: fromInquiry
-      ? `‘${fromInquiry.title}’ 질의가 공감 ${fromInquiry.likes}개를 받아 활동 후보로 올라왔어요.`
-      : '',
-    department: fromInquiry?.department,
-  };
-  return {
-    inquiries,
-    members,
-    departments: departments.map((item) => item.name),
-    initial,
-    restored: draft !== null,
-  };
+  const from = inquiries.find(({ id }) => String(id) === params.get('inquiry'));
+  const initial: Partial<NewActivity> =
+    draft ??
+    (from
+      ? {
+          inquiryIds: [from.id],
+          ...(isDisclosed(from)
+            ? { title: from.title, firstRecord: from.body.slice(0, 100).trim() }
+            : { scope: '학생회' }),
+        }
+      : {});
+  return { inquiries, members, departments, initial };
 }
 
-const NONE = '';
+const InquiryRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[200]};
 
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+`;
+
+/** 활동 등록 (AGD-C1) */
 export function ActivityNewPage() {
-  const { inquiries, members, departments, initial, restored } =
+  const { inquiries, members, departments, initial } =
     useLoaderData<typeof activityNewLoader>();
   const session = useSession();
   const navigate = useNavigate();
-  const formRef = useRef<HTMLFormElement>(null);
+  const toast = useToast();
+  const { busy, error, run } = useAction('활동을 등록하지 못했어요.');
+  const [tried, setTried] = useState(false);
+  const [values, setValues] = useState<NewActivity>({
+    title: '',
+    description: '',
+    scope: '전체 공개',
+    departmentId: session.departmentId ?? null,
+    ownerId: session.id,
+    firstRecord: '',
+    inquiryIds: [],
+    ...initial,
+  });
+  /** 고르기 칸 하나가 연결된 질의 하나. 0은 아직 고르지 않은 칸이다. */
+  const [linked, setLinked] = useState(
+    values.inquiryIds.length > 0 ? values.inquiryIds : [0],
+  );
+  const update = (patch: Partial<NewActivity>) =>
+    setValues((current) => ({ ...current, ...patch }));
 
-  const [title, setTitle] = useState(initial.title ?? '');
-  const [inquiryIds, setInquiryIds] = useState<string[]>(
-    initial.inquiryIds?.length ? initial.inquiryIds : [NONE],
-  );
-  const [firstRecord, setFirstRecord] = useState(initial.firstRecord ?? '');
-  const [description, setDescription] = useState(initial.description ?? '');
-  const [department, setDepartment] = useState<Department>(
-    initial.department ??
-      (session.department && departments.includes(session.department)
-        ? session.department
-        : ''),
-  );
-  const [ownerId, setOwnerId] = useState(
-    initial.ownerId ??
-      (members.some((member) => member.id === session.id) ? session.id : ''),
-  );
-  const [scope, setScope] = useState<ActivityScope>(
-    initial.scope ?? '전체 공개',
-  );
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>(
-    'idle',
-  );
-  const [saveError, setSaveError] = useState('');
-
-  const linked = inquiryIds.filter((id) => id !== NONE);
-  const values = {
-    title,
-    description,
-    inquiryIds: linked,
-    firstRecord,
-    department,
-    ownerId,
-    scope,
+  const body: NewActivity = {
+    ...values,
+    title: values.title.trim(),
+    firstRecord: values.firstRecord.trim(),
+    inquiryIds: linked.filter((id) =>
+      inquiries.some((inquiry) => inquiry.id === id),
+    ),
   };
 
-  const onDraft = async () => {
-    try {
-      await saveActivityDraft(values);
-      setStatus('saved');
-    } catch (caught) {
-      setStatus('error');
-      setSaveError(errorMessage(caught, '임시 저장하지 못했습니다.'));
-    }
-  };
-
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (status === 'saving') return;
-    if (!title.trim()) {
-      setError('활동 제목을 적어주세요.');
-      formRef.current
-        ?.querySelector<HTMLElement>('[data-field="title"]')
-        ?.focus();
-      return;
-    }
-    setStatus('saving');
-    try {
-      // 질의 연결과 질의 기록은 서버가 활동을 만들면서 함께 남긴다.
-      const id = await createActivity(values);
+    setTried(true);
+    if (!body.title || !body.firstRecord || !body.ownerId) return;
+    void run(async () => {
+      const { id } = await createActivity(body);
       await navigate(`/work/activities/${id}`);
-    } catch (caught) {
-      setStatus('error');
-      setSaveError(
-        errorMessage(caught, '등록하지 못했습니다. 잠시 후 다시 시도해주세요.'),
-      );
-    }
+    });
   };
-
-  const setInquiryAt = (index: number, value: string) =>
-    setInquiryIds((current) =>
-      current.map((item, i) => (i === index ? value : item)),
-    );
+  const onDraft = () =>
+    void run(async () => {
+      await saveActivityDraft(body);
+      toast('임시 저장했어요. 활동 목록에서 불러올 수 있어요.');
+    });
 
   return (
     <>
-      <title>활동 등록 | 디미고 학생회</title>
       <Breadcrumbs
         items={[
           { label: '활동', to: '/work/activities' },
           { label: '활동 등록' },
         ]}
       />
-      <S.PageTitle>활동 등록</S.PageTitle>
-
-      {restored && (
-        <S.Restored>
-          <Banner>임시 저장한 내용을 불러왔어요.</Banner>
-        </S.Restored>
-      )}
-
-      <S.Form ref={formRef} onSubmit={onSubmit} noValidate>
+      <PageHeader title="활동 등록" />
+      <S.Form onSubmit={onSubmit} noValidate>
         <S.FormGrid>
           <S.FormCard aria-labelledby="activity-info">
             <CardTitle id="activity-info">활동 정보</CardTitle>
             <TextField
-              label="활동 제목"
-              data-field="title"
+              label="제목"
+              required
               maxLength={60}
-              value={title}
-              error={error}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                setError('');
-              }}
+              value={values.title}
+              error={tried && !body.title ? '제목을 적어 주세요.' : ''}
+              onClear={() => update({ title: '' })}
+              onChange={(event) => update({ title: event.target.value })}
             />
-            <FieldRoot>
-              <FieldLabel as="span" id="linked-inquiries">
-                연결 질의
-              </FieldLabel>
-              <S.LinkedInquiries
-                role="group"
-                aria-labelledby="linked-inquiries"
-              >
-                {inquiryIds.map((value, index) => (
-                  <S.LinkedInquiryRow key={index}>
-                    <Dropdown
-                      aria-label={`연결 질의 ${index + 1}`}
-                      value={value}
-                      onChange={(event) =>
-                        setInquiryAt(index, event.target.value)
-                      }
-                    >
-                      <option value={NONE}>질의 연결 안함</option>
-                      {inquiries
-                        .filter(
-                          (inquiry) =>
-                            inquiry.id === value ||
-                            !inquiryIds.includes(inquiry.id),
-                        )
-                        .map((inquiry) => (
-                          <option key={inquiry.id} value={inquiry.id}>
-                            질의 #{inquiry.id} · {inquiry.title}
-                          </option>
-                        ))}
-                    </Dropdown>
-                    {inquiryIds.length > 1 && (
-                      <TextButton
-                        size="small"
-                        onClick={() =>
-                          setInquiryIds((current) =>
-                            current.filter((_, i) => i !== index),
+            <FieldGroup
+              label="연결된 질문과 건의"
+              hint="질의를 연결하면 추진 이력에 자동으로 남아요."
+            >
+              {(labelId) => (
+                <Stack $gap={200} role="group" aria-labelledby={labelId}>
+                  {linked.map((value, index) => (
+                    <InquiryRow key={index}>
+                      <Dropdown
+                        aria-label={`연결된 질문과 건의 ${index + 1}`}
+                        value={value}
+                        onChange={(event) =>
+                          setLinked(
+                            linked.with(index, Number(event.target.value)),
                           )
                         }
                       >
-                        빼기
+                        <option value={0}>연결 안 함</option>
+                        {inquiries
+                          .filter(
+                            ({ id }) => id === value || !linked.includes(id),
+                          )
+                          .map((inquiry) => (
+                            <option key={inquiry.id} value={inquiry.id}>
+                              질의 #{inquiry.id} · {inquiry.title}
+                            </option>
+                          ))}
+                      </Dropdown>
+                      {linked.length > 1 && (
+                        <IconButton
+                          theme="plain"
+                          size="medium"
+                          icon={iconClose}
+                          label={`질의 ${index + 1} 연결 빼기`}
+                          onClick={() => setLinked(linked.toSpliced(index, 1))}
+                        />
+                      )}
+                    </InquiryRow>
+                  ))}
+                  {!linked.includes(0) && (
+                    <div>
+                      <TextButton
+                        size="small"
+                        leadingIcon={iconAdd}
+                        onClick={() => setLinked([...linked, 0])}
+                      >
+                        질의 더 연결하기
                       </TextButton>
-                    )}
-                  </S.LinkedInquiryRow>
-                ))}
-                <div>
-                  <TextButton
-                    size="small"
-                    onClick={() =>
-                      setInquiryIds((current) => [...current, NONE])
-                    }
-                  >
-                    + 질의 더 연결하기
-                  </TextButton>
-                </div>
-              </S.LinkedInquiries>
-              <FieldFoot>
-                <FieldHint>
-                  질의를 연결하면 활동 상세에 질의 기록이 자동으로 남아요.
-                </FieldHint>
-              </FieldFoot>
-            </FieldRoot>
+                    </div>
+                  )}
+                </Stack>
+              )}
+            </FieldGroup>
             <TextField
               label="첫 추진 기록"
+              required
               maxLength={100}
-              hint="활동 상세 진행 기록의 첫 항목으로 남아요."
-              value={firstRecord}
-              onChange={(event) => setFirstRecord(event.target.value)}
+              hint="추진 이력의 첫 항목이 돼요."
+              value={values.firstRecord}
+              error={
+                tried && !body.firstRecord ? '첫 추진 기록을 적어 주세요.' : ''
+              }
+              onChange={(event) => update({ firstRecord: event.target.value })}
             />
             <TextArea
-              label="활동 설명"
-              rows={4}
+              label="설명"
               maxLength={500}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
+              placeholder="활동의 배경과 목적을 적어 주세요"
+              value={values.description}
+              onChange={(event) => update({ description: event.target.value })}
             />
           </S.FormCard>
 
           <S.FormCard aria-labelledby="activity-manage">
             <CardTitle id="activity-manage">관리 설정</CardTitle>
-            <Select
-              label="담당 부서"
-              value={department}
-              onChange={(event) => setDepartment(event.target.value)}
-            >
-              <option value="">부서 없음</option>
-              {departments.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </Select>
-            <Select
+            <DepartmentSelect
+              departments={departments}
+              value={values.departmentId}
+              onChange={(departmentId) => update({ departmentId })}
+            />
+            <MemberSelect
               label="담당자"
-              value={ownerId}
-              onChange={(event) => setOwnerId(event.target.value)}
-            >
-              {!ownerId && <option value="">나 (등록하는 사람)</option>}
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.department
-                    ? `${member.name} (${member.department})`
-                    : member.name}
-                </option>
-              ))}
-            </Select>
-            <FieldRoot>
-              <FieldLabel as="span" id="activity-scope">
-                공개 범위
-              </FieldLabel>
-              <S.ScopeOptions
-                role="radiogroup"
-                aria-labelledby="activity-scope"
-              >
-                {activityScopes.map((item) => (
-                  <OptionCard
-                    key={item}
-                    name="new-activity-scope"
-                    title={item}
-                    checked={scope === item}
-                    onChange={() => setScope(item)}
-                  />
-                ))}
-              </S.ScopeOptions>
-              <FieldFoot>
-                <FieldHint>
-                  전체 공개는 모든 학생이, 학생회는 학생회 임원만 볼 수 있어요.
-                </FieldHint>
-              </FieldFoot>
-            </FieldRoot>
+              required
+              members={members}
+              value={values.ownerId}
+              error={tried && !values.ownerId ? '담당자를 골라 주세요.' : ''}
+              onChange={(ownerId) => update({ ownerId })}
+            />
+            <ScopeField
+              value={values.scope}
+              onChange={(scope) => update({ scope })}
+            />
           </S.FormCard>
         </S.FormGrid>
 
-        {status === 'error' && (
+        {error && (
           <Banner theme="negative" role="alert">
-            {saveError}
+            {error}
           </Banner>
         )}
-
         <S.FormButtons>
-          <Button onClick={() => void onDraft()}>임시 저장</Button>
+          <Button disabled={busy} onClick={onDraft}>
+            임시 저장
+          </Button>
           <Button
             type="submit"
             theme="accent"
             variant="primary"
-            disabled={status === 'saving'}
+            disabled={busy}
           >
             활동 등록
           </Button>
-          <S.ShareStatus role="status">
-            {status === 'saved' &&
-              '임시 저장했어요. 활동 목록의 불러오기로 이어서 쓸 수 있어요.'}
-          </S.ShareStatus>
         </S.FormButtons>
       </S.Form>
     </>
+  );
+}
+
+function ScopeField({
+  value,
+  onChange,
+}: {
+  value: ActivityScope;
+  onChange: (scope: ActivityScope) => void;
+}) {
+  return (
+    <FieldGroup
+      label="공개 범위"
+      required
+      hint="전체 공개는 모든 유저가, 학생회는 학생회만 볼 수 있어요."
+    >
+      {(labelId) => (
+        <Stack $gap={300} role="radiogroup" aria-labelledby={labelId}>
+          {activityScopes.map((scope) => (
+            <OptionCard
+              key={scope}
+              name="new-activity-scope"
+              title={scope}
+              checked={value === scope}
+              onChange={() => onChange(scope)}
+            />
+          ))}
+        </Stack>
+      )}
+    </FieldGroup>
   );
 }

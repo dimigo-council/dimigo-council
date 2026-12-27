@@ -21,7 +21,7 @@ import { visuallyHidden } from './VisuallyHidden.ts';
  */
 
 /** 보이지 않는 네이티브 input. 바로 뒤 형제가 kit 모양을 그린다. */
-export const ChoiceInput = styled.input`
+const ChoiceInput = styled.input`
   ${visuallyHidden}
 `;
 
@@ -32,17 +32,17 @@ export interface ChoiceProps extends Omit<
   label: ReactNode;
 }
 
-type ControlLook = 'checkfill' | 'radio' | 'toggle';
+type ControlLook = 'checkfill' | 'radio';
 
-/** kit Control 모양. 선택자로 쓴다 (`${ControlBox}`). */
-export const ControlBox = styled.span<{
+/** kit Control 모양 */
+const ControlBox = styled.span<{
   $look: ControlLook;
   $checked?: boolean;
 }>`
   ${({ theme: t, $look, $checked }) => css`
     ${controlStyles(t, { type: $look, interactive: false })}
     cursor: inherit;
-    ${$checked && $look !== 'toggle' && controlCheckedStyles(t, $look)}
+    ${$checked && controlCheckedStyles(t, $look)}
 
     ${ChoiceInput}:checked + & {
       ${controlCheckedStyles(t, $look)}
@@ -71,8 +71,8 @@ function ControlLookBox({ look }: { look: ControlLook }) {
   );
 }
 
-/** 선택지 옆 글자. 선택자로 쓴다 (`${ChoiceLabel}`). */
-export const ChoiceLabel = styled.span``;
+/** 선택지 옆 글자 */
+const ChoiceLabel = styled.span``;
 
 const ChoiceRoot = styled.label`
   ${({ theme: t }) => css`
@@ -94,38 +94,15 @@ const ChoiceRoot = styled.label`
   `}
 `;
 
-function ChoiceBase({
-  type,
-  look,
-  label,
-  className,
-  ...rest
-}: ChoiceProps & { type: 'checkbox' | 'radio'; look: ControlLook }) {
+/** Kit Control Type=CheckFill. */
+export function Checkbox({ label, className, ...rest }: ChoiceProps) {
   return (
     <ChoiceRoot className={className}>
-      <ChoiceInput type={type} {...rest} />
-      <ControlLookBox look={look} />
+      <ChoiceInput type="checkbox" {...rest} />
+      <ControlLookBox look="checkfill" />
       <ChoiceLabel>{label}</ChoiceLabel>
     </ChoiceRoot>
   );
-}
-
-/** 선택지 한 줄의 label. 선택자로 쓴다 (`${Choice}`). */
-export { ChoiceRoot as Choice };
-
-/** Kit Control Type=CheckFill. */
-export function Checkbox(props: ChoiceProps) {
-  return <ChoiceBase type="checkbox" look="checkfill" {...props} />;
-}
-
-/** Kit Control Type=Radio. */
-export function Radio(props: ChoiceProps) {
-  return <ChoiceBase type="radio" look="radio" {...props} />;
-}
-
-/** Kit Control Type=Toggle. */
-export function Switch(props: ChoiceProps) {
-  return <ChoiceBase type="checkbox" role="switch" look="toggle" {...props} />;
 }
 
 export interface ChoiceItem<T extends string> {
@@ -353,9 +330,6 @@ export function OptionCard({
     </OptionCardRoot>
   );
 }
-
-/** 선택지 카드. 선택자로 쓴다 (`${OptionCardBox}`). */
-export { OptionCardRoot as OptionCardBox, OptionCardText };
 
 /** 눌리지 않는 kit Control 그림 (체크 목록·응답 보기처럼 상태만 보여줄 때). */
 export function ControlMark({

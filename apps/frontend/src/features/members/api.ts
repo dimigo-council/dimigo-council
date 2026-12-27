@@ -1,147 +1,102 @@
 import { api, listAll, type Page } from '../../lib/api.ts';
-import type {
-  DepartmentRef,
-  DepartmentRole,
-  ManagedUser,
-  Member,
-  MemberPermission,
-} from './types.ts';
+import type { DepartmentRef, PersonRef } from '../../lib/types.ts';
 
-/** 구성원·부서 API (백엔드 /members, /departments). */
+/** 구성원·부서 API (백엔드 /members, /departments, /admin). 기능 명세서 5.12 */
 
-interface MemberResponse {
-  id: string;
-  name: string | null;
-  email: string;
-  grade: number | null;
-  class: number | null;
+/** head는 부서장 */
+export type DepartmentRole = 'member' | 'head';
+
+/** 학생회 구성원 (ORG-R2) */
+export interface CouncilMember extends PersonRef {
+  pictureUrl: string | null;
   department: DepartmentRef | null;
   role: DepartmentRole | null;
   position: string | null;
-  permission: MemberPermission;
 }
 
-function classLabel(grade: number | null, klass: number | null) {
-  if (grade == null) return '';
-  return klass == null ? `${grade}학년` : `${grade}학년 ${klass}반`;
-}
-
-function toMember(row: MemberResponse): Member {
-  return {
-    id: row.id,
-    name: row.name ?? row.email.split('@')[0],
-    classLabel: classLabel(row.grade, row.class),
-    department: row.department?.name ?? '',
-    ...(row.department && { departmentId: row.department.id }),
-    position:
-      row.position ??
-      (row.role === 'head' ? '부장' : row.department ? '부원' : ''),
-    ...(row.position && { customPosition: row.position }),
-    permission: row.permission,
-  };
-}
-
-/** 학생회 임원 목록 (학생회만) */
-export async function listMembers(): Promise<Member[]> {
-  return (await listAll<MemberResponse>('/members')).map(toMember);
-}
-
-export function listDepartments(): Promise<DepartmentRef[]> {
-  return api<DepartmentRef[]>('/departments');
-}
-
-/** 부서 이름 → id. 화면은 이름으로 고르고 서버에는 id를 보낸다. 없으면 null(부서 없음). */
-export async function departmentIdOf(name: string | undefined) {
-  if (!name) return null;
-  const found = (await listDepartments()).find((item) => item.name === name);
-  return found?.id ?? null;
-}
-
-/* ---------- 관리자 (isAdmin) ---------- */
-
-interface ManagedUserResponse extends MemberResponse {
+/** 유저 목록의 유저 (ORG-R1). 학생회가 아닌 사람도 있다. */
+export interface Member extends CouncilMember {
+  email: string;
+  grade: number | null;
+  class: number | null;
   isAdmin: boolean;
+  isRosterAdmin: boolean;
   isStudentCouncil: boolean;
 }
 
-function toManagedUser(row: ManagedUserResponse): ManagedUser {
-  return {
-    ...toMember(row),
-    email: row.email,
-    department: row.department,
-    role: row.role,
-    customPosition: row.position,
-    isAdmin: row.isAdmin,
-    isStudentCouncil: row.isStudentCouncil,
-  };
+interface MemberSnapshot {
+  isStudentCouncil: boolean;
+  department: string | null;
+  role: DepartmentRole | null;
+  position: string | null;
 }
 
-/** 학생회 임원 전체. 관리자는 학생회가 아니어도 볼 수 있도록 /admin/users를 쓴다. */
-export async function listCouncilUsers(): Promise<ManagedUser[]> {
-  return (
-    await listAll<ManagedUserResponse>('/admin/users', { council: true })
-  ).map(toManagedUser);
+/** 변경 이력 (ORG-R3) */
+export interface MemberChange {
+  id: number;
+  user: PersonRef;
+  actor: PersonRef | null;
+  before: MemberSnapshot;
+  after: MemberSnapshot;
+  at: string;
 }
 
-/** 가입을 마친 모든 사용자 가운데 이름·이메일로 찾는다. 한 번에 100명까지. */
-export async function searchUsers(
-  search: string,
-  signal?: AbortSignal,
-): Promise<{ users: ManagedUser[]; total: number }> {
-  const result = await api<Page<ManagedUserResponse>>('/admin/users', {
-    query: { search: search || undefined, pageSize: 100 },
-    signal,
+export const listMembers = () => listAll<CouncilMember>('/members');
+export const listDepartments = () => api<DepartmentRef[]>('/departments');
+
+/** 화면에 보일 직책. 따로 정하지 않았으면 부서장은 부장, 나머지는 부원이다. */
+export function positionOf({
+  position,
+  role,
+  department,
+}: Pick<CouncilMember, 'position' | 'role' | 'department'>) {
+  return position ?? (role === 'head' ? '부장' : department ? '부원' : '');
+}
+
+/** 이름 아래 소속: 생활스포츠부 · 부장 */
+export const affiliationOf = (member: CouncilMember) =>
+  [member.department?.name, positionOf(member)].filter(Boolean).join(' · ') ||
+  '부서 없음';
+
+/* ---------- 목록 관리자 ---------- */
+
+export function listUsers(query: {
+  council?: boolean;
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  return api<Page<Member>>('/admin/users', { query });
+}
+
+export const listCouncilUsers = () =>
+  listAll<Member>('/admin/users', { council: true });
+
+export function listChanges(page: number, pageSize: number) {
+  return api<Page<MemberChange>>('/admin/member-changes', {
+    query: { page, pageSize },
   });
-  return { users: result.items.map(toManagedUser), total: result.total };
 }
 
-export async function setCouncil(userId: string, isStudentCouncil: boolean) {
-  return toManagedUser(
-    await api<ManagedUserResponse>(`/members/${userId}/council`, {
-      method: 'PUT',
-      body: { isStudentCouncil },
-    }),
-  );
-}
+export const setCouncil = (userId: string, isStudentCouncil: boolean) =>
+  api<Member>(`/members/${userId}/council`, {
+    method: 'PUT',
+    body: { isStudentCouncil },
+  });
 
-export async function assignDepartment(
+export const assignDepartment = (
   userId: string,
-  membership: {
-    departmentId: number;
-    role: DepartmentRole;
-    position: string | null;
-  },
-) {
-  return toManagedUser(
-    await api<ManagedUserResponse>(`/members/${userId}/department`, {
-      method: 'PUT',
-      body: membership,
-    }),
-  );
-}
+  body: { departmentId: number; role: DepartmentRole; position: string | null },
+) => api<Member>(`/members/${userId}/department`, { method: 'PUT', body });
 
-export async function removeFromDepartment(userId: string) {
-  return toManagedUser(
-    await api<ManagedUserResponse>(`/members/${userId}/department`, {
-      method: 'DELETE',
-    }),
-  );
-}
+export const removeFromDepartment = (userId: string) =>
+  api<Member>(`/members/${userId}/department`, { method: 'DELETE' });
 
-export function createDepartment(name: string) {
-  return api<DepartmentRef>('/departments', {
-    method: 'POST',
-    body: { name },
-  });
-}
+export const createDepartment = (name: string) =>
+  api<DepartmentRef>('/departments', { method: 'POST', body: { name } });
 
-export function renameDepartment(id: number, name: string) {
-  return api<DepartmentRef>(`/departments/${id}`, {
-    method: 'PATCH',
-    body: { name },
-  });
-}
+export const renameDepartment = (id: number, name: string) =>
+  api<DepartmentRef>(`/departments/${id}`, { method: 'PATCH', body: { name } });
 
-export function deleteDepartment(id: number) {
-  return api<void>(`/departments/${id}`, { method: 'DELETE' });
-}
+export const deleteDepartment = (id: number) =>
+  api<void>(`/departments/${id}`, { method: 'DELETE' });

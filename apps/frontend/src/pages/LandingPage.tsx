@@ -1,17 +1,14 @@
 import { useLoaderData } from 'react-router';
 import { ButtonLink } from '../components/ui/index.ts';
-import { listLandingActivities } from '../features/activities/api.ts';
 import { ActivityStatusCard } from '../features/activities/ActivityStatusCard.tsx';
+import { listLandingActivities } from '../features/activities/api.ts';
 import * as S from './homeStyles.ts';
 
-/** 랜딩 (LND-01~02). 로그인하지 않은 방문자에게 보이는 첫 화면. */
-export async function landingLoader() {
-  return listLandingActivities();
-}
+export const landingLoader = listLandingActivities;
 
+/** 랜딩 (LND-01, LND-02) */
 export function LandingPage() {
   const activities = useLoaderData<typeof landingLoader>();
-
   return (
     <S.Landing>
       <title>디미고 학생회</title>
@@ -34,13 +31,7 @@ export function LandingPage() {
           </ButtonLink>
         </div>
       </S.Hero>
-      <ActivityStatusCard
-        title="활동 현황"
-        activities={activities}
-        moreTo="/activities"
-        moreLabel="전체 보기"
-        activityTo={(activity) => `/activities/${activity.id}`}
-      />
+      <ActivityStatusCard landing activities={activities} base="/activities" />
     </S.Landing>
   );
 }

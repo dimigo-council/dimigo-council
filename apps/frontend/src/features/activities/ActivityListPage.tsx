@@ -1,63 +1,44 @@
-import { Icon } from '../../dimi-ui-kit/index.ts';
-import { iconAdd } from '../../dimi-ui-kit/icons';
 import { useLoaderData } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
+import { iconAdd } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
   Card,
   EmptyState,
   FilterChips,
+  List,
 } from '../../components/ui/index.ts';
-import { useSearchParamOption } from '../../lib/useSearchParamOption.ts';
-import {
-  getActivityDraft,
-  listActivities,
-  listPublicActivities,
-} from './api.ts';
-import { ActivityList, ActivityRow } from './ActivityRows.tsx';
-import { activityNote } from './format.ts';
-import { activityStatuses, type ActivityStatus } from './types.ts';
-import * as S from './styles.ts';
+import { useQueryOption } from '../../lib/useParams.ts';
+import { ActivityRow } from './ActivityRow.tsx';
+import { activityStatuses, getActivityDraft, listActivities } from './api.ts';
 
-/** 학생 화면: 전체 공개 활동과 연계 정보 */
 export async function activityListLoader() {
-  const activities = await listPublicActivities();
   return {
-    activities: activities.map((activity) => ({
-      activity,
-      note: activityNote(activity),
-    })),
+    activities: await listActivities({ mode: 'visitor' }),
     hasDraft: false,
   };
 }
 
-/** 학생회 화면: 모든 활동. 임시 저장한 활동이 있으면 "불러오기"를 보여준다. */
+/** 임시 저장한 활동이 있으면 불러오기 버튼을 보여준다 (AGD-C2). */
 export async function councilActivityListLoader() {
   const [activities, draft] = await Promise.all([
     listActivities(),
     getActivityDraft(),
   ]);
-  return {
-    activities: activities.map((activity) => ({
-      activity,
-      note: undefined as string | undefined,
-    })),
-    hasDraft: draft !== null,
-  };
+  return { activities, hasDraft: draft !== null };
 }
 
-type Filter = 'all' | ActivityStatus;
-const filters: Filter[] = ['all', ...activityStatuses];
+const filters = ['전체', ...activityStatuses] as const;
 
+/** 활동 조회 (AGD-R1) */
 export function ActivityListPage() {
   const { activities, hasDraft } = useLoaderData<typeof activityListLoader>();
   const council = useIsCouncil();
   const base = useBasePath();
-  const [filter, setFilter] = useSearchParamOption('status', filters, 'all');
-
+  const [filter, setFilter] = useQueryOption('status', filters, '전체');
   const visible = activities.filter(
-    ({ activity }) => filter === 'all' || activity.status === filter,
+    (activity) => filter === '전체' || activity.status === filter,
   );
 
   return (
@@ -75,49 +56,41 @@ export function ActivityListPage() {
               <ButtonLink
                 theme="accent"
                 variant="primary"
+                leadingIcon={iconAdd}
                 to="/work/activities/new"
               >
-                <Icon icon={iconAdd} size={20} />
                 활동 등록
               </ButtonLink>
             </>
           )
         }
       />
-
-      <S.Filters>
-        <FilterChips
-          aria-label="활동 상태"
-          value={filter}
-          onChange={setFilter}
-          items={filters.map((value) => ({
-            value,
-            label: value === 'all' ? '전체' : value,
-          }))}
-        />
-      </S.Filters>
-
-      {visible.length > 0 ? (
-        <Card>
-          <ActivityList aria-label="활동 목록">
-            {visible.map(({ activity, note }) => (
+      <FilterChips
+        aria-label="활동 상태"
+        value={filter}
+        onChange={setFilter}
+        items={filters.map((value) => ({ value, label: value }))}
+      />
+      <Card>
+        {visible.length > 0 ? (
+          <List aria-label="활동 목록">
+            {visible.map((activity) => (
               <ActivityRow
                 key={activity.id}
                 activity={activity}
-                note={note}
                 to={base(`/activities/${activity.id}`)}
                 headingLevel={2}
               />
             ))}
-          </ActivityList>
-        </Card>
-      ) : (
-        <EmptyState>
-          {activities.length === 0
-            ? '아직 공개된 활동이 없습니다.'
-            : '이 상태의 활동이 없습니다.'}
-        </EmptyState>
-      )}
+          </List>
+        ) : (
+          <EmptyState>
+            {filter === '전체'
+              ? '아직 등록된 활동이 없어요.'
+              : `${filter}인 활동이 없어요.`}
+          </EmptyState>
+        )}
+      </Card>
     </>
   );
 }

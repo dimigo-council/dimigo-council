@@ -7,12 +7,12 @@ const Root = styled.div`
   gap: ${({ theme }) => theme.spacing[200]};
 `;
 
-export interface FilterChipItem<T extends string> {
+interface FilterChipItem<T extends string> {
   value: T;
   label: string;
 }
 
-export interface FilterChipsProps<T extends string> {
+interface FilterChipsProps<T extends string> {
   items: FilterChipItem<T>[];
   value: T;
   onChange: (value: T) => void;

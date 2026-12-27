@@ -1,28 +1,38 @@
-import { Banner } from '../dimi-ui-kit/index.ts';
-import { useState } from 'react';
-import { Link, useLoaderData, useRevalidator } from 'react-router';
+import { useLoaderData } from 'react-router';
+import { PageHeader } from '../app/PageHeader.tsx';
 import { useSession } from '../app/session.ts';
+import { Badge } from '../dimi-ui-kit/index.ts';
+import {
+  iconAlternateEmail,
+  iconAssignment,
+  iconCalendarToday,
+} from '../dimi-ui-kit/icons';
 import {
   Card,
   CardHead,
   CardTitle,
-  Checkbox,
+  EmptyState,
+  ItemRow,
+  List,
   MoreLink,
+  Note,
+  RowLink,
   Stack,
+  statusTone,
   TwoColumn,
 } from '../components/ui/index.ts';
-import { api, errorMessage } from '../lib/api.ts';
-import { formatShortDate } from '../lib/date.ts';
-import { listActivities } from '../features/activities/api.ts';
 import { ActivityStatusCard } from '../features/activities/ActivityStatusCard.tsx';
+import { listActivities } from '../features/activities/api.ts';
+import { itemPath, type CalendarItem } from '../features/calendar/api.ts';
 import { listSurveys } from '../features/surveys/api.ts';
 import { UrgentSurveyCard } from '../features/surveys/UrgentSurveyCard.tsx';
-import { setTaskDone, listTasks } from '../features/tasks/api.ts';
-import { daysUntilDue } from '../features/tasks/format.ts';
-import type { Task } from '../features/tasks/types.ts';
+import { isDue, listTasks, type Task } from '../features/tasks/api.ts';
+import { api } from '../lib/api.ts';
+import { dayDiff, formatShortDate, formatTime } from '../lib/date.ts';
+import { nameOf, type PersonRef } from '../lib/types.ts';
 import * as S from './homeStyles.ts';
 
-/** GET /home/council (HOM-05, HOM-06) */
+/** GET /home/council (HOM-05, HOM-06, HOM-08) */
 interface CouncilHome {
   summary: { checkToday: number; newInquiries: number };
   metrics: {
@@ -31,156 +41,181 @@ interface CouncilHome {
     activeActivities: { value: number; completedThisMonth: number };
     myTasks: { value: number; dueToday: number };
   };
-}
-
-/** 학생회 홈 (HOM-02, 03, 05~07). 숫자는 서버가 세고, 목록은 목록 API에서 받는다. */
-export async function councilHomeLoader() {
-  const [home, activities, surveys, myTasks] = await Promise.all([
-    api<CouncilHome>('/home/council'),
-    listActivities({ hideOnHold: true }),
-    listSurveys(),
-    listTasks({ mine: true }),
-  ]);
-  const { metrics } = home;
-  return {
-    activities,
-    surveys,
-    myTasks,
-    summary: home.summary,
-    metrics: [
-      {
-        label: '진행 중인 설문',
-        value: metrics.openSurveys.value,
-        note: `이번 주 새로 시작 ${metrics.openSurveys.startedThisWeek}건`,
-      },
-      {
-        label: '처리 대기 질의',
-        value: metrics.pendingInquiries.value,
-        note: `최근 7일 ${metrics.pendingInquiries.receivedLast7Days}건 접수`,
-      },
-      {
-        label: '추진 중인 활동',
-        value: metrics.activeActivities.value,
-        note: `이번 달 완료 ${metrics.activeActivities.completedThisMonth}건`,
-      },
-      {
-        label: '나의 업무',
-        value: metrics.myTasks.value,
-        note: `오늘 마감 ${metrics.myTasks.dueToday}건`,
-      },
-    ],
+  collaboration: {
+    unreadMentions: {
+      total: number;
+      items: {
+        id: number;
+        roomId: number;
+        text: string;
+        author: PersonRef | null;
+      }[];
+    };
+    todayEvents: CalendarItem[];
+    tasksToReview: { total: number; items: { id: number; title: string }[] };
   };
 }
 
-function dueText(task: Task) {
-  if (task.status === '완료') return '완료';
-  const days = daysUntilDue(task);
-  if (days === 0) return '오늘';
-  if (days < 0) return `${formatShortDate(task.dueAt)} 지남`;
-  return formatShortDate(task.dueAt);
+export async function councilHomeLoader() {
+  const [home, activities, surveys, tasks] = await Promise.all([
+    api<CouncilHome>('/home/council'),
+    listActivities({ hideOnHold: true }),
+    listSurveys(),
+    listTasks({ mine: true, open: true }),
+  ]);
+  return { home, activities, surveys, tasks };
 }
 
-function MyTasksCard({ tasks }: { tasks: Task[] }) {
-  const session = useSession();
-  const revalidator = useRevalidator();
-  const [error, setError] = useState('');
-  // 할 일을 마감 순으로 먼저, 끝난 업무는 아래에 하나만 남긴다.
-  const open = tasks.filter((task) => task.status !== '완료');
-  const done = tasks.filter((task) => task.status === '완료').slice(-1);
-  const shown = [...open.slice(0, 3), ...done];
+/** 학생회 홈 (HOM-02, HOM-03, HOM-05~08) */
+export function CouncilHomePage() {
+  const { home, activities, surveys, tasks } =
+    useLoaderData<typeof councilHomeLoader>();
+  const { name } = useSession();
+  const { summary, metrics, collaboration } = home;
+  const cards: [label: string, value: number, note: string][] = [
+    [
+      '진행 중인 설문',
+      metrics.openSurveys.value,
+      `최근 7일 시작 ${metrics.openSurveys.startedThisWeek}건`,
+    ],
+    [
+      '처리 대기 질의',
+      metrics.pendingInquiries.value,
+      `최근 7일 접수 ${metrics.pendingInquiries.receivedLast7Days}건`,
+    ],
+    [
+      '추진 중인 활동',
+      metrics.activeActivities.value,
+      `이번 달 완료 ${metrics.activeActivities.completedThisMonth}건`,
+    ],
+    [
+      '나의 업무',
+      metrics.myTasks.value,
+      `오늘 마감 ${metrics.myTasks.dueToday}건`,
+    ],
+  ];
 
   return (
+    <>
+      <PageHeader
+        title={`안녕하세요, ${name}님`}
+        tabTitle="홈"
+        description={`오늘 확인할 업무 ${summary.checkToday}건과 새로 접수된 질의 ${summary.newInquiries}건이 있어요.`}
+      />
+      <S.Metrics aria-label="주요 지표">
+        {cards.map(([label, value, note]) => (
+          <S.Metric key={label}>
+            <h2>{label}</h2>
+            <strong>
+              {value}
+              <span>건</span>
+            </strong>
+            <Note>{note}</Note>
+          </S.Metric>
+        ))}
+      </S.Metrics>
+      <TwoColumn>
+        <ActivityStatusCard activities={activities} base="/work/activities" />
+        <Stack>
+          <UrgentSurveyCard surveys={surveys} />
+          <MyTasks tasks={tasks} />
+          <Collaboration {...collaboration} />
+        </Stack>
+      </TwoColumn>
+    </>
+  );
+}
+
+/** 나의 업무 (HOM-07) */
+function MyTasks({ tasks }: { tasks: Task[] }) {
+  return (
     <Card aria-labelledby="my-tasks-title">
-      <CardHead>
-        <CardTitle id="my-tasks-title">나의 업무</CardTitle>
-        <MoreLink size="small" to="/work/tasks">
-          업무 보드
-        </MoreLink>
-      </CardHead>
-      {shown.length > 0 ? (
-        <S.TaskList>
-          {shown.map((task) => (
-            <S.TaskItem key={task.id} $done={task.status === '완료'}>
-              <Checkbox
-                label={task.title}
-                checked={task.status === '완료'}
-                onChange={(event) => {
-                  setError('');
-                  void setTaskDone(task.id, event.target.checked, session.name)
-                    .catch((caught: unknown) =>
-                      setError(errorMessage(caught, '바꾸지 못했어요.')),
-                    )
-                    .then(() => revalidator.revalidate());
-                }}
-              />
-              <S.TaskDue
-                as={Link}
-                to={`/work/tasks/${task.id}`}
-                aria-label={`${task.title} 상세, ${dueText(task)}`}
-                $today={dueText(task) === '오늘'}
-              >
-                {dueText(task)}
-              </S.TaskDue>
-            </S.TaskItem>
-          ))}
-        </S.TaskList>
-      ) : (
-        <S.Empty>맡은 업무가 없어요.</S.Empty>
-      )}
-      {error && (
-        <Banner theme="negative" role="alert">
-          {error}
-        </Banner>
-      )}
+      <Stack $gap={300}>
+        <CardHead>
+          <CardTitle id="my-tasks-title">나의 업무</CardTitle>
+          <MoreLink to="/work/tasks">업무 보드</MoreLink>
+        </CardHead>
+        {tasks.length > 0 ? (
+          <List>
+            {tasks.slice(0, 3).map((task) => (
+              <S.HomeRow key={task.id}>
+                <Badge theme={statusTone.task[task.status]}>
+                  {task.status}
+                </Badge>
+                <span>
+                  <RowLink to={`/work/tasks/${task.id}`}>{task.title}</RowLink>
+                </span>
+                <S.Due dateTime={task.dueAt} $due={isDue(task)}>
+                  {dayDiff(Date.now(), task.dueAt) === 0
+                    ? '오늘'
+                    : formatShortDate(task.dueAt)}
+                </S.Due>
+              </S.HomeRow>
+            ))}
+          </List>
+        ) : (
+          <EmptyState compact>맡은 업무가 없어요.</EmptyState>
+        )}
+      </Stack>
     </Card>
   );
 }
 
-export function CouncilHomePage() {
-  const { activities, surveys, myTasks, summary, metrics } =
-    useLoaderData<typeof councilHomeLoader>();
-  const session = useSession();
-
+/** 내 협업 요약 (HOM-08). 누르면 가장 앞의 원문으로 간다. */
+function Collaboration({
+  unreadMentions,
+  todayEvents,
+  tasksToReview,
+}: CouncilHome['collaboration']) {
+  const mention = unreadMentions.items[0];
+  const event = todayEvents[0];
+  const review = tasksToReview.items[0];
   return (
-    <>
-      <title>학생회 홈 | 디미고 학생회</title>
-      <S.Greeting>
-        <div>
-          <h1>안녕하세요, {session.name}님</h1>
-          <p>
-            오늘 확인할 업무 {summary.checkToday}건과 새로 접수된 질의{' '}
-            {summary.newInquiries}건이 있어요.
-          </p>
-        </div>
-      </S.Greeting>
-
-      <S.Metrics aria-label="주요 지표">
-        {metrics.map((metric) => (
-          <S.Metric key={metric.label}>
-            <h2>{metric.label}</h2>
-            <S.MetricValue>
-              {metric.value}
-              <span>건</span>
-            </S.MetricValue>
-            <p>{metric.note}</p>
-          </S.Metric>
-        ))}
-      </S.Metrics>
-
-      <TwoColumn>
-        <ActivityStatusCard
-          activities={activities}
-          moreTo="/work/activities"
-          activityTo={(activity) => `/work/activities/${activity.id}`}
-        />
-        <Stack>
-          <UrgentSurveyCard
-            surveys={surveys}
-            respondTo={(survey) => `/work/surveys/${survey.id}`}
+    <Card aria-labelledby="collaboration-title">
+      <Stack $gap={300}>
+        <CardTitle id="collaboration-title">내 협업 요약</CardTitle>
+        <List>
+          <ItemRow
+            icon={iconAlternateEmail}
+            title="읽지 않은 멘션"
+            text={
+              mention
+                ? `${nameOf(mention.author, '알 수 없음')}: ${mention.text || '파일'}`
+                : '읽지 않은 멘션이 없어요.'
+            }
+            to={mention && `/work/chat/${mention.roomId}?message=${mention.id}`}
+            aside={
+              <S.Count $accent={unreadMentions.total > 0}>
+                {unreadMentions.total}
+              </S.Count>
+            }
           />
-          <MyTasksCard tasks={myTasks} />
-        </Stack>
-      </TwoColumn>
-    </>
+          <ItemRow
+            icon={iconCalendarToday}
+            title="오늘 일정"
+            text={
+              event
+                ? [
+                    !event.allDay && !event.marks && formatTime(event.startsAt),
+                    event.title,
+                    event.marks,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : '오늘 일정이 없어요.'
+            }
+            to={event && itemPath(event)}
+            aside={<S.Count>{todayEvents.length}</S.Count>}
+          />
+          <ItemRow
+            icon={iconAssignment}
+            title="내가 검토할 업무"
+            text={review ? review.title : '검토할 업무가 없어요.'}
+            to={review && `/work/tasks/${review.id}`}
+            aside={<S.Count>{tasksToReview.total}</S.Count>}
+          />
+        </List>
+      </Stack>
+    </Card>
   );
 }

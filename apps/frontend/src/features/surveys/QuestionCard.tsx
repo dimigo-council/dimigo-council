@@ -1,131 +1,138 @@
 import { useId } from 'react';
 import { Input, TextArea } from '../../dimi-ui-kit/index.ts';
-import { OptionCard } from '../../components/ui/index.ts';
+import { FieldHint, Note, OptionCard } from '../../components/ui/index.ts';
+import {
+  hasOptions,
+  type AnswerValue,
+  type ChoiceQuestion,
+  type Question,
+} from './api.ts';
 import * as S from './styles.ts';
-import type { AnswerValue, Question } from './types.ts';
 
-interface QuestionCardProps {
-  question: Question;
-  /** 1부터 */
-  number: number;
-  total: number;
-  value: AnswerValue | undefined;
-  onChange: (value: AnswerValue) => void;
-  disabled?: boolean;
-  error?: string;
-}
-
-/**
- * 설문 문항 하나 (Figma 학생 / 설문 참여).
- * 단일 선택은 Radio, 복수 선택은 CheckFill 옵션 줄, 단답형은 Input, 장문형은 글자 수가 붙은 Textarea.
- */
+/** 설문 참여의 문항 하나 */
 export function QuestionCard({
   question,
   number,
   total,
   value,
   onChange,
-  disabled = false,
+  disabled,
   error,
-}: QuestionCardProps) {
+}: {
+  question: Question;
+  /** 1부터 */
+  number: number;
+  total: number;
+  value: AnswerValue | undefined;
+  onChange: (value: AnswerValue) => void;
+  disabled: boolean;
+  error?: string;
+}) {
   const id = useId();
-  const headingId = `${id}-title`;
   const errorId = `${id}-error`;
-  const describedBy = error ? errorId : undefined;
-  const title = `${number} / ${total} · ${question.title}`;
+  const aria = {
+    'aria-labelledby': id,
+    'aria-describedby': error ? errorId : undefined,
+  };
+  const text = {
+    ...aria,
+    disabled,
+    error: Boolean(error),
+    placeholder: disabled ? undefined : '답을 적어 주세요',
+    value: typeof value === 'string' ? value : '',
+  };
+  const note = [
+    question.type === 'multiple' &&
+      (question.maxSelections
+        ? `최대 ${question.maxSelections}개까지 고를 수 있어요.`
+        : '여러 개를 고를 수 있어요.'),
+    !question.required && '답하지 않아도 돼요.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <S.Question
-      role={
-        question.type === 'single'
-          ? 'radiogroup'
-          : question.type === 'multiple'
-            ? 'group'
-            : undefined
-      }
-      aria-labelledby={
-        question.type === 'single' || question.type === 'multiple'
-          ? headingId
-          : undefined
-      }
-      aria-describedby={describedBy}
+      {...(hasOptions(question) && {
+        role: question.type === 'single' ? 'radiogroup' : 'group',
+        ...aria,
+      })}
     >
-      <S.QuestionHeading>
-        <span id={headingId}>{title}</span>
-        {question.type === 'multiple' && (
-          <span>
-            {question.maxSelections
-              ? `최대 ${question.maxSelections}개까지 선택 가능`
-              : '복수 선택 가능'}
-          </span>
-        )}
-      </S.QuestionHeading>
-
-      {question.type === 'single' &&
-        question.options.map((option) => (
-          <OptionCard
-            key={option}
-            name={id}
-            value={option}
-            title={option}
-            checked={value === option}
-            disabled={disabled}
-            onChange={() => onChange(option)}
-          />
-        ))}
-
-      {question.type === 'multiple' &&
-        question.options.map((option) => {
-          const selected = Array.isArray(value) ? value : [];
-          const checked = selected.includes(option);
-          const full =
-            question.maxSelections !== undefined &&
-            selected.length >= question.maxSelections;
-          return (
-            <OptionCard
-              key={option}
-              type="checkbox"
-              value={option}
-              title={option}
-              checked={checked}
-              disabled={disabled || (!checked && full)}
-              onChange={() =>
-                onChange(
-                  checked
-                    ? selected.filter((item) => item !== option)
-                    : [...selected, option],
-                )
-              }
-            />
-          );
-        })}
-
-      {question.type === 'short' && (
+      <S.QuestionTitle>
+        <h3 id={id}>
+          {number} / {total} · {question.title}
+        </h3>
+        {note && <Note>{note}</Note>}
+      </S.QuestionTitle>
+      {hasOptions(question) ? (
+        <Options
+          name={id}
+          question={question}
+          value={value}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      ) : question.type === 'short' ? (
         <Input
-          aria-labelledby={headingId}
-          aria-describedby={describedBy}
+          {...text}
           maxLength={question.maxLength}
-          placeholder={question.placeholder ?? '답을 적어 주세요'}
-          value={typeof value === 'string' ? value : ''}
-          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
-      )}
-
-      {question.type === 'long' && (
+      ) : (
         <TextArea
+          {...text}
           showCount
-          aria-labelledby={headingId}
-          aria-describedby={describedBy}
           maxLength={question.maxLength}
-          placeholder={question.placeholder ?? '자유롭게 적어 주세요'}
-          value={typeof value === 'string' ? value : ''}
-          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
-
-      {error && <S.QuestionError id={errorId}>{error}</S.QuestionError>}
+      {error && (
+        <FieldHint $error id={errorId} role="alert">
+          {error}
+        </FieldHint>
+      )}
     </S.Question>
   );
+}
+
+function Options({
+  name,
+  question,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string;
+  question: ChoiceQuestion;
+  value: AnswerValue | undefined;
+  disabled: boolean;
+  onChange: (value: AnswerValue) => void;
+}) {
+  const single = question.type === 'single';
+  const picked = Array.isArray(value) ? value : value ? [value] : [];
+  const full =
+    question.maxSelections !== undefined &&
+    picked.length >= question.maxSelections;
+  return question.options.map((option) => {
+    const checked = picked.includes(option);
+    return (
+      <OptionCard
+        key={option}
+        type={single ? 'radio' : 'checkbox'}
+        name={name}
+        title={option}
+        checked={checked}
+        disabled={disabled || (!single && !checked && full)}
+        onChange={() =>
+          onChange(
+            single
+              ? option
+              : checked
+                ? picked.filter((item) => item !== option)
+                : [...picked, option],
+          )
+        }
+      />
+    );
+  });
 }

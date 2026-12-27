@@ -1,47 +1,43 @@
-import styled from 'styled-components';
+import { Badge } from '../../dimi-ui-kit/index.ts';
 import {
   Card,
-  CardAside,
   CardHead,
   CardTitle,
+  EmptyState,
+  Note,
+  Stack,
 } from '../../components/ui/index.ts';
-import { Empty } from '../activities/styles.ts';
-import { SurveyCard } from './SurveyCard.tsx';
-import type { SurveySummary } from './types.ts';
+import { ddayOf, type Survey } from './api.ts';
+import { Participation, RespondLink } from './SurveyCard.tsx';
+import * as S from './styles.ts';
 
-/* Figma "Deadline Survey": 제목 줄과 카드 사이 16 */
-const Head = styled(CardHead)`
-  margin-bottom: ${({ theme }) => theme.spacing[400]};
-`;
-
-/** 진행 중인 설문을 마감 임박순으로 */
-export function openByDeadline(surveys: SurveySummary[]) {
-  return surveys
-    .filter((survey) => !survey.isClosed)
-    .sort((a, b) => a.closesAt.localeCompare(b.closesAt));
-}
-
-/** 홈 오른쪽 "마감 임박 설문" 카드 */
-export function UrgentSurveyCard({
-  surveys,
-  respondTo,
-}: {
-  surveys: SurveySummary[];
-  respondTo: (survey: SurveySummary) => string;
-}) {
-  const open = openByDeadline(surveys);
+/** 홈의 마감 임박 설문 (HOM-03). surveys는 마감이 가까운 순이다. */
+export function UrgentSurveyCard({ surveys }: { surveys: Survey[] }) {
+  const open = surveys.filter((survey) => survey.status === '진행 중');
   const first = open[0];
   return (
     <Card aria-labelledby="urgent-survey-title">
-      <Head>
-        <CardTitle id="urgent-survey-title">마감 임박 설문</CardTitle>
-        <CardAside>{open.length}개 진행 중</CardAside>
-      </Head>
-      {first ? (
-        <SurveyCard survey={first} respondTo={respondTo(first)} plain />
-      ) : (
-        <Empty>지금 진행 중인 설문이 없어요.</Empty>
-      )}
+      <Stack $gap={400}>
+        <CardHead>
+          <CardTitle id="urgent-survey-title">마감 임박 설문</CardTitle>
+          {open.length > 0 && <Note as="span">{open.length}개 진행 중</Note>}
+        </CardHead>
+        {first?.closesAt ? (
+          <S.SurveyBody>
+            <div>
+              <Badge theme="accent">{ddayOf(first.closesAt)}</Badge>
+            </div>
+            <h3>{first.title}</h3>
+            {first.intro && <p>{first.intro}</p>}
+            <Participation survey={first} />
+            <S.CardButtons>
+              <RespondLink survey={first} />
+            </S.CardButtons>
+          </S.SurveyBody>
+        ) : (
+          <EmptyState compact>진행 중인 설문이 없어요.</EmptyState>
+        )}
+      </Stack>
     </Card>
   );
 }

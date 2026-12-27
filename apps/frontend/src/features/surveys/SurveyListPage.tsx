@@ -1,150 +1,101 @@
-import { useState } from 'react';
-import { useLoaderData, useNavigate } from 'react-router';
+import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
-import { Icon, Banner, Button } from '../../dimi-ui-kit/index.ts';
 import { iconAdd } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
+  Card,
   ChipSelect,
   EmptyState,
+  Stack,
 } from '../../components/ui/index.ts';
-import { errorMessage } from '../../lib/api.ts';
-import { createSurveyDraft } from '../survey-admin/api.ts';
-import { listSurveys } from './api.ts';
-import { participation } from './format.ts';
+import { useQueryOption } from '../../lib/useParams.ts';
+import { getLatestDraft, listSurveys, type SurveySort } from './api.ts';
 import { SurveyCard } from './SurveyCard.tsx';
-import type { SurveySummary } from './types.ts';
 import * as S from './styles.ts';
 
-export async function surveyListLoader() {
-  return { surveys: await listSurveys(), draftId: null as string | null };
+const sorts: SurveySort[] = ['closing', 'participation'];
+
+const sortOf = (request: Request) =>
+  sorts.find((sort) => sort === new URL(request.url).searchParams.get('sort'));
+
+export async function surveyListLoader({ request }: LoaderFunctionArgs) {
+  return {
+    surveys: await listSurveys({ mode: 'visitor', sort: sortOf(request) }),
+    draftId: null as number | null,
+  };
 }
 
-/**
- * 학생회 설문 목록: "설문 만들기"가 붙는다.
- * "불러오기"(최근 임시 저장 설문, GET /surveys/drafts/latest)는 아직 연결하지 않아 보이지 않는다.
- */
-export async function councilSurveyListLoader() {
-  return { surveys: await listSurveys(), draftId: null as string | null };
+export async function councilSurveyListLoader({ request }: LoaderFunctionArgs) {
+  const [surveys, draft] = await Promise.all([
+    listSurveys({ sort: sortOf(request) }),
+    getLatestDraft(),
+  ]);
+  return { surveys, draftId: draft?.id ?? null };
 }
 
-type Sort = 'deadline' | 'rate';
-
-/** 진행 중인 설문을 마감 임박순으로 먼저, 마감된 설문은 최근 마감순으로 뒤에 둔다. */
-function sortSurveys(surveys: SurveySummary[], sort: Sort) {
-  const open = surveys.filter((survey) => !survey.isClosed);
-  const closed = surveys.filter((survey) => survey.isClosed);
-  const compare =
-    sort === 'rate'
-      ? (a: SurveySummary, b: SurveySummary) =>
-          participation(b) - participation(a)
-      : (a: SurveySummary, b: SurveySummary) =>
-          a.closesAt.localeCompare(b.closesAt);
-  return [
-    ...open.sort(compare),
-    ...closed.sort((a, b) =>
-      sort === 'rate' ? compare(a, b) : b.closesAt.localeCompare(a.closesAt),
-    ),
-  ];
-}
-
+/** 설문 목록 (SRV-R1) */
 export function SurveyListPage() {
   const { surveys, draftId } = useLoaderData<typeof surveyListLoader>();
   const council = useIsCouncil();
   const base = useBasePath();
-  const navigate = useNavigate();
-  const [sort, setSort] = useState<Sort>('deadline');
-  const [creating, setCreating] = useState(false);
-  const [error, setError] = useState('');
-
-  const onCreate = async () => {
-    setCreating(true);
-    setError('');
-    try {
-      const id = await createSurveyDraft();
-      await navigate(`/work/surveys/${id}/edit`);
-    } catch (caught) {
-      setError(errorMessage(caught, '설문을 만들지 못했어요.'));
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const sorted = sortSurveys(surveys, sort);
+  const [sort, setSort] = useQueryOption('sort', sorts, 'closing');
 
   return (
     <>
       <PageHeader
         title="설문"
         actions={
-          <S.SurveyToolbar>
+          <>
             <ChipSelect
               aria-label="정렬"
               value={sort}
-              onChange={(event) =>
-                setSort(event.target.value === 'rate' ? 'rate' : 'deadline')
-              }
+              onChange={(event) => setSort(event.target.value as SurveySort)}
             >
-              <option value="deadline">마감 임박순</option>
-              <option value="rate">참여율 높은순</option>
+              <option value="closing">마감 임박순</option>
+              <option value="participation">참여율 높은순</option>
             </ChipSelect>
-            {council && (
-              <S.SurveyToolbarButtons>
-                {draftId && (
-                  <ButtonLink to={`/work/surveys/${draftId}/edit`}>
-                    불러오기
-                  </ButtonLink>
-                )}
-                <Button
-                  theme="accent"
-                  variant="primary"
-                  disabled={creating}
-                  onClick={() => void onCreate()}
-                >
-                  <Icon icon={iconAdd} size={20} />
-                  설문 만들기
-                </Button>
-              </S.SurveyToolbarButtons>
+            {council && draftId !== null && (
+              <ButtonLink to={`/work/surveys/${draftId}/edit`}>
+                불러오기
+              </ButtonLink>
             )}
-          </S.SurveyToolbar>
+            {council && (
+              <ButtonLink
+                theme="accent"
+                variant="primary"
+                leadingIcon={iconAdd}
+                to="/work/surveys/new"
+              >
+                설문 만들기
+              </ButtonLink>
+            )}
+          </>
         }
       />
-
-      {error && (
-        <Banner theme="negative" role="alert">
-          {error}
-        </Banner>
-      )}
-
-      {sorted.length > 0 ? (
-        <S.SurveyGrid aria-label="설문 목록">
-          {sorted.map((survey) => (
+      {surveys.length > 0 ? (
+        <S.Grid aria-label="설문 목록">
+          {surveys.map((survey) => (
             <li key={survey.id}>
-              <SurveyCard
-                survey={survey}
-                respondTo={base(`/surveys/${survey.id}`)}
-                resultsTo={
-                  council ? `/work/surveys/${survey.id}/results` : undefined
-                }
-              />
+              <SurveyCard survey={survey} />
             </li>
           ))}
-        </S.SurveyGrid>
+        </S.Grid>
       ) : (
-        <EmptyState>아직 게시된 설문이 없습니다.</EmptyState>
+        <Card>
+          <EmptyState>아직 게시된 설문이 없어요.</EmptyState>
+        </Card>
       )}
-
-      <S.SurveyInquiryCta aria-labelledby="survey-inquiry-cta">
-        <div>
-          <h2 id="survey-inquiry-cta">설문 기간이 아니어도 괜찮아요</h2>
+      <S.InquiryCta aria-labelledby="inquiry-cta">
+        <Stack $gap={200}>
+          <h2 id="inquiry-cta">설문 기간이 아니어도 괜찮아요</h2>
           <p>
             질문과 건의에 의견을 남기시면 학생회가 검토하고 처리 결과를
             알려드려요.
           </p>
-        </div>
+        </Stack>
         <ButtonLink to={base('/inquiries')}>질의하러 가기</ButtonLink>
-      </S.SurveyInquiryCta>
+      </S.InquiryCta>
     </>
   );
 }

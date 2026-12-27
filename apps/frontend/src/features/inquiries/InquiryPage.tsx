@@ -1,162 +1,132 @@
 import { useState, type FormEvent } from 'react';
 import {
   Link,
+  redirect,
   useLoaderData,
   useLocation,
   useNavigate,
   useRevalidator,
-  useSearchParams,
+  type LoaderFunctionArgs,
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
+import { currentSession } from '../../app/session.ts';
 import {
   Banner,
   Button,
   Control,
   Icon,
-  Input,
-  TextArea,
+  TextButton,
 } from '../../dimi-ui-kit/index.ts';
 import { iconAdd, iconArrowForwardIos } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
+  CardHead,
   CardTitle,
   Checkbox,
   ChoiceGroup,
+  Dialog,
   EmptyState,
+  FieldGroup,
   FilterChips,
-  TextLink,
+  Like,
+  List,
+  Note,
+  TextArea,
+  TextField,
   TwoColumn,
 } from '../../components/ui/index.ts';
-import { errorMessage } from '../../lib/api.ts';
-import { createInquiry, listStudentInquiries, toggleLike } from './api.ts';
-import { InquiryItem, LikeToggle } from './InquiryItem.tsx';
+import { useAction } from '../../lib/useAction.ts';
+import { useQueryOption, useQueryParams } from '../../lib/useParams.ts';
 import {
+  createInquiry,
   inquiryScopes,
   inquiryStatuses,
+  isDisclosed,
+  listInquiries,
+  setInquiryScope,
+  toggleLike,
+  type Inquiry,
   type InquiryScope,
-  type InquiryStatus,
-} from './types.ts';
+} from './api.ts';
+import { InquiryItem, InquiryThread } from './InquiryItem.tsx';
 import * as S from './styles.ts';
+import { useSelectedInquiry } from './useSelected.ts';
 
-/** 학생 질의함: 전체 공개 질의와 내 질의. /inquiries/new면 오른쪽에 새 질의 작성이 열린다. */
-export async function inquiryListLoader() {
-  return listStudentInquiries();
+/** 공개된 질의와 내 질의. 학생회는 방문자에게 안 보이는 질의의 링크를 열면 학생회 모드로 간다. */
+export async function inquiryListLoader({ request }: LoaderFunctionArgs) {
+  const inquiries = await listInquiries({ mode: 'visitor' });
+  const { searchParams, search } = new URL(request.url);
+  const id = Number(searchParams.get('id'));
+  if (
+    id &&
+    currentSession()?.isCouncil &&
+    !inquiries.some((inquiry) => inquiry.id === id)
+  )
+    throw redirect(`/work/inquiries${search}`);
+  return inquiries;
 }
 
-type Filter = 'all' | InquiryStatus;
-const filters: Filter[] = ['all', ...inquiryStatuses];
+const filters = ['전체', ...inquiryStatuses] as const;
 
-const BODY_MAX = 1000;
-
+/** 방문자 질의함 (SGT-C1, SGT-R1, SGT-R2). /inquiries/new면 오른쪽에서 새 질의를 쓴다. */
 export function InquiryPage() {
   const inquiries = useLoaderData<typeof inquiryListLoader>();
-  const revalidator = useRevalidator();
-  const [likeError, setLikeError] = useState('');
   const { pathname } = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useQueryParams();
+  const [filter, setFilter] = useQueryOption('status', filters, '전체');
+  const { selected, missing, linkTo } = useSelectedInquiry(inquiries);
   const composing = pathname.endsWith('/new');
-
-  const filter = filters.find((item) => item === params.get('status')) ?? 'all';
-  const mineOnly = params.has('mine');
-  const openId = params.get('id');
-
-  const setParam = (key: string, value: string | null) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value === null) next.delete(key);
-        else next.set(key, value);
-        return next;
-      },
-      { replace: true },
-    );
-
+  const mine = params.has('mine');
   const visible = inquiries.filter(
     (inquiry) =>
-      (filter === 'all' || inquiry.status === filter) &&
-      (!mineOnly || inquiry.mine),
+      inquiry.id === selected?.id ||
+      ((filter === '전체' || inquiry.status === filter) &&
+        (!mine || inquiry.mine)),
   );
 
-  const linkFor = (id: string) => {
-    const next = new URLSearchParams(params);
-    if (openId === id) next.delete('id');
-    else next.set('id', id);
-    const query = next.toString();
-    return `${pathname}${query ? `?${query}` : ''}`;
-  };
-
-  const onLike = (id: string) => {
-    setLikeError('');
-    void toggleLike(id)
-      .catch((caught: unknown) =>
-        setLikeError(errorMessage(caught, '공감하지 못했어요.')),
-      )
-      .then(() => revalidator.revalidate());
-  };
-  /** 공감은 전체 공개 질의에만 있다. */
-  const likeHandler = (inquiry: { id: string; scope: string }) =>
-    inquiry.scope === '전체 공개' ? () => onLike(inquiry.id) : undefined;
-
   const list = (
-    <S.ListCard aria-labelledby="inquiry-list-title">
-      <S.ListHead>
-        <CardTitle id="inquiry-list-title">질의 목록</CardTitle>
-        <S.ListTools>
+    <S.ListCard aria-labelledby="list-title">
+      <CardHead>
+        <CardTitle id="list-title">질의 목록</CardTitle>
+        <S.Tools>
           <Checkbox
             label="내 질의만 보기"
-            checked={mineOnly}
+            checked={mine}
             onChange={(event) =>
-              setParam('mine', event.target.checked ? '' : null)
+              setParams({ mine: event.target.checked ? '' : null })
             }
           />
           <FilterChips
             aria-label="처리 상태"
             value={filter}
-            onChange={(value) =>
-              setParam('status', value === 'all' ? null : value)
-            }
-            items={filters.map((value) => ({
-              value,
-              label: value === 'all' ? '전체' : value,
-            }))}
+            onChange={setFilter}
+            items={filters.map((value) => ({ value, label: value }))}
           />
-        </S.ListTools>
-      </S.ListHead>
-      {likeError && (
-        <Banner theme="negative" role="alert">
-          {likeError}
-        </Banner>
-      )}
+        </S.Tools>
+      </CardHead>
+      {missing && <Banner theme="warning">볼 수 없거나 없는 질의예요.</Banner>}
       {visible.length > 0 ? (
-        <S.List aria-label="질의 목록">
-          {visible.map((inquiry) => (
-            <InquiryItem
-              key={inquiry.id}
-              inquiry={inquiry}
-              open={openId === inquiry.id}
-              to={linkFor(inquiry.id)}
-              footer={
-                <>
-                  <LikeToggle
-                    inquiry={inquiry}
-                    onToggle={likeHandler(inquiry)}
-                  />
-                  {inquiry.activity && (
-                    <TextLink to={`/activities/${inquiry.activity.id}`}>
-                      연결된 활동 보기
-                      <Icon icon={iconArrowForwardIos} size={14} />
-                    </TextLink>
-                  )}
-                </>
-              }
-            />
-          ))}
-        </S.List>
+        <List>
+          {visible.map((inquiry) => {
+            const open = inquiry.id === selected?.id;
+            return (
+              <InquiryItem
+                key={inquiry.id}
+                inquiry={inquiry}
+                to={linkTo(open ? null : inquiry.id)}
+              >
+                {open && <InquiryDetail inquiry={inquiry} />}
+              </InquiryItem>
+            );
+          })}
+        </List>
       ) : (
         <EmptyState>
-          {mineOnly && inquiries.every((inquiry) => !inquiry.mine)
-            ? '아직 보낸 질의가 없어요. 학교생활에서 궁금하거나 바뀌었으면 하는 점을 알려주세요.'
-            : '이 상태의 질의가 없어요.'}
+          {filter !== '전체'
+            ? `${filter} 상태인 질의가 없어요.`
+            : mine
+              ? '아직 보낸 질의가 없어요.'
+              : '아직 공개된 질의가 없어요.'}
         </EmptyState>
       )}
     </S.ListCard>
@@ -168,11 +138,11 @@ export function InquiryPage() {
         title="질문과 건의"
         actions={
           <ButtonLink
-            theme="accent"
-            variant="primary"
-            to={`/inquiries/new${params.size ? `?${params.toString()}` : ''}`}
+            leadingIcon={iconAdd}
+            to="/inquiries/new"
+            // 쓰는 중에는 제출하기가 이 화면의 주요 버튼이다.
+            {...(!composing && { theme: 'accent', variant: 'primary' })}
           >
-            <Icon icon={iconAdd} size={20} />
             질의 작성하기
           </ButtonLink>
         }
@@ -189,41 +159,180 @@ export function InquiryPage() {
   );
 }
 
-const scopeHint: Record<InquiryScope, string> = {
-  학생회만: '학생회만 질의 내용과 처리 결과를 볼 수 있어요.',
-  '전체 공개':
-    '전체 공개 시 다른 학생들도 질의 내용과 처리 결과를 볼 수 있어요.',
-};
+function InquiryDetail({ inquiry }: { inquiry: Inquiry }) {
+  const revalidator = useRevalidator();
+  const [changingScope, setChangingScope] = useState(false);
+  const { error, run } = useAction('공감하지 못했어요.');
+  const { activity } = inquiry;
+  return (
+    <>
+      <InquiryThread inquiry={inquiry} />
+      {error && (
+        <Banner theme="negative" role="alert">
+          {error}
+        </Banner>
+      )}
+      <S.Foot>
+        {isDisclosed(inquiry) ? (
+          <Like
+            showLabel
+            count={inquiry.likes}
+            liked={inquiry.liked}
+            subject={inquiry.title}
+            onToggle={() =>
+              void run(async () => {
+                await toggleLike(inquiry.id);
+                await revalidator.revalidate();
+              })
+            }
+          />
+        ) : (
+          <Note as="span">
+            {inquiry.scope === '전체 공개' && inquiry.status === '접수'
+              ? '학생회가 답변하면 다른 유저에게도 공개돼요.'
+              : '나와 학생회만 볼 수 있어요.'}
+          </Note>
+        )}
+        {inquiry.mine && (
+          <TextButton onClick={() => setChangingScope(true)}>
+            공개 범위 변경
+          </TextButton>
+        )}
+        {activity && (
+          <S.ActivityLink to={`/activities/${activity.id}`}>
+            연결된 활동 보기
+            <Icon icon={iconArrowForwardIos} size={20} />
+          </S.ActivityLink>
+        )}
+      </S.Foot>
+      {changingScope && (
+        <ScopeDialog
+          inquiry={inquiry}
+          onClose={() => setChangingScope(false)}
+        />
+      )}
+    </>
+  );
+}
 
+const scopeItems = inquiryScopes.map((value) => ({ value, label: value }));
+
+/** 공개 범위와 익명 여부 변경 (SGT-U3) */
+function ScopeDialog({
+  inquiry,
+  onClose,
+}: {
+  inquiry: Inquiry;
+  onClose: () => void;
+}) {
+  const revalidator = useRevalidator();
+  const { busy, error, run } = useAction('공개 범위를 바꾸지 못했어요.');
+  const [scope, setScope] = useState<InquiryScope>(inquiry.scope);
+  const [anonymous, setAnonymous] = useState(inquiry.anonymous);
+  const open = scope === '전체 공개';
+
+  const onSubmit = async () => {
+    const ok = await run(async () => {
+      await setInquiryScope(inquiry.id, {
+        scope,
+        anonymous: open && anonymous,
+      });
+      await revalidator.revalidate();
+    });
+    if (ok) onClose();
+  };
+
+  return (
+    <Dialog
+      title="공개 범위 변경"
+      submitLabel="변경하기"
+      submitProps={{ disabled: busy }}
+      error={error}
+      onSubmit={() => void onSubmit()}
+      onClose={onClose}
+    >
+      <FieldGroup
+        label="공개 범위"
+        hint={
+          open
+            ? '학생회가 답변한 뒤에 공개되고, 반려되면 공개되지 않아요.'
+            : '나와 학생회만 볼 수 있어요.'
+        }
+      >
+        {(labelId) => (
+          <ChoiceGroup
+            aria-labelledby={labelId}
+            items={scopeItems}
+            value={scope}
+            onChange={setScope}
+          />
+        )}
+      </FieldGroup>
+      {open && (
+        <AnonymousField
+          title="익명으로 표시"
+          checked={anonymous}
+          onChange={setAnonymous}
+        />
+      )}
+      {!open && inquiry.anonymous && (
+        <Banner theme="warning">
+          익명이 해제되어 학생회에 작성자가 표시돼요.
+        </Banner>
+      )}
+    </Dialog>
+  );
+}
+
+function AnonymousField({
+  title,
+  checked,
+  onChange,
+}: {
+  title: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <S.AnonymousBox>
+      <div>
+        <strong>{title}</strong>
+        <Note as="span">다른 유저와 학생회 임원에게 이름이 보이지 않아요.</Note>
+      </div>
+      <Control
+        type="toggle"
+        label={title}
+        checked={checked}
+        onChange={onChange}
+      />
+    </S.AnonymousBox>
+  );
+}
+
+/** 새 질의 작성 (SGT-C1) */
 function ComposeCard() {
   const navigate = useNavigate();
+  const { busy, error, run } = useAction('질의를 제출하지 못했어요.');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [scope, setScope] = useState<InquiryScope>('학생회만');
   const [anonymous, setAnonymous] = useState(false);
-  const [errors, setErrors] = useState<{ title?: string; body?: string }>({});
-  const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
-  const [error, setError] = useState('');
+  const [tried, setTried] = useState(false);
+  const open = scope === '전체 공개';
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (status === 'saving') return;
-    const next = {
-      title: title.trim() ? undefined : '제목을 적어주세요.',
-      body: body.trim() ? undefined : '내용을 적어주세요.',
-    };
-    setErrors(next);
-    if (next.title || next.body) return;
-    setStatus('saving');
-    try {
-      const id = await createInquiry({ title, body, scope, anonymous });
+    setTried(true);
+    if (!title.trim() || !body.trim()) return;
+    void run(async () => {
+      const { id } = await createInquiry({
+        title: title.trim(),
+        body: body.trim(),
+        scope,
+        anonymous: open && anonymous,
+      });
       await navigate(`/inquiries?id=${id}`, { replace: true });
-    } catch (caught) {
-      setStatus('error');
-      setError(
-        errorMessage(caught, '보내지 못했습니다. 잠시 후 다시 시도해주세요.'),
-      );
-    }
+    });
   };
 
   return (
@@ -234,87 +343,58 @@ function ComposeCard() {
       aria-labelledby="compose-title"
     >
       <CardTitle id="compose-title">새 질의 작성</CardTitle>
-      <S.ComposeField>
-        <label htmlFor="compose-title-input">
-          제목<S.Required aria-hidden="true">*</S.Required>
-        </label>
-        <Input
-          id="compose-title-input"
-          required
-          maxLength={60}
-          autoFocus
-          value={title}
-          error={Boolean(errors.title)}
-          aria-describedby={errors.title ? 'compose-title-error' : undefined}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setErrors((prev) => ({ ...prev, title: undefined }));
-          }}
-        />
-        {errors.title && (
-          <S.ErrorText id="compose-title-error">{errors.title}</S.ErrorText>
-        )}
-      </S.ComposeField>
-      <S.ComposeField>
-        <label htmlFor="compose-body-input">
-          내용<S.Required aria-hidden="true">*</S.Required>
-        </label>
-        <TextArea
-          showCount
-          id="compose-body-input"
-          required
-          maxLength={BODY_MAX}
-          value={body}
-          error={Boolean(errors.body)}
-          aria-describedby={
-            errors.body ? 'compose-body-error compose-terms' : 'compose-terms'
-          }
-          onChange={(event) => {
-            setBody(event.target.value);
-            setErrors((prev) => ({ ...prev, body: undefined }));
-          }}
-        />
-        {errors.body && (
-          <S.ErrorText id="compose-body-error">{errors.body}</S.ErrorText>
-        )}
-        <S.Hint id="compose-terms">
-          부적절한 내용 포함 시 실명 파악과 함께 학생부에 이관될 수 있습니다.{' '}
-          <Link to="/terms">약관 보기</Link>
-        </S.Hint>
-      </S.ComposeField>
-      <S.ComposeField>
-        <span id="compose-scope">공개 범위</span>
-        <ChoiceGroup
-          aria-labelledby="compose-scope"
-          aria-describedby="compose-scope-hint"
-          value={scope}
-          onChange={(next) => {
-            setScope(next);
-            if (next === '학생회만') setAnonymous(false);
-          }}
-          items={inquiryScopes.map((item) => ({ value: item, label: item }))}
-        />
-        <S.Hint id="compose-scope-hint">{scopeHint[scope]}</S.Hint>
-      </S.ComposeField>
-      {/* 익명은 전체 공개일 때만 고를 수 있다 (기능 명세서 SGT-C1). Figma는 학생회만에서도 보여준다. */}
-      {scope === '전체 공개' && (
-        <S.AnonymousBox>
-          <div>
-            <strong id="compose-anonymous">익명으로 제출</strong>
-            <span id="compose-anonymous-hint">
-              학생회 임원에게 작성자가 표시되지 않아요
-            </span>
-          </div>
-          <Control
-            type="toggle"
-            checked={anonymous}
-            onChange={setAnonymous}
-            aria-labelledby="compose-anonymous"
-            aria-describedby="compose-anonymous-hint"
+      <TextField
+        label="제목"
+        required
+        autoFocus
+        maxLength={60}
+        value={title}
+        error={tried && !title.trim() ? '제목을 적어 주세요.' : ''}
+        onChange={(event) => setTitle(event.target.value)}
+      />
+      <TextArea
+        label="내용"
+        required
+        showCount
+        rows={5}
+        maxLength={1000}
+        value={body}
+        error={tried && !body.trim() ? '내용을 적어 주세요.' : ''}
+        hint={
+          <>
+            부적절한 내용은 작성자를 확인해 학생부에 이관할 수 있어요.{' '}
+            <Link to="/terms" target="_blank">
+              약관 보기
+            </Link>
+          </>
+        }
+        onChange={(event) => setBody(event.target.value)}
+      />
+      <FieldGroup
+        label="공개 범위"
+        hint={
+          open
+            ? '전체 공개로 제출해도 학생회가 답변한 뒤에 공개되고, 반려되면 공개되지 않아요.'
+            : '나와 학생회만 질의와 답변을 볼 수 있어요.'
+        }
+      >
+        {(labelId) => (
+          <ChoiceGroup
+            aria-labelledby={labelId}
+            items={scopeItems}
+            value={scope}
+            onChange={setScope}
           />
-        </S.AnonymousBox>
+        )}
+      </FieldGroup>
+      {open && (
+        <AnonymousField
+          title="익명으로 제출"
+          checked={anonymous}
+          onChange={setAnonymous}
+        />
       )}
-      {status === 'error' && (
+      {error && (
         <Banner theme="negative" role="alert">
           {error}
         </Banner>
@@ -325,7 +405,7 @@ function ComposeCard() {
         theme="accent"
         variant="primary"
         fullWidth
-        disabled={status === 'saving'}
+        disabled={busy}
       >
         질의 제출하기
       </Button>

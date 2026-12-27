@@ -5,22 +5,7 @@
 - Add Swagger for API document
 
 [Frontend]
-- Match the code to documents/기능_명세서.md
-  - Survey: update results without a refresh, and show vote counts and counts by grade and class
-  - Survey: hide `결과 보기` from visitors
-  - Survey: tell respondents before they start when grade and class are collected
-  - Survey: add delete, early close and reopen, unpublish, `불러오기`, max selections and the required setting
-  - Survey: show `예정` surveys in the council list
-  - Inquiry: do not prefill the activity from an unpublished inquiry, and default its scope to `학생회`
-  - Inquiry: confirm before `처리 완료` and `반려`
-  - Inquiry: add screens to change the scope and unlink an activity
-  - Task: add description, tag, reviewer, attachments, review and delete
-  - Task: offer only `예정됨` and `진행 중` when adding a task
-  - Home: remove the checkbox that completes a task directly
-  - Members: allow only the roster admin into `/work/members`
-  - Members: add the change history
-  - Records: deploy the PDF list the server reads (`ACTIVITY_RECORDS_URL`), read the real list instead of mock data, and show the search to visitors
-  - Add chat, calendar, notification and search screens
+- Deploy the 활동 기록 PDFs with their JSON list and set `ACTIVITY_RECORDS_URL` on the backend
 
 [Figma]
 - Move Primitive color from groups inside "Color" collection to "Primitive Color" collection

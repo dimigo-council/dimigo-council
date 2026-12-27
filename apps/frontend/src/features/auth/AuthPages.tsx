@@ -5,7 +5,8 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router';
-import type { Session } from '../../app/session.ts';
+import { TabTitle } from '../../app/PageHeader.tsx';
+import { pathAfterLogin } from '../../app/session.ts';
 import { errorMessage } from '../../lib/api.ts';
 import {
   Button,
@@ -32,21 +33,11 @@ function usePassedEmail() {
   return null;
 }
 
-function Title({ children }: { children: string }) {
-  return <title>{`${children} | 디미고 학생회`}</title>;
-}
-
-/** 로그인·가입을 마친 뒤 갈 곳: 정보 입력이 남았으면 정보 입력, 아니면 홈 */
-function homeOf(session: Session | null) {
-  if (!session) return '/login';
-  return session.onboarded ? '/' : '/signup/info';
-}
-
 /** 공통 / 로그인 */
 export function LoginPage() {
   return (
     <>
-      <Title>로그인</Title>
+      <TabTitle>로그인</TabTitle>
       <EmailStep flow="login" />
     </>
   );
@@ -56,7 +47,7 @@ export function LoginPage() {
 export function SignupPage() {
   return (
     <>
-      <Title>회원가입</Title>
+      <TabTitle>회원가입</TabTitle>
       <EmailStep flow="signup" />
     </>
   );
@@ -85,7 +76,7 @@ export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
       return;
     }
     finishGoogle(flow, { code, state, iss })
-      .then((session) => navigate(homeOf(session), { replace: true }))
+      .then(() => navigate(pathAfterLogin(), { replace: true }))
       .catch((caught: unknown) =>
         setError(
           errorMessage(
@@ -98,7 +89,7 @@ export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
 
   return (
     <>
-      <Title>{flowLabel[flow]}</Title>
+      <TabTitle>{flowLabel[flow]}</TabTitle>
       <S.AuthCard aria-labelledby="auth-title" aria-busy={!error}>
         <S.AuthHeading>
           <h1 id="auth-title">{flowLabel[flow]}</h1>
@@ -131,7 +122,7 @@ export function CodePage({ flow }: { flow: AuthFlow }) {
   if (!email) return <Navigate to={`/${flow}`} replace />;
   return (
     <>
-      <Title>{`${flowLabel[flow]} 인증 코드`}</Title>
+      <TabTitle>{`${flowLabel[flow]} 인증 코드`}</TabTitle>
       <Breadcrumbs
         items={[
           { label: flowLabel[flow], to: `/${flow}` },
@@ -141,9 +132,7 @@ export function CodePage({ flow }: { flow: AuthFlow }) {
       <CodeStep
         flow={flow}
         email={email}
-        onVerified={(session) =>
-          void navigate(homeOf(session), { replace: true })
-        }
+        onVerified={() => void navigate(pathAfterLogin(), { replace: true })}
       />
     </>
   );
@@ -193,7 +182,7 @@ export function SignupInfoPage() {
           gender,
         }),
       });
-      await navigate('/', { replace: true });
+      await navigate(pathAfterLogin(), { replace: true });
     } catch (caught) {
       setError(
         errorMessage(caught, '가입하지 못했어요. 잠시 후 다시 시도해 주세요.'),
@@ -205,7 +194,7 @@ export function SignupInfoPage() {
 
   return (
     <>
-      <Title>회원가입 정보 입력</Title>
+      <TabTitle>회원가입 정보 입력</TabTitle>
       <Breadcrumbs
         items={[{ label: '회원가입', to: '/signup' }, { label: '정보 입력' }]}
       />

@@ -1,17 +1,16 @@
 import type { ReactNode } from 'react';
 import styled, { css } from 'styled-components';
-import { VisuallyHidden } from '../components/ui/VisuallyHidden.ts';
 
 /* 화면 제목 */
-const Root = styled.header<{ $tall?: boolean }>`
+const Root = styled.header`
   display: flex;
-  align-items: ${({ $tall }) => ($tall ? 'flex-start' : 'center')};
-  min-height: ${({ $tall }) => ($tall ? '56px' : 'auto')};
+  align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[400]};
 
   @media (max-width: 600px) {
     flex-direction: column;
+    align-items: stretch;
   }
 `;
 
@@ -33,17 +32,19 @@ const Title = styled.h1`
 
 const Description = styled.p`
   ${({ theme: t }) => css`
-    ${t.text.paragraphLarge}
+    ${t.text.bodyRegular}
     margin: 0;
     color: ${t.colors.core.glyph.secondary};
     text-wrap: pretty;
   `}
 `;
 
-/** 오른쪽 위 동작 줄. 선택자로 쓴다 (`${PageHeaderActions}`). */
-export const PageHeaderActions = styled.div`
+/** 오른쪽 위 동작 줄 */
+const PageHeaderActions = styled.div`
   display: flex;
   flex: none;
+  flex-wrap: wrap;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing[300]};
 
   /* 인쇄: 설문 결과처럼 본문만 남긴다 */
@@ -54,35 +55,28 @@ export const PageHeaderActions = styled.div`
 
 export interface PageHeaderProps {
   title: string;
+  /** 탭 제목. 없으면 화면 제목과 같다. */
+  tabTitle?: string;
   description?: ReactNode;
   /** 오른쪽 위 주요 동작 (질의 작성하기, 활동 등록 등) */
   actions?: ReactNode;
-  /** Figma "Page heading"(높이 56)을 쓰는 상세·작성 화면 */
-  tall?: boolean;
-  /** 화면에는 보이지 않고 탭 제목과 스크린 리더용 제목만 남긴다. 이때 description과 actions는 쓰지 않는다. */
-  visuallyHidden?: boolean;
 }
 
-/** 화면 제목. React 19가 <title>을 문서 head로 올려 탭 제목도 함께 바뀐다. */
+/** 브라우저 탭 제목. React 19가 <title>을 문서 head로 올린다. */
+export function TabTitle({ children }: { children: string }) {
+  return <title>{`${children} | 디미고 학생회`}</title>;
+}
+
+/** 화면 제목. 화면에 하나만 둔다. */
 export function PageHeader({
   title,
+  tabTitle = title,
   description,
   actions,
-  visuallyHidden = false,
-  tall = false,
 }: PageHeaderProps) {
-  const documentTitle = <title>{`${title} | 디미고 학생회`}</title>;
-  if (visuallyHidden) {
-    return (
-      <>
-        {documentTitle}
-        <VisuallyHidden as="h1">{title}</VisuallyHidden>
-      </>
-    );
-  }
   return (
-    <Root $tall={tall}>
-      {documentTitle}
+    <Root>
+      <TabTitle>{tabTitle}</TabTitle>
       <Text>
         <Title>{title}</Title>
         {description && <Description>{description}</Description>}

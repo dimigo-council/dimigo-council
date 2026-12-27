@@ -104,8 +104,9 @@ export const CheckRows = styled.div`
 export const SegmentField = styled(Inset)`
   ${({ theme: t }) => css`
     > span {
-      ${t.text.calloutRegular}
-      color: ${t.colors.core.glyph.secondary};
+      ${t.text.calloutStrong}
+      padding-inline: ${t.spacing[100]};
+      color: ${t.colors.core.glyph.primary};
     }
   `}
 `;

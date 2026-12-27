@@ -1,14 +1,15 @@
-import type { HTMLAttributes, LabelHTMLAttributes } from 'react';
+import type { ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 import {
   Avatar,
-  AvatarRoot,
+  Icon,
   ButtonRoot,
   type AvatarProps,
   type BadgeProps,
   textButtonStyles,
   type ButtonLook,
+  type KitIcon,
   type TextButtonLook,
 } from '../../dimi-ui-kit/index.ts';
 
@@ -40,57 +41,18 @@ export const statusTone = {
   },
   survey: {
     '작성 중': 'grayscale',
-    '진행 중': 'info',
-    예약: 'accent',
+    예정: 'grayscale',
+    '진행 중': 'accent',
     마감: 'grayscale',
   },
 } as const satisfies Record<string, Record<string, StatusTone>>;
-
-export interface CountProps extends HTMLAttributes<HTMLSpanElement> {
-  value: number;
-  /** 처리할 일이 쌓였음을 알리는 채워진 숫자 (kit IconButton의 숫자 배지) */
-  alert?: boolean;
-}
-
-/** 숫자 글자 (Count의 모양). 선택자로도 쓴다 (`${CountText}`). */
-export const CountText = styled.span<{ $alert?: boolean }>`
-  ${({ theme: t, $alert }) => css`
-    color: ${t.colors.core.glyph.secondary};
-    font-size: ${t.font.size.footnote};
-    font-weight: ${t.font.weight.weak};
-    font-variant-numeric: tabular-nums;
-    ${
-      $alert &&
-      css`
-        display: inline-grid;
-        place-items: center;
-        box-sizing: border-box;
-        min-width: 16px;
-        height: 16px;
-        padding: 0 ${t.spacing[100]};
-        border-radius: ${t.radius.circle};
-        background: ${t.colors.components.fill.negative};
-        color: ${t.colors.core.onColor.primary};
-        ${t.text.captionStrong}
-      `
-    }
-  `}
-`;
-
-export function Count({ value, alert = false, ...rest }: CountProps) {
-  return (
-    <CountText $alert={alert} {...rest}>
-      {value}
-    </CountText>
-  );
-}
 
 /** 이름이 붙은 kit Avatar. 이름은 스크린 리더와 툴팁에 쓴다. */
 export function PersonAvatar({
   name,
   size = 'small',
   ...rest
-}: Omit<AvatarProps, 'type' | 'src' | 'alt'> & { name: string }) {
+}: Omit<AvatarProps, 'type' | 'alt'> & { name: string }) {
   const hidden = rest['aria-hidden'] === true || rest['aria-hidden'] === 'true';
   return (
     <Avatar
@@ -100,26 +62,6 @@ export function PersonAvatar({
       title={name}
       {...rest}
     />
-  );
-}
-
-/** 겹쳐 놓은 아바타 묶음. 선택자로 쓴다 (`${AvatarGroupRoot}`). */
-export const AvatarGroupRoot = styled.span`
-  display: inline-flex;
-
-  > ${AvatarRoot} + ${AvatarRoot} {
-    margin-left: calc(${({ theme }) => theme.spacing[150]} * -1);
-    outline: 2px solid ${({ theme }) => theme.colors.background.primary};
-  }
-`;
-
-export function AvatarGroup({ names }: { names: string[] }) {
-  return (
-    <AvatarGroupRoot>
-      {names.map((name) => (
-        <PersonAvatar key={name} name={name} />
-      ))}
-    </AvatarGroupRoot>
   );
 }
 
@@ -135,37 +77,29 @@ const lookProps = ({
   $fullWidth: fullWidth,
 });
 
+const iconSizes = { small: 16, medium: 20, large: 24 };
+
 /** kit Button 모양의 라우터 링크. 예: <ButtonLink theme="accent" variant="primary" to="…"> */
 export function ButtonLink({
   size,
   theme,
   variant,
   fullWidth,
+  leadingIcon,
+  children,
   ...rest
-}: ButtonLook & LinkProps) {
+}: ButtonLook & LinkProps & { leadingIcon?: KitIcon; children: ReactNode }) {
   return (
     <ButtonRoot
       as={Link}
       {...lookProps({ size, theme, variant, fullWidth })}
       {...rest}
-    />
-  );
-}
-
-/** kit Button 모양의 label (파일 고르기처럼 숨긴 input을 여는 버튼). */
-export function ButtonLabel({
-  size,
-  theme,
-  variant,
-  fullWidth,
-  ...rest
-}: ButtonLook & LabelHTMLAttributes<HTMLLabelElement>) {
-  return (
-    <ButtonRoot
-      as="label"
-      {...lookProps({ size, theme, variant, fullWidth })}
-      {...rest}
-    />
+    >
+      {leadingIcon && (
+        <Icon icon={leadingIcon} size={iconSizes[size ?? 'medium']} />
+      )}
+      {children}
+    </ButtonRoot>
   );
 }
 

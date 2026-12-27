@@ -1,5 +1,4 @@
 /* 앱 셸 공용 조각 (AppLayout과 셸 바깥 단독 화면). */
-import { Link } from 'react-router';
 import styled, { createGlobalStyle, css } from 'styled-components';
 
 export const AppGlobalStyle = createGlobalStyle`
@@ -8,8 +7,19 @@ export const AppGlobalStyle = createGlobalStyle`
     overflow-x: clip;
   }
 
+  /* 창이 열려 있는 동안 뒤 화면은 움직이지 않는다. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
   main:focus {
     outline: none;
+  }
+
+  /* 지우기 버튼은 KIT의 Input이 그린다. */
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
   }
 `;
 
@@ -17,6 +27,12 @@ export const AppGlobalStyle = createGlobalStyle`
 export const koreanWrap = css`
   word-break: keep-all;
   overflow-wrap: break-word;
+`;
+
+/** 본문 폭 1200 */
+export const contentColumn = css`
+  width: min(100% - 32px, 1200px);
+  margin-inline: auto;
 `;
 
 export const SkipLink = styled.a`
@@ -29,8 +45,7 @@ export const SkipLink = styled.a`
     border-radius: ${t.radius.m};
     background: ${t.colors.components.fill.inverted.primary};
     color: ${t.colors.core.glyph.inverted.primary};
-    font-size: ${t.font.size.callout};
-    font-weight: 700;
+    ${t.text.calloutStrong}
     transform: translateY(-200%);
 
     &:focus-visible {
@@ -39,29 +54,4 @@ export const SkipLink = styled.a`
       transform: none;
     }
   `}
-`;
-
-export const ShellBrand = styled(Link)`
-  ${({ theme: t }) => css`
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: ${t.colors.core.glyph.primary};
-    font-size: ${t.font.size.body};
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:focus-visible {
-      outline: 2px solid ${t.colors.core.status.accent};
-      outline-offset: 4px;
-    }
-  `}
-`;
-
-/** 셸 바깥 단독 화면 (로그인, 404) */
-export const StandaloneMain = styled.main`
-  ${koreanWrap}
-  width: min(100% - 32px, 640px);
-  margin: 80px auto;
 `;

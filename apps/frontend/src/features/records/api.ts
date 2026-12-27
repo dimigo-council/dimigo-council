@@ -1,22 +1,19 @@
-import { mockRecords } from './mockData.ts';
-import type { ActivityRecord } from './types.ts';
+import { api, listAll, notFoundAs } from '../../lib/api.ts';
 
-/**
- * 활동 기록 API. 목록과 PDF는 사이트 관리자가 정적 파일로 배포한다.
- * TODO: 배포 방식이 정해지면 목록을 정적 JSON(예: /records/index.json)에서 읽도록 바꾼다.
- */
-export const isMockApi = true;
+/** 활동 기록 API (백엔드 /records, 기능 명세서 5.7). PDF는 사이트 관리자가 정적 파일로 배포한다. */
 
-export async function listRecords(): Promise<ActivityRecord[]> {
-  return structuredClone(mockRecords).sort((a, b) =>
-    b.publishedAt.localeCompare(a.publishedAt),
+export interface ActivityRecord {
+  id: string;
+  title: string;
+  publishedAt: string;
+  /** 사이트 안의 경로(/records/…)나 전체 주소 */
+  file: string;
+}
+
+/** 최근에 게시한 순 */
+export const listRecords = () => listAll<ActivityRecord>('/records');
+
+export const getRecord = (id: string) =>
+  api<ActivityRecord>(`/records/${encodeURIComponent(id)}`).catch(
+    notFoundAs('활동 기록을 찾을 수 없어요.'),
   );
-}
-
-export async function getRecord(id: string): Promise<ActivityRecord> {
-  const record = mockRecords.find((item) => item.id === id);
-  if (!record) {
-    throw new Response('활동 기록을 찾을 수 없습니다.', { status: 404 });
-  }
-  return structuredClone(record);
-}

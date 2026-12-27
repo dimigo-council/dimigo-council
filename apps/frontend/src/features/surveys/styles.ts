@@ -1,100 +1,63 @@
-/* 설문 목록 · 설문 응답 (학생회 설문 미리보기·응답 보기도 함께 쓴다) */
+/* 설문 카드 · 설문 참여 · 설문 만들기 · 설문 결과 */
 import styled, { css } from 'styled-components';
-import { ProgressBar } from '../../dimi-ui-kit/index.ts';
+import { ButtonRoot } from '../../dimi-ui-kit/index.ts';
+import { Card } from '../../components/ui/index.ts';
 
-/* ---------- 설문 카드 (설문 목록 · 홈 마감 임박 설문) ---------- */
+/* ---------- 목록 ---------- */
 
-/** Figma Grid: 384 카드 3열, 간격 24 */
-export const SurveyGrid = styled.ul`
+/** 384 카드 3열 */
+export const Grid = styled.ul`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: ${({ theme }) => theme.spacing[550]};
   margin: 0;
   padding: 0;
   list-style: none;
 `;
 
-export const SurveyCardRoot = styled.article<{ $plain?: boolean }>`
-  ${({ theme: t, $plain }) => css`
+export const SurveyBody = styled.div`
+  ${({ theme: t }) => css`
     display: flex;
     flex-direction: column;
     gap: ${t.spacing[400]};
-    box-sizing: border-box;
-    ${
-      !$plain &&
-      css`
-        height: 100%;
-        padding: ${t.spacing[550]};
-        border: 1px solid ${t.colors.core.outline};
-        border-radius: ${t.radius.l};
-        background: ${t.colors.background.primary};
-      `
+    height: 100%;
+
+    h3 {
+      ${t.text.bodyStrong}
+      margin: 0;
+      color: ${t.colors.core.glyph.primary};
+    }
+    > p {
+      ${t.text.calloutRegular}
+      flex: 1;
+      margin: 0;
+      color: ${t.colors.core.glyph.secondary};
     }
   `}
 `;
 
-export const SurveyCardTitle = styled.h3`
-  ${({ theme: t }) => css`
-    ${t.text.headlineStrong}
-    margin: 0;
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-export const SurveyCardIntro = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.calloutRegular}
-    flex: 1;
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-/** 참여율. 마감한 설문은 막대를 회색으로 그린다. */
-export const Participation = styled(ProgressBar)<{ $closed: boolean }>`
-  ${({ theme: t, $closed }) =>
-    $closed &&
-    css`
-      [role='progressbar'] > div {
-        background: ${t.colors.core.glyph.quaternary};
-      }
-    `}
-`;
-
-export const SurveyCardMore = styled.div`
+export const CardButtons = styled.div`
   display: flex;
-  justify-content: center;
-  margin-top: -4px;
+  gap: ${({ theme }) => theme.spacing[200]};
+
+  > ${ButtonRoot} {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 `;
 
-export const SurveyToolbar = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing[550]};
-`;
-
-export const SurveyToolbarButtons = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing[300]};
-`;
-
-/** 목록 아래 "설문 기간이 아니어도 괜찮아요" */
-export const SurveyInquiryCta = styled.section`
+/** 목록 아래 질의 안내 */
+export const InquiryCta = styled(Card).attrs({ $wide: true })`
   ${({ theme: t }) => css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: ${t.spacing[500]};
-    padding: ${t.spacing[600]} ${t.spacing[700]};
-    border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.l};
-    background: ${t.colors.background.primary};
+    gap: ${t.spacing[400]};
 
     h2 {
       ${t.text.bodyStrong}
-      margin: 0 0 ${t.spacing[100]};
+      margin: 0;
       color: ${t.colors.core.glyph.primary};
     }
     p {
@@ -105,133 +68,271 @@ export const SurveyInquiryCta = styled.section`
   `}
 `;
 
-/* ---------- 응답 화면 (Figma 학생 / 설문 참여) ---------- */
+/* ---------- 문항 ---------- */
 
-/** 설문 카드: 안쪽 32, 모든 줄 사이 20 */
-export const SurveySheet = styled.form`
-  ${({ theme: t }) => css`
-    display: flex;
-    flex-direction: column;
-    gap: ${t.spacing[500]};
-    padding: ${t.spacing[700]};
-    border: 1px solid ${t.colors.core.outline};
-    border-radius: ${t.radius.l};
-    background: ${t.colors.background.primary};
-
-    @media (max-width: 600px) {
-      padding: ${t.spacing[500]};
-    }
-  `}
+/** 문항 카드: 줄 사이 20 */
+export const Sheet = styled(Card).attrs({ $wide: true })`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[500]};
 `;
 
-export const SurveyMeta = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.footnoteRegular}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-export const SurveyTitle = styled.h2`
-  ${({ theme: t }) => css`
-    ${t.text.titleStrong}
-    margin: 0;
-    color: ${t.colors.core.glyph.primary};
-  `}
-`;
-
-export const SurveyLead = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.paragraphLarge}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-/** 문항 하나: 제목과 선택지 사이도 카드와 같은 20 */
 export const Question = styled.div`
-  ${({ theme: t }) => css`
-    display: flex;
-    flex-direction: column;
-    gap: ${t.spacing[500]};
-    min-width: 0;
-  `}
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[500]};
+  min-width: 0;
 `;
 
-export const QuestionHeading = styled.div`
+export const QuestionTitle = styled.div`
   ${({ theme: t }) => css`
     display: grid;
     gap: ${t.spacing[150]};
 
-    > span:first-child {
+    > h2,
+    > h3 {
       ${t.text.headlineStrong}
+      margin: 0;
       color: ${t.colors.core.glyph.primary};
     }
-    > span + span {
-      ${t.text.footnoteRegular}
-      color: ${t.colors.core.glyph.secondary};
-    }
   `}
 `;
 
-export const QuestionError = styled.p`
+/** 답변 확인: 문항과 내 답 */
+export const Review = styled.dl`
   ${({ theme: t }) => css`
-    ${t.text.footnoteRegular}
-    margin: 0;
-    color: ${t.colors.core.glyph.negative};
-  `}
-`;
-
-/** 이전 · 다음 문항 (120 · 160) */
-export const SurveyActions = styled.div`
-  ${({ theme: t }) => css`
-    display: flex;
-    flex-wrap: wrap;
-    gap: ${t.spacing[300]};
-
-    > :first-child {
-      min-width: 120px;
-    }
-    > :last-child {
-      min-width: 160px;
-    }
-  `}
-`;
-
-export const SurveyNote = styled.p`
-  ${({ theme: t }) => css`
-    ${t.text.paragraphLarge}
-    margin: 0;
-    color: ${t.colors.core.glyph.secondary};
-  `}
-`;
-
-/** 답변 확인: 문항별 내 답 */
-export const ReviewList = styled.dl`
-  ${({ theme: t }) => css`
-    display: grid;
-    gap: ${t.spacing[500]};
     margin: 0;
 
     > div {
       display: grid;
-      gap: ${t.spacing[200]};
-      padding-bottom: ${t.spacing[500]};
+      gap: ${t.spacing[50]};
+      padding: ${t.spacing[400]} 0;
       border-bottom: 1px solid ${t.colors.core.line};
+    }
+    > div:first-child {
+      padding-top: 0;
     }
     > div:last-child {
       padding-bottom: 0;
       border-bottom: 0;
     }
     dt {
-      ${t.text.headlineStrong}
-      color: ${t.colors.core.glyph.primary};
+      ${t.text.calloutRegular}
+      color: ${t.colors.core.glyph.secondary};
     }
     dd {
-      ${t.text.paragraphLarge}
+      ${t.text.bodyStrong}
       margin: 0;
-      color: ${t.colors.core.glyph.secondary};
+      color: ${t.colors.core.glyph.primary};
+      overflow-wrap: anywhere;
       white-space: pre-wrap;
     }
   `}
+`;
+
+/* ---------- 만들기 ---------- */
+
+/** 문항 하나 */
+export const QuestionBox = styled.fieldset`
+  ${({ theme: t }) => css`
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: ${t.spacing[300]};
+    min-width: 0;
+    margin: 0;
+    padding: ${t.spacing[500]};
+    border: 0;
+    border-radius: ${t.radius.l};
+    background: ${t.colors.background.secondary};
+  `}
+`;
+
+/** 한 줄: 늘어나는 입력칸 + 작은 버튼들 */
+export const EditorRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[300]};
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+`;
+
+export const Between = styled.div`
+  ${({ theme: t }) => css`
+    ${t.text.calloutStrong}
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: ${t.colors.core.glyph.primary};
+  `}
+`;
+
+export const GradePicker = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[200]};
+
+  > button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+`;
+
+export const EditorButtons = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[500]};
+
+  > :last-child {
+    flex: 1;
+  }
+`;
+
+/* ---------- 결과 ---------- */
+
+/** 응답자 · 참여율 · 마감까지 */
+export const Stats = styled.dl`
+  ${({ theme: t }) => css`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: ${t.spacing[400]};
+    margin: 0;
+
+    > div {
+      display: grid;
+      gap: ${t.spacing[200]};
+      padding: ${t.spacing[400]};
+      border-radius: ${t.radius.l};
+      background: ${t.colors.background.secondary};
+    }
+    dt {
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
+    }
+    dd {
+      ${t.text.headlineStrong}
+      margin: 0;
+      color: ${t.colors.core.glyph.primary};
+    }
+  `}
+`;
+
+/** 옵션별 투표 수: 이름 · 막대 · 수 */
+export const Bars = styled.ul`
+  ${({ theme: t }) => css`
+    ${t.text.calloutStrong}
+    display: grid;
+    gap: ${t.spacing[400]};
+    margin: 0;
+    padding: 0;
+    color: ${t.colors.core.glyph.primary};
+    list-style: none;
+
+    > li {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) 112px;
+      align-items: center;
+      gap: ${t.spacing[400]};
+
+      @media (max-width: 600px) {
+        grid-template-columns: minmax(0, 1fr) auto;
+
+        > :nth-child(2) {
+          order: 1;
+          grid-column: 1 / -1;
+        }
+      }
+    }
+    > li > :last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  `}
+`;
+
+export const Bar = styled.span<{ $ratio: number }>`
+  ${({ theme: t, $ratio }) => css`
+    display: block;
+    height: 12px;
+    border-radius: ${t.radius.circle};
+    overflow: hidden;
+    background: ${t.colors.components.translucent.primary};
+
+    &::before {
+      content: '';
+      display: block;
+      width: ${Math.min(1, $ratio) * 100}%;
+      height: 100%;
+      border-radius: inherit;
+      background: ${t.colors.core.status.accent};
+      transition: width 200ms ease-out;
+    }
+  `}
+`;
+
+export const TextAnswers = styled.ul`
+  ${({ theme: t }) => css`
+    ${t.text.paragraphSmall}
+    margin: 0;
+    padding: 0;
+    color: ${t.colors.core.glyph.primary};
+    list-style: none;
+
+    > li {
+      padding: ${t.spacing[300]} 0;
+      border-bottom: 1px solid ${t.colors.core.line};
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    > li:last-child {
+      border-bottom: 0;
+    }
+  `}
+`;
+
+/** 학년·반별 투표 수 */
+export const TableScroll = styled.div`
+  overflow-x: auto;
+`;
+
+export const ClassTable = styled.table`
+  ${({ theme: t }) => css`
+    ${t.text.calloutRegular}
+    width: 100%;
+    border-collapse: collapse;
+    color: ${t.colors.core.glyph.primary};
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+      padding: ${t.spacing[300]} ${t.spacing[200]};
+      border-bottom: 1px solid ${t.colors.core.line};
+      text-align: right;
+    }
+    th:first-child {
+      padding-left: 0;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th:last-child,
+    td:last-child {
+      padding-right: 0;
+    }
+    tbody tr:last-child > * {
+      border-bottom: 0;
+    }
+    thead th {
+      ${t.text.footnoteRegular}
+      color: ${t.colors.core.glyph.secondary};
+    }
+    tbody th {
+      ${t.text.calloutStrong}
+    }
+  `}
+`;
+
+export const Toolbar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[300]};
 `;

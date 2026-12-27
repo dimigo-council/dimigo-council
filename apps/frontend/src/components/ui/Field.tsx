@@ -4,6 +4,7 @@ import {
   DateTimeInput,
   Dropdown,
   Input,
+  RequiredMark,
   TextArea as KitTextArea,
   type DateTimeInputProps,
   type DropdownProps,
@@ -15,56 +16,36 @@ import {
 
 export const FieldRoot = styled.div`
   display: grid;
+  align-content: start;
   gap: ${({ theme }) => theme.spacing[200]};
   min-width: 0;
 `;
 
-/** Figma Field 제목: Callout/Strong, Primary */
+/** Figma Field 제목: Callout/Strong, 입력칸보다 4 안쪽 */
 export const FieldLabel = styled.label`
   ${({ theme: t }) => css`
     ${t.text.calloutStrong}
+    display: flex;
+    gap: ${t.spacing[100]};
+    padding-inline: ${t.spacing[100]};
     color: ${t.colors.core.glyph.primary};
   `}
 `;
 
-export const FieldOptional = styled.span`
-  ${({ theme: t }) => css`
-    margin-left: ${t.spacing[100]};
-    color: ${t.colors.core.glyph.secondary};
-    font-weight: ${t.font.weight.weak};
-  `}
-`;
-
-export const FieldFoot = styled.div`
-  ${({ theme: t }) => css`
-    display: flex;
-    justify-content: space-between;
-    gap: ${t.spacing[300]};
-    min-height: ${t.font.lineHeight.footnote};
-    ${t.text.footnoteRegular}
-
-    &:empty {
-      display: none;
-    }
-  `}
-`;
-
 /** kit InputField 도움말: Footnote/Regular, Secondary */
-export const FieldHint = styled.span`
-  ${({ theme: t }) => css`
+export const FieldHint = styled.span<{ $error?: boolean }>`
+  ${({ theme: t, $error }) => css`
     ${t.text.footnoteRegular}
-    color: ${t.colors.core.glyph.secondary};
+    padding-inline: ${t.spacing[100]};
+    color: ${$error ? t.colors.core.glyph.negative : t.colors.core.glyph.secondary};
   `}
 `;
 
-export const FieldError = styled.span`
-  color: ${({ theme }) => theme.colors.core.glyph.negative};
-`;
-
-/** Label, hint and error around a DIMI UI KIT input (the kit's InputField pattern, plus 선택). */
+/** Label, hint and error around a DIMI UI KIT input (the kit's InputField pattern). */
 interface FieldFrameProps {
   label: ReactNode;
-  optional?: boolean;
+  /** 제목 옆에 *를 붙인다 */
+  required?: boolean;
   hint?: ReactNode;
   error?: ReactNode;
 }
@@ -85,14 +66,14 @@ function describedBy(
   ids: FieldIds,
   { hint, error }: Pick<FieldFrameProps, 'hint' | 'error'>,
 ) {
-  const parts = [error ? ids.errorId : null, hint ? ids.hintId : null];
-  return parts.filter(Boolean).join(' ') || undefined;
+  if (error) return ids.errorId;
+  return hint ? ids.hintId : undefined;
 }
 
 function FieldFrame({
   ids,
   label,
-  optional,
+  required,
   hint,
   error,
   children,
@@ -104,16 +85,16 @@ function FieldFrame({
     <FieldRoot>
       <FieldLabel htmlFor={ids.id}>
         {label}
-        {optional && <FieldOptional>선택</FieldOptional>}
+        {required && <RequiredMark />}
       </FieldLabel>
       {children}
-      <FieldFoot>
-        {error ? (
-          <FieldError id={ids.errorId}>{error}</FieldError>
-        ) : (
-          hint && <FieldHint id={ids.hintId}>{hint}</FieldHint>
-        )}
-      </FieldFoot>
+      {error ? (
+        <FieldHint $error id={ids.errorId} role="alert">
+          {error}
+        </FieldHint>
+      ) : (
+        hint && <FieldHint id={ids.hintId}>{hint}</FieldHint>
+      )}
     </FieldRoot>
   );
 }
@@ -123,7 +104,7 @@ export interface TextFieldProps
 
 export function TextField({
   label,
-  optional,
+  required,
   hint,
   error,
   id,
@@ -134,12 +115,13 @@ export function TextField({
     <FieldFrame
       ids={ids}
       label={label}
-      optional={optional}
+      required={required}
       hint={hint}
       error={error}
     >
       <Input
         id={ids.id}
+        required={required}
         error={Boolean(error)}
         aria-describedby={describedBy(ids, { hint, error })}
         {...rest}
@@ -153,7 +135,7 @@ export interface TextAreaProps
 
 export function TextArea({
   label,
-  optional,
+  required,
   hint,
   error,
   id,
@@ -164,12 +146,13 @@ export function TextArea({
     <FieldFrame
       ids={ids}
       label={label}
-      optional={optional}
+      required={required}
       hint={hint}
       error={error}
     >
       <KitTextArea
         id={ids.id}
+        required={required}
         error={Boolean(error)}
         aria-describedby={describedBy(ids, { hint, error })}
         {...rest}
@@ -184,7 +167,7 @@ export interface DateFieldProps
 /** 날짜·시간 입력: kit DateTimeInput (달력을 펼쳐 고른다) */
 export function DateField({
   label,
-  optional,
+  required,
   hint,
   error,
   id,
@@ -195,7 +178,7 @@ export function DateField({
     <FieldFrame
       ids={ids}
       label={label}
-      optional={optional}
+      required={required}
       hint={hint}
       error={error}
     >
@@ -214,7 +197,7 @@ export interface SelectProps
 
 export function Select({
   label,
-  optional,
+  required,
   hint,
   error,
   id,
@@ -225,16 +208,39 @@ export function Select({
     <FieldFrame
       ids={ids}
       label={label}
-      optional={optional}
+      required={required}
       hint={hint}
       error={error}
     >
       <Dropdown
         id={ids.id}
+        required={required}
         error={Boolean(error)}
         aria-describedby={describedBy(ids, { hint, error })}
         {...rest}
       />
     </FieldFrame>
+  );
+}
+
+/** 라디오·칩처럼 입력칸이 여럿인 묶음. children은 role이 있는 요소에 aria-labelledby로 id를 쓴다. */
+export function FieldGroup({
+  label,
+  required,
+  hint,
+  children,
+}: Omit<FieldFrameProps, 'error'> & {
+  children: (labelId: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <FieldRoot>
+      <FieldLabel as="span" id={id}>
+        {label}
+        {required && <RequiredMark />}
+      </FieldLabel>
+      {children(id)}
+      {hint && <FieldHint>{hint}</FieldHint>}
+    </FieldRoot>
   );
 }
