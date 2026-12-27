@@ -18,19 +18,13 @@ export class UserService {
   }
 
   /** The user as the database has them now, with the permissions from ENV. */
-  async find(userId: string): Promise<AuthUser | null> {
+  async getProfile(userId: string): Promise<AuthUser> {
     const [user] = await this.db
       .select(authUserColumns)
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    if (!user) return null;
+    if (!user) throw new NotFoundException('User not found');
     return { ...user, permissions: grantedPermissions(this.config, user) };
-  }
-
-  async getProfile(userId: string): Promise<AuthUser> {
-    const profile = await this.find(userId);
-    if (!profile) throw new NotFoundException('User not found');
-    return profile;
   }
 }

@@ -33,8 +33,6 @@ describe('authentication routes (e2e)', () => {
     onboardingCompletedAt: null,
     createdAt: new Date(),
   };
-  /** The row in the database, which onboarding updates. */
-  let storedUser: object = user;
   const tokens = {
     accessToken: 'access-token',
     refreshToken: 'refresh-token',
@@ -57,7 +55,6 @@ describe('authentication routes (e2e)', () => {
           ...details,
           onboardingCompletedAt: new Date(),
         };
-        storedUser = updatedUser;
         const accessToken = await new SignJWT({
           sid: sessionId,
           user: {
@@ -110,7 +107,6 @@ describe('authentication routes (e2e)', () => {
           provide: UserService,
           useValue: {
             getProfile: vi.fn().mockResolvedValue(user),
-            find: async () => storedUser,
           },
         },
         {

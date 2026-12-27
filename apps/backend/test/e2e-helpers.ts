@@ -4,7 +4,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { SignJWT } from 'jose';
 import type { App } from 'supertest/types.js';
-import { UserService } from '../src/auth/providers/user.service.ts';
 import { SessionGuard } from '../src/auth/session.guard.ts';
 import { Permission } from '../src/db/schema/index.ts';
 
@@ -33,7 +32,6 @@ export function userClaim(id: string, permissions: number) {
   };
 }
 
-/** The accounts as the database has them, which is what SessionGuard goes by. */
 const accounts = {
   student: userClaim(ids.student, 0),
   council: userClaim(ids.council, Permission.isStudentCouncil),
@@ -43,11 +41,6 @@ const accounts = {
     ...userClaim(ids.pending, 0),
     onboardingCompletedAt: null as never,
   },
-};
-
-const users = {
-  find: async (id: string) =>
-    Object.values(accounts).find((account) => account.id === id) ?? null,
 };
 
 async function sign(user: ReturnType<typeof userClaim>): Promise<string> {
@@ -88,7 +81,6 @@ export async function createApp(
           getOrThrow: () => ACCESS_TOKEN_SECRET,
         },
       },
-      { provide: UserService, useValue: users },
       { provide: APP_GUARD, useClass: SessionGuard },
     ],
   }).compile();

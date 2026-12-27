@@ -8,7 +8,6 @@ import { Reflector } from '@nestjs/core';
 import { SignJWT } from 'jose';
 import { vi } from 'vitest';
 import { Permission } from '../db/schema/index.ts';
-import type { UserService } from './providers/user.service.ts';
 import { SessionGuard, type AuthenticatedRequest } from './session.guard.ts';
 
 const secret = 'a'.repeat(32);
@@ -41,13 +40,6 @@ function reflector(flag?: string): Reflector {
   } as unknown as Reflector;
 }
 
-/** The user as the database has them now. */
-function stored(changes: object | null = {}): UserService {
-  return {
-    find: async () => changes && { ...user, ...changes },
-  } as unknown as UserService;
-}
-
 function config(): ConfigService {
   return { getOrThrow: () => secret } as unknown as ConfigService;
 }
@@ -57,19 +49,20 @@ async function tokenFor(
     onboardingCompletedAt: string | null;
   } = user,
   subject = claim.id,
+  lifetime: string | null = '15m',
 ): Promise<string> {
-  return new SignJWT({ sid: 'session', user: claim })
+  const token = new SignJWT({ sid: 'session', user: claim })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(subject)
     .setIssuer('dimigo-council')
-    .setAudience('dimigo-council')
-    .setExpirationTime('15m')
-    .sign(new TextEncoder().encode(secret));
+    .setAudience('dimigo-council');
+  if (lifetime) token.setExpirationTime(lifetime);
+  return token.sign(new TextEncoder().encode(secret));
 }
 
 describe('SessionGuard', () => {
   it('requires a valid bearer access token', async () => {
-    const guard = new SessionGuard(reflector(), config(), stored());
+    const guard = new SessionGuard(reflector(), config());
     await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -84,43 +77,48 @@ describe('SessionGuard', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('uses the user in the database, not the one in the token', async () => {
+  it('uses the user in the token', async () => {
     const requestContext = context(`Bearer ${await tokenFor()}`);
     await expect(
-      new SessionGuard(
-        reflector(),
-        config(),
-        stored({ name: 'New name' }),
-      ).canActivate(requestContext),
+      new SessionGuard(reflector(), config()).canActivate(requestContext),
     ).resolves.toBe(true);
     const request = requestContext
       .switchToHttp()
       .getRequest<AuthenticatedRequest>();
     expect(request.authSession).toEqual({
-      user: { ...user, name: 'New name' },
+      user: {
+        ...user,
+        onboardingCompletedAt: new Date(user.onboardingCompletedAt),
+        createdAt: new Date(user.createdAt),
+      },
       sessionId: 'session',
+      expiresAt: expect.any(Date),
     });
+  });
+
+  it.each([
+    ['expired', '-1s'],
+    ['without an expiry', null],
+  ])('refuses a token that is %s', async (_name, lifetime) => {
+    const token = await tokenFor(user, user.id, lifetime);
     await expect(
-      new SessionGuard(reflector(), config(), stored(null)).canActivate(
-        context(`Bearer ${await tokenFor()}`),
+      new SessionGuard(reflector(), config()).canActivate(
+        context(`Bearer ${token}`),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('limits pending accounts to routes that allow onboarding', async () => {
     const token = await tokenFor({ ...user, onboardingCompletedAt: null });
-    const pending = stored({ onboardingCompletedAt: null });
     await expect(
-      new SessionGuard(reflector(), config(), pending).canActivate(
+      new SessionGuard(reflector(), config()).canActivate(
         context(`Bearer ${token}`),
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
-      new SessionGuard(
-        reflector('allowPending'),
-        config(),
-        pending,
-      ).canActivate(context(`Bearer ${token}`)),
+      new SessionGuard(reflector('allowPending'), config()).canActivate(
+        context(`Bearer ${token}`),
+      ),
     ).resolves.toBe(true);
   });
 
@@ -136,26 +134,11 @@ describe('SessionGuard', () => {
     ['studentCouncilOnly', Permission.isRosterAdmin, false],
     ['studentCouncilOnly', 0, false],
   ])('%s with permissions %i: %s', async (flag, permissions, allowed) => {
-    const result = new SessionGuard(
-      reflector(flag),
-      config(),
-      stored({ permissions }),
-    ).canActivate(context(`Bearer ${await tokenFor()}`));
+    const token = await tokenFor({ ...user, permissions });
+    const result = new SessionGuard(reflector(flag), config()).canActivate(
+      context(`Bearer ${token}`),
+    );
     if (allowed) await expect(result).resolves.toBe(true);
     else await expect(result).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('refuses a revoked permission the token still carries', async () => {
-    const token = await tokenFor({
-      ...user,
-      permissions: Permission.isStudentCouncil,
-    });
-    await expect(
-      new SessionGuard(
-        reflector('studentCouncilOnly'),
-        config(),
-        stored({ permissions: 0 }),
-      ).canActivate(context(`Bearer ${token}`)),
-    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

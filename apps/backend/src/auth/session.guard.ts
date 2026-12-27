@@ -13,7 +13,6 @@ import { jwtVerify } from 'jose';
 import { isAdmin, isCouncil, isRosterAdmin } from '#/common/viewer';
 import { accessTokenKey, TOKEN_ISSUER } from './helpers/access-token.ts';
 import { authUserSchema, type AuthUser } from './auth-user.ts';
-import { UserService } from './providers/user.service.ts';
 
 export const Public = () => SetMetadata('public', true);
 /** 서비스 관리자 only. */
@@ -23,7 +22,12 @@ export const RosterAdminOnly = () => SetMetadata('rosterAdminOnly', true);
 /** 학생회 or 서비스 관리자. */
 export const StudentCouncilOnly = () => SetMetadata('studentCouncilOnly', true);
 export const AllowPending = () => SetMetadata('allowPending', true);
-export type AuthSession = { user: AuthUser; sessionId: string };
+export type AuthSession = {
+  user: AuthUser;
+  sessionId: string;
+  /** When the access token expires. */
+  expiresAt: Date;
+};
 export type AuthenticatedRequest = Request & { authSession: AuthSession };
 export type ProbablyAuthenticatedRequest = Request &
   Partial<Pick<AuthenticatedRequest, 'authSession'>>;
@@ -33,7 +37,6 @@ export class SessionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
-    private readonly users: UserService,
   ) {}
 
   /** Reads a route decorator's flag from the handler, then its controller. */
@@ -54,15 +57,21 @@ export class SessionGuard implements CanActivate {
           issuer: TOKEN_ISSUER,
           audience: TOKEN_ISSUER,
           algorithms: ['HS256'],
+          requiredClaims: ['exp'],
         },
       );
-      if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string')
+      if (
+        typeof payload.sub !== 'string' ||
+        typeof payload.sid !== 'string' ||
+        payload.exp === undefined
+      )
         return null;
       const parsed = authUserSchema.safeParse(payload.user);
       if (!parsed.success || parsed.data.id !== payload.sub) return null;
       return {
         sessionId: payload.sid,
         user: parsed.data,
+        expiresAt: new Date(payload.exp * 1000),
       };
     } catch {
       return null;
@@ -80,12 +89,10 @@ export class SessionGuard implements CanActivate {
     if (!authorization || !authorization.startsWith('Bearer '))
       throw new UnauthorizedException();
     const token = authorization.slice('Bearer '.length);
-    const claims = await this.readToken(token);
-    if (!claims) throw new UnauthorizedException();
-    // The database decides, not the token, so a revoked permission stops working at once.
-    const user = await this.users.find(claims.user.id);
-    if (!user) throw new UnauthorizedException();
-    const session = { sessionId: claims.sessionId, user };
+    // The token decides, without a database read, so a changed permission
+    // applies from the next token.
+    const session = await this.readToken(token);
+    if (!session) throw new UnauthorizedException();
     request.authSession = session;
 
     // permission check

@@ -44,9 +44,9 @@ All routes are under `/auth`. Email sign-up and login use a school email address
 
 Google redirects the browser to `/google/signup/callback` or `/google/login/callback` on the frontend origin sent when the flow began. The frontend POSTs the returned code and state to the matching API callback. The API verifies the OAuth state cookie, retrieves the stored redirect URI, and exchanges the code with Google. The Google client secret and PKCE verifier stay on the backend.
 
-Successful token exchanges return `{ accessToken, tokenType: "Bearer", expiresIn }` as JSON and set a `refresh_token` HTTP-only, Secure cookie scoped to `/auth/refresh`. Send the access token as `Authorization: Bearer <accessToken>` on protected requests. Access tokens expire after 15 minutes; refresh tokens expire after seven days. The guard checks the token's signature and then loads the user from the database, so permission changes apply at the next request. Logging out deletes the database session and prevents refresh, while an already issued access token remains valid until it expires.
+Successful token exchanges return `{ accessToken, tokenType: "Bearer", expiresIn }` as JSON and set a `refresh_token` HTTP-only, Secure cookie scoped to `/auth/refresh`. Send the access token as `Authorization: Bearer <accessToken>` on protected requests. Access tokens expire after 15 minutes; refresh tokens expire after seven days. The guard trusts the user in a valid token and does not read the database, so a permission change applies from the next token: when the client calls `POST /auth/refresh`, or at the latest when the current token expires. `GET /auth/profile` returns the current permissions, so a client can check it to notice a change earlier. Logging out deletes the database session and prevents refresh, while an already issued access token remains valid until it expires.
 
-New users must complete onboarding before using other protected routes. Permissions are a bitmask: `isAdmin = 1` (서비스 관리자), `isSchoolLeadership = 2`, `isStudentCouncil = 4` and `isRosterAdmin = 8` (목록 관리자). The database stores only 2 and 4. The server adds 1 and 8 from `SERVICE_ADMIN_EMAILS` and `ROSTER_ADMIN_EMAILS`. The bits in the access token are for the frontend's display.
+New users must complete onboarding before using other protected routes. Permissions are a bitmask: `isAdmin = 1` (서비스 관리자), `isSchoolLeadership = 2`, `isStudentCouncil = 4` and `isRosterAdmin = 8` (목록 관리자). The database stores only 2 and 4. The server adds 1 and 8 from `SERVICE_ADMIN_EMAILS` and `ROSTER_ADMIN_EMAILS`. Protected routes check the bits in the access token.
 
 After onboarding, use the `accessToken` in the response for subsequent requests. The original access token still contains the pending user snapshot.
 
@@ -191,7 +191,7 @@ Council only. Messages are readable only by a room's participants. Others get 40
 
 ### Live updates
 
-`GET /realtime` is a server-sent event stream for signed-in users. Because it needs the `Authorization` header, read it with `fetch`, not `EventSource`. Events carry ids only, so load the content again after `chat.message`, `chat.room` or `survey.results`. The stream sends `ping` every 25 seconds and ends after 15 minutes; reconnect with a new token. A reverse proxy must not buffer it. Events reach only the streams of the server process that made the change, so run one process.
+`GET /realtime` is a server-sent event stream for signed-in users. Because it needs the `Authorization` header, read it with `fetch`, not `EventSource`. Events carry ids only, so load the content again after `chat.message`, `chat.room` or `survey.results`. The stream sends `ping` every 25 seconds and ends when the access token expires; reconnect with a new token. A reverse proxy must not buffer it. Events reach only the streams of the server process that made the change, so run one process.
 
 ### Calendar (5.9)
 

@@ -332,8 +332,8 @@ export class MembersService {
 
   /**
    * ORG-U1. Revoking also takes the user out of their department and every
-   * 채팅방. It applies from the user's next request, because SessionGuard reads
-   * permissions from the database.
+   * 채팅방. The user's current access token keeps the old permission until it
+   * expires or the client refreshes it.
    */
   async setCouncil(
     actor: Viewer,

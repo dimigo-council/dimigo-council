@@ -12,6 +12,7 @@ export class RealtimeController {
   @StudentCouncilOnly()
   @Sse('/')
   stream(@Req() request: AuthenticatedRequest) {
-    return this.realtime.stream(request.authSession.user);
+    const { user, expiresAt } = request.authSession;
+    return this.realtime.stream(user, expiresAt);
   }
 }

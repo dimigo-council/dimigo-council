@@ -13,8 +13,6 @@ export type RealtimeEvent =
 type Audience = readonly string[] | 'council';
 
 const HEARTBEAT_MS = 25_000;
-/** Streams end with the access token's lifetime, so clients reconnect with a new token. */
-const STREAM_LIFETIME_MS = 15 * 60 * 1000;
 
 /** Pushes events to the streams open on this server process. */
 @Injectable()
@@ -36,7 +34,8 @@ export class RealtimeService implements OnModuleDestroy {
     this.disconnects.next(userId);
   }
 
-  stream(viewer: Viewer): Observable<{ data: object }> {
+  /** Ends when the access token expires, so clients reconnect with a new token. */
+  stream(viewer: Viewer, expiresAt: Date): Observable<{ data: object }> {
     return merge(
       this.events.pipe(
         filter(({ audience }) =>
@@ -51,7 +50,7 @@ export class RealtimeService implements OnModuleDestroy {
       takeUntil(
         merge(
           this.shutdown,
-          timer(STREAM_LIFETIME_MS),
+          timer(expiresAt),
           this.disconnects.pipe(filter((userId) => userId === viewer.id)),
         ),
       ),
