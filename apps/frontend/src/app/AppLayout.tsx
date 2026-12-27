@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   ScrollRestoration,
@@ -12,6 +13,7 @@ import { ButtonLink, ToastProvider } from '../components/ui/index.ts';
 import { Icon, interactive, textButtonStyles } from '../dimi-ui-kit/index.ts';
 import { iconSearch } from '../dimi-ui-kit/icons';
 import { NotificationBell } from '../features/notifications/NotificationBell.tsx';
+import { useRealtime } from '../lib/realtime.ts';
 import { BrandLogo } from './BrandMark.tsx';
 import { savedMode, saveMode, type Mode } from './mode.ts';
 import { ProfileMenu } from './ProfileMenu.tsx';
@@ -317,7 +319,12 @@ export function VisitorLayout() {
   return <Layout signedIn mode="visitor" />;
 }
 
+/** 쓰는 도중 학생회 권한이 회수되면 방문자 모드의 홈으로 보낸다. */
 export function CouncilLayout() {
+  const session = useOptionalSession();
+  // 듣는 화면이 없어도 연결해 둬야 권한이 회수된 것을 바로 안다.
+  useRealtime(() => {});
+  if (session && !session.isCouncil) return <Navigate to="/" replace />;
   return <Layout signedIn mode="council" />;
 }
 

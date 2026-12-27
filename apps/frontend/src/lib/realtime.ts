@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { apiResponse, getAccessToken } from './api.ts';
+import { apiResponse, getAccessToken, refreshAccessToken } from './api.ts';
 
 /** 서버가 알려주는 바뀐 것 (GET /realtime). 번호만 오므로 내용은 다시 불러온다. */
 export type RealtimeEvent =
@@ -53,7 +53,10 @@ async function read(signal: AbortSignal, onOpen: () => void) {
   }
 }
 
-/** 듣는 화면이 있는 동안 연결을 잇는다. 서버는 15분마다 스트림을 끊는다. */
+/**
+ * 듣는 화면이 있는 동안 연결을 잇는다. 서버는 토큰이 만료되거나 학생회 권한이 회수되면 스트림을 끝낸다.
+ * 권한은 토큰에 담겨 있으므로 새 토큰을 받아 다시 잇는다.
+ */
 async function connect(signal: AbortSignal) {
   let opened = false;
   let delay = 1000;
@@ -65,6 +68,7 @@ async function connect(signal: AbortSignal) {
           for (const listener of listeners) listener({ type: 'reconnected' });
         opened = true;
       });
+      if (!signal.aborted) await refreshAccessToken();
     } catch {
       // 연결하지 못했거나 끊겼다. 잠시 뒤 다시 잇는다.
     }

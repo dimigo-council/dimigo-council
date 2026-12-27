@@ -123,21 +123,20 @@ let refreshing: Promise<string | null> | null = null;
 
 /**
  * 리프레시 쿠키로 새 액세스 토큰을 받는다. 동시에 여러 번 불려도 요청은 한 번만 보낸다.
- * 실패하면 로그아웃된 것으로 보고 null을 돌려준다.
+ * 서버가 거절하면(401) 로그아웃된 것으로 본다. 서버에 닿지 못했을 뿐이면 쓰던 토큰을 그대로 두고 null을 돌려준다.
  */
 export function refreshAccessToken(): Promise<string | null> {
   refreshing ??= (async () => {
     try {
       const response = await send('/auth/refresh', { method: 'POST' }, null);
       if (!response.ok) {
-        setAccessToken(null);
+        if (response.status === 401) setAccessToken(null);
         return null;
       }
       const data = (await response.json()) as TokenResponse;
       setAccessToken(data.accessToken);
       return data.accessToken;
     } catch {
-      setAccessToken(null);
       return null;
     } finally {
       refreshing = null;
