@@ -217,4 +217,61 @@ describe('AuthService tokens', () => {
       },
     });
   });
+
+  describe('when another request has already rotated the token', () => {
+    const user = { id: 'user-id', email: 'student@dimigo.hs.kr' };
+    const session = {
+      id: 'session-id',
+      userId: user.id,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+
+    function refreshWith(rotated: unknown[], previous: unknown[]) {
+      const where = vi.fn();
+      const limit = vi
+        .fn()
+        .mockResolvedValueOnce(previous)
+        .mockResolvedValueOnce([user]);
+      where.mockReturnValue({ limit });
+      const db = {
+        update: () => ({
+          set: () => ({
+            where: () => ({ returning: () => Promise.resolve(rotated) }),
+          }),
+        }),
+        select: () => ({ from: () => ({ where }) }),
+      };
+      const service = new AuthService(
+        { db } as unknown as DatabaseService,
+        {
+          get: () => undefined,
+          getOrThrow: () => 'a'.repeat(32),
+        } as unknown as ConfigService,
+        {} as EmailCodeService,
+      );
+      return { result: service.refresh('shared-token'), where };
+    }
+
+    it('gives it the same new token within the grace period', async () => {
+      const { result, where } = refreshWith([], [session]);
+      const late = await result;
+      const lateAgain = await refreshWith([], [session]).result;
+      expect(late.refreshToken).toBe(lateAgain.refreshToken);
+      expect(late.refreshToken).not.toBe('shared-token');
+      expect(decodeJwt(late.accessToken)).toMatchObject({ sid: session.id });
+
+      const { sql, params } = new PgDialect().sqlToQuery(
+        where.mock.calls[0][0],
+      );
+      expect(sql).toContain('"previous_token_hash" = $1');
+      expect(sql).toContain('"rotated_at" > $3');
+      const age = Date.now() - new Date(params[2] as string).getTime();
+      expect(age).toBeGreaterThanOrEqual(60_000);
+      expect(age).toBeLessThan(65_000);
+    });
+
+    it('rejects it when the grace period does not apply', async () => {
+      await expect(refreshWith([], []).result).rejects.toThrow('Unauthorized');
+    });
+  });
 });

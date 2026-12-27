@@ -91,6 +91,9 @@ export const sessions = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tokenHash: text('token_hash').notNull().unique(),
+    /** The token before the last rotation. Accepted for a short grace period. */
+    previousTokenHash: text('previous_token_hash'),
+    rotatedAt: timestamp('rotated_at', { withTimezone: true }),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -99,7 +102,10 @@ export const sessions = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index('sessions_expires_at_idx').on(table.expiresAt)],
+  (table) => [
+    index('sessions_expires_at_idx').on(table.expiresAt),
+    index('sessions_previous_token_hash_idx').on(table.previousTokenHash),
+  ],
 );
 
 export const oauthFlows = pgTable(

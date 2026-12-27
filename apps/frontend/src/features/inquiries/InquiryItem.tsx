@@ -22,12 +22,16 @@ export function StatusBadge({ status }: { status: InquiryStatus }) {
   return <Badge theme={statusTone.inquiry[status]}>{status}</Badge>;
 }
 
+/** 익명 질의의 이름은 작성자 본인에게만 온다. 익명으로 냈다는 것을 함께 적는다. */
+const authorOf = ({ author, anonymous }: Inquiry) =>
+  author ? (anonymous ? `${author} (익명)` : author) : '익명';
+
 /** #128 · 김호태 질의 · 생활스포츠부 답변 · 공감 86개 */
 function metaOf(inquiry: Inquiry, council: boolean) {
   const { author, department, status, likes } = inquiry;
   return [
     `#${inquiry.id}`,
-    author ? `${author} 질의` : '익명',
+    author ? `${authorOf(inquiry)} 질의` : '익명',
     status === '접수'
       ? (department?.name ?? '담당자 배정 대기')
       : department && `${department.name} 답변`,
@@ -84,7 +88,7 @@ export function InquiryThread({
         <PersonAvatar name={inquiry.author ?? '익명'} aria-hidden="true" />
         <div>
           <span>
-            {[inquiry.author ?? '익명', inquiry.authorClass]
+            {[authorOf(inquiry), inquiry.authorClass]
               .filter(Boolean)
               .join(' · ')}{' '}
             · {formatShortDate(inquiry.submittedAt)}

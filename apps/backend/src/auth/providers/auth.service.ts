@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
@@ -24,6 +24,12 @@ import {
 
 const ACCESS_LIFETIME_SECONDS = 15 * 60;
 const REFRESH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * How long a rotated refresh token still works. Tabs share one cookie, so two
+ * of them can send the same token at once, and a reload can lose the response
+ * that carried the new one.
+ */
+const ROTATION_GRACE_MS = 60 * 1000;
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -90,22 +96,53 @@ export class AuthService {
     };
   }
 
+  /**
+   * The token that replaces the given one. It is derived instead of random so
+   * that every request made with the same token gets the same successor: the
+   * shared cookie is then valid whichever response arrives last.
+   */
+  private successorOf(refreshToken: string): string {
+    return createHmac('sha256', accessTokenKey(this.config))
+      .update(`refresh:${refreshToken}`)
+      .digest('base64url');
+  }
+
   async refresh(refreshToken: string): Promise<IssuedTokens> {
-    const newRefreshToken = randomBytes(32).toString('base64url');
-    const [session] = await this.db
+    const now = new Date();
+    const tokenHash = digest(refreshToken);
+    const newRefreshToken = this.successorOf(refreshToken);
+    const columns = {
+      id: sessions.id,
+      userId: sessions.userId,
+      expiresAt: sessions.expiresAt,
+    };
+    let [session] = await this.db
       .update(sessions)
-      .set({ tokenHash: digest(newRefreshToken) })
+      .set({
+        tokenHash: digest(newRefreshToken),
+        previousTokenHash: tokenHash,
+        rotatedAt: now,
+      })
       .where(
-        and(
-          eq(sessions.tokenHash, digest(refreshToken)),
-          gt(sessions.expiresAt, new Date()),
-        ),
+        and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)),
       )
-      .returning({
-        id: sessions.id,
-        userId: sessions.userId,
-        expiresAt: sessions.expiresAt,
-      });
+      .returning(columns);
+    // Another request may have just rotated this token. The successor must
+    // still be the current token, so the grace period covers one rotation only.
+    session ??= (
+      await this.db
+        .select(columns)
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.previousTokenHash, tokenHash),
+            eq(sessions.tokenHash, digest(newRefreshToken)),
+            gt(sessions.rotatedAt, new Date(now.getTime() - ROTATION_GRACE_MS)),
+            gt(sessions.expiresAt, now),
+          ),
+        )
+        .limit(1)
+    )[0];
     if (!session) throw new UnauthorizedException();
     return {
       accessToken: await this.signAccessToken(session.userId, session.id),

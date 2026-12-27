@@ -16,11 +16,11 @@ export function ActivityRow({
   linked?: boolean;
   headingLevel?: 2 | 3;
 }) {
-  const link =
-    activity.inquiryIds.length > 0
-      ? `연결 질의 ${activity.inquiryIds.map((id) => `#${id}`).join(', ')}`
-      : activity.surveyIds.length > 0 &&
-        `연결 설문 ${activity.surveyIds.length}개`;
+  const links = [
+    activity.inquiryIds.length > 0 &&
+      `연결 질의 ${activity.inquiryIds.map((id) => `#${id}`).join(', ')}`,
+    activity.surveyIds.length > 0 && `연결 설문 ${activity.surveyIds.length}개`,
+  ];
   return (
     <ListRow
       title={activity.title}
@@ -34,7 +34,10 @@ export function ActivityRow({
           <ScopeBadge scope={activity.scope} />
         </>
       }
-      meta={[activity.department?.name ?? '담당 부서 없음', linked && link]
+      meta={[
+        activity.department?.name ?? '담당 부서 없음',
+        ...(linked ? links : []),
+      ]
         .filter(Boolean)
         .join(' · ')}
       date={

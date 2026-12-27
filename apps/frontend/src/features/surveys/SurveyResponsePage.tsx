@@ -7,6 +7,7 @@ import {
 } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
 import { useBasePath } from '../../app/mode.ts';
+import { currentSession } from '../../app/session.ts';
 import { Banner, Button } from '../../dimi-ui-kit/index.ts';
 import {
   Breadcrumbs,
@@ -30,11 +31,18 @@ import {
 import { QuestionCard } from './QuestionCard.tsx';
 import * as S from './styles.ts';
 
-export async function surveyLoader({ params }: LoaderFunctionArgs) {
+export async function surveyLoader({ params, request }: LoaderFunctionArgs) {
   const survey = await getSurvey(params.surveyId ?? '');
   // 작성 중인 설문은 학생회만 받는다. 응답할 화면이 없으니 이어서 작성하게 한다.
   if (survey.status === '작성 중')
     throw redirect(`/work/surveys/${survey.id}/edit`);
+  // 예정인 설문은 학생회 모드에서만 보인다.
+  if (
+    survey.status === '예정' &&
+    currentSession()?.isCouncil &&
+    !new URL(request.url).pathname.startsWith('/work/')
+  )
+    throw redirect(`/work/surveys/${survey.id}`);
   return survey;
 }
 
@@ -158,6 +166,8 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
         <A.FormButtons>
           <Button onClick={onPrevious}>이전</Button>
           <Button
+            // '답변 확인' 버튼과 다른 버튼이다. key가 없으면 포커스가 옮겨 와 Enter를 두 번 누를 때 바로 제출된다.
+            key="submit"
             theme="accent"
             variant="primary"
             disabled={busy}

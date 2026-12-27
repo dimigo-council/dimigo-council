@@ -1,6 +1,6 @@
 import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { PageHeader } from '../../app/PageHeader.tsx';
-import { useBasePath, useIsCouncil } from '../../app/mode.ts';
+import { useIsCouncil } from '../../app/mode.ts';
 import { iconAdd } from '../../dimi-ui-kit/icons';
 import {
   ButtonLink,
@@ -38,7 +38,6 @@ export async function councilSurveyListLoader({ request }: LoaderFunctionArgs) {
 export function SurveyListPage() {
   const { surveys, draftId } = useLoaderData<typeof surveyListLoader>();
   const council = useIsCouncil();
-  const base = useBasePath();
   const [sort, setSort] = useQueryOption('sort', sorts, 'closing');
 
   return (
@@ -94,7 +93,10 @@ export function SurveyListPage() {
             알려드려요.
           </p>
         </Stack>
-        <ButtonLink to={base('/inquiries')}>질의하러 가기</ButtonLink>
+        {/* 학생회 모드의 질의함에서는 질의를 쓸 수 없다. */}
+        <ButtonLink to={council ? '/inquiries/new' : '/inquiries'}>
+          질의하러 가기
+        </ButtonLink>
       </S.InquiryCta>
     </>
   );

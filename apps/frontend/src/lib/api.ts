@@ -194,12 +194,15 @@ export async function listAll<T>(path: string, query: Query = {}) {
 }
 
 /**
- * 로더에서 쓰는 오류 변환. 404는 라우트 오류 화면의 "찾을 수 없는 화면"으로 보낸다.
+ * 로더에서 쓰는 오류 변환. 404와, 번호가 아닌 주소를 열었을 때의 400은 라우트 오류 화면의 "찾을 수 없는 화면"으로 보낸다.
  * 나머지는 그대로 던져 오류 화면이 서버 메시지를 보여준다.
  */
 export function notFoundAs(message: string) {
   return (error: unknown): never => {
-    if (error instanceof ApiError && error.status === 404) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 404 || error.status === 400)
+    ) {
       throw new Response(message, { status: 404 });
     }
     throw error;

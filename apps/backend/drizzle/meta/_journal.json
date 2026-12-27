@@ -36,6 +36,13 @@
       "when": 1798211414539,
       "tag": "0004_drop_removed_survey_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798354662533,
+      "tag": "0005_session_rotation_grace",
+      "breakpoints": true
     }
   ]
 }

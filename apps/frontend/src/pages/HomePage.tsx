@@ -96,7 +96,13 @@ function MyInquiries({ inquiries }: { inquiries: Inquiry[] }) {
               <ItemRow
                 key={inquiry.id}
                 title={inquiry.title}
-                text={`${inquiry.department?.name ?? '담당자 배정 대기'} · ${formatShortDate(inquiry.submittedAt)}`}
+                text={[
+                  inquiry.department?.name ??
+                    (inquiry.status === '접수' && '담당자 배정 대기'),
+                  formatShortDate(inquiry.submittedAt),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 to={`/inquiries?mine&id=${inquiry.id}`}
                 aside={
                   <Badge theme={statusTone.inquiry[inquiry.status]}>

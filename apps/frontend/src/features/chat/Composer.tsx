@@ -62,9 +62,20 @@ export function Composer({
   const { uploading, upload } = useUpload();
   const { busy, error, run } = useAction('메시지를 보내지 못했어요.');
 
+  /** 메시지를 고치기 전에 쓰던 글. 고치는 동안에만 있다. */
+  const draft = useRef<{ text: string; mentioned: RoomMember[] } | null>(null);
   useEffect(() => {
+    // 고치다 만 글이 새 메시지나 답글로 나가지 않게, 고치기 전에 쓰던 글로 되돌린다.
+    if (draft.current && composing?.mode !== 'edit') {
+      setText(draft.current.text);
+      setMentioned(draft.current.mentioned);
+      setQuery(null);
+      draft.current = null;
+    }
     if (!composing) return;
     if (composing.mode === 'edit') {
+      draft.current ??= { text, mentioned };
+      setQuery(null);
       setText(composing.message.text);
       const ids = new Set(composing.message.mentions.map(({ id }) => id));
       setMentioned(members.filter(({ id }) => ids.has(id)));
@@ -119,11 +130,6 @@ export function Composer({
     setFiles([]);
     setQuery(null);
   };
-  const cancel = () => {
-    if (editing) reset();
-    onCancel();
-  };
-
   const empty = !text.trim() && files.length === 0;
   const send = () => {
     if (empty || uploading || busy) return;
@@ -142,7 +148,8 @@ export function Composer({
             ...(composing && { replyToId: composing.message.id }),
             fileIds: files.map(({ id }) => id),
           });
-      reset();
+      // 고친 뒤에는 쓰던 글이 돌아온다.
+      if (!editing) reset();
       onDone(message, !editing);
     }).then(() => area.current?.focus());
   };
@@ -165,7 +172,7 @@ export function Composer({
     }
     if (event.key === 'Escape') {
       if (query !== null) setQuery(null);
-      else if (composing) cancel();
+      else if (composing) onCancel();
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       send();
@@ -220,7 +227,7 @@ export function Composer({
             size="medium"
             icon={iconClose}
             label="취소"
-            onClick={cancel}
+            onClick={onCancel}
           />
         </S.ComposerNote>
       )}

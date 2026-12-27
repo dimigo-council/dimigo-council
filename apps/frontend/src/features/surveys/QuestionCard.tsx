@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Input, TextArea } from '../../dimi-ui-kit/index.ts';
+import { Input, TextArea, TextButton } from '../../dimi-ui-kit/index.ts';
 import { FieldHint, Note, OptionCard } from '../../components/ui/index.ts';
 import {
   hasOptions,
@@ -113,7 +113,7 @@ function Options({
   const full =
     question.maxSelections !== undefined &&
     picked.length >= question.maxSelections;
-  return question.options.map((option) => {
+  const options = question.options.map((option) => {
     const checked = picked.includes(option);
     return (
       <OptionCard
@@ -135,4 +135,18 @@ function Options({
       />
     );
   });
+  return (
+    <>
+      {options}
+      {/* 라디오는 다시 눌러도 풀리지 않는다. */}
+      {single && !question.required && !disabled && picked.length > 0 && (
+        <TextButton
+          style={{ justifySelf: 'start' }}
+          onClick={() => onChange('')}
+        >
+          선택 취소
+        </TextButton>
+      )}
+    </>
+  );
 }

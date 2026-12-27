@@ -1,6 +1,7 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { useIsCouncil } from '../app/mode.ts';
 import { PageHeader } from '../app/PageHeader.tsx';
+import { Button } from '../dimi-ui-kit/index.ts';
 import { ButtonLink } from '../components/ui/index.ts';
 import { ApiError, errorMessage } from '../lib/api.ts';
 
@@ -39,7 +40,12 @@ export function RouteErrorPage() {
       }
       description={description}
       actions={
-        <ButtonLink to={council ? '/work' : '/'}>홈으로 가기</ButtonLink>
+        <>
+          {!notFound && !forbidden && (
+            <Button onClick={() => window.location.reload()}>다시 시도</Button>
+          )}
+          <ButtonLink to={council ? '/work' : '/'}>홈으로 가기</ButtonLink>
+        </>
       }
     />
   );
