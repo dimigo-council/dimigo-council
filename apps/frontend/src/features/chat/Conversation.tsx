@@ -50,6 +50,13 @@ const NEAR = 80;
 /** 같은 사람이 이 시간 안에 보낸 메시지는 이어서 보인다. */
 const CONTINUE_MS = 5 * 60_000;
 
+/** 메시지 목록만 움직인다. scrollIntoView는 페이지까지 함께 움직인다. */
+function scrollToCenter(list: Element, item: Element) {
+  const box = list.getBoundingClientRect();
+  const { top, height } = item.getBoundingClientRect();
+  list.scrollTop += top - box.top - (box.height - height) / 2;
+}
+
 /** 채팅방 열람 (CHT-R2): 마지막으로 읽은 위치부터 연다. */
 export function Conversation({
   roomId,
@@ -116,10 +123,10 @@ export function Conversation({
     if (placed.current !== target && (target === null || wanted)) {
       const firstTime = placed.current === undefined;
       placed.current = target;
-      if (wanted) wanted.scrollIntoView({ block: 'center' });
+      if (wanted) scrollToCenter(element, wanted);
       else if (firstTime) {
         const divider = element.querySelector('[data-unread]');
-        if (divider) divider.scrollIntoView({ block: 'center' });
+        if (divider) scrollToCenter(element, divider);
         else element.scrollTop = element.scrollHeight;
       }
     } else if (first < before.first && last === before.last)
@@ -172,11 +179,11 @@ export function Conversation({
 
   const jump = (id: number) => {
     // 이미 찾아간 메시지를 다시 눌러도 그 자리로 옮긴다.
-    if (id === target)
-      box.current
-        ?.querySelector(`[data-message="${id}"]`)
-        ?.scrollIntoView({ block: 'center' });
-    else onTarget(id);
+    if (id === target) {
+      const element = box.current;
+      const message = element?.querySelector(`[data-message="${id}"]`);
+      if (element && message) scrollToCenter(element, message);
+    } else onTarget(id);
   };
 
   /* ---------- 메시지에 하는 일 ---------- */
