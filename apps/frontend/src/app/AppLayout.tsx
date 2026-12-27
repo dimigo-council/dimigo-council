@@ -233,6 +233,9 @@ const Main = styled.main`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing[550]};
   flex: 1;
+  /* 상단 메뉴(72)와 그 아래 선을 뺀 화면을 채워, 푸터는 늘 스크롤해야 보인다. */
+  box-sizing: border-box;
+  min-height: calc(100dvh - 73px);
   padding-block: ${({ theme }) => `${theme.spacing[800]} ${theme.spacing[1000]}`};
 
   ${narrow} {
@@ -240,8 +243,8 @@ const Main = styled.main`
   }
   /* Figma 모바일 Body: 안쪽 16, 자식 사이 16. 아래에 떠 있는 것이 마지막 내용을 가리지 않게 비운다. */
   ${mobile} {
-    box-sizing: border-box;
     width: 100%;
+    min-height: 0;
     gap: ${({ theme }) => theme.spacing[400]};
     padding: ${({ theme }) => theme.spacing[400]};
 
@@ -254,6 +257,9 @@ const Main = styled.main`
     &:has([data-action-bar='column']) {
       padding-bottom: calc(161px + env(safe-area-inset-bottom));
     }
+  }
+  @media print {
+    min-height: 0;
   }
 `;
 
