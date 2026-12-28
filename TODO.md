@@ -16,7 +16,7 @@
 [Frontend]
 - Deploy the 활동 기록 PDFs with their JSON list and set `ACTIVITY_RECORDS_URL` on the backend
 - Input.tsx clickarea edit
-
+- textarea 위아래로 늘리는 기능
 
 [Figma]
 - Move Primitive color from groups inside "Color" collection to "Primitive Color" collection
