@@ -36,7 +36,7 @@ import {
   useToast,
 } from '../../components/ui/index.ts';
 import { ApiError, errorMessage } from '../../lib/api.ts';
-import { startOfDay, toDay } from '../../lib/date.ts';
+import { fromDateTime, toDateTime, toDay } from '../../lib/date.ts';
 import { numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useMobile } from '../../lib/useMobile.ts';
@@ -110,13 +110,13 @@ function problemsOf(draft: SurveyDraft) {
   const problems: string[] = [];
   if (!draft.title.trim()) problems.push('제목을 적어 주세요.');
   if (!draft.activityId) problems.push('연결 활동을 골라 주세요.');
-  if (!draft.opensAt) problems.push('시작일을 골라 주세요.');
-  if (!draft.closesAt) problems.push('마감일을 골라 주세요.');
+  if (!draft.opensAt) problems.push('시작 일시를 골라 주세요.');
+  if (!draft.closesAt) problems.push('마감 일시를 골라 주세요.');
   else if (
     new Date(draft.closesAt) <= new Date() ||
     (draft.opensAt && draft.closesAt <= draft.opensAt)
   )
-    problems.push('마감일은 시작일과 지금보다 뒤여야 해요.');
+    problems.push('마감 일시는 시작 일시와 지금보다 뒤여야 해요.');
   if (draft.questions.length === 0)
     problems.push('문항을 하나 이상 넣어 주세요.');
   draft.questions.forEach((question, index) => {
@@ -247,22 +247,27 @@ function SurveyEditor() {
   );
   const startField = (
     <DateField
-      label="시작일"
+      type="datetime"
+      label="시작 일시"
       required
-      value={draft.opensAt ? toDay(draft.opensAt) : ''}
-      onChange={(day) => update({ opensAt: startOfDay(day).toISOString() })}
+      value={draft.opensAt ? toDateTime(draft.opensAt) : ''}
+      onChange={(value) => update({ opensAt: fromDateTime(value) })}
     />
   );
   const endField = (
     <DateField
-      label="마감일"
+      type="datetime"
+      label="마감 일시"
       required
       min={draft.opensAt ? toDay(draft.opensAt) : undefined}
-      value={draft.closesAt ? toDay(draft.closesAt) : ''}
-      hint="마감일 밤 11시 59분까지 응답을 받아요."
-      onChange={(day) =>
+      value={draft.closesAt ? toDateTime(draft.closesAt) : ''}
+      hint="시간을 바꾸지 않으면 밤 11시 59분에 마감해요."
+      onChange={(value) =>
         update({
-          closesAt: new Date(`${day}T23:59:00+09:00`).toISOString(),
+          // 날짜를 처음 고르면 입력칸은 0시를 준다. 마감은 그날 끝으로 시작한다.
+          closesAt: fromDateTime(
+            draft.closesAt ? value : value.replace('T00:00', 'T23:59'),
+          ),
         })
       }
     />

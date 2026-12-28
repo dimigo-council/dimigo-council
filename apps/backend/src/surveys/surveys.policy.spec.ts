@@ -121,7 +121,7 @@ describe('publishProblems', () => {
     );
     expect(publishProblems({ ...ready, closesAt: past }, now)).not.toEqual([]);
     expect(publishProblems({ ...ready, opensAt: null }, now)).toEqual([
-      '시작일을 정하세요.',
+      '시작 일시를 정하세요.',
     ]);
     expect(publishProblems({ ...ready, questions: [] }, now)).toHaveLength(1);
     expect(

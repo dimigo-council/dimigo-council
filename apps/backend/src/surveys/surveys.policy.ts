@@ -100,12 +100,12 @@ export function publishProblems(
   if (!survey.title.trim()) problems.push('제목을 입력하세요.');
   if (survey.activityId == null)
     problems.push('연결 활동을 골라야 설문을 게시할 수 있습니다.');
-  if (!survey.opensAt) problems.push('시작일을 정하세요.');
-  if (!survey.closesAt) problems.push('마감일을 정하세요.');
+  if (!survey.opensAt) problems.push('시작 일시를 정하세요.');
+  if (!survey.closesAt) problems.push('마감 일시를 정하세요.');
   else if (survey.closesAt <= (survey.opensAt ?? now))
-    problems.push('마감일은 시작일과 지금보다 뒤여야 합니다.');
+    problems.push('마감 일시는 시작 일시와 지금보다 뒤여야 합니다.');
   else if (survey.closesAt <= now)
-    problems.push('마감일은 지금보다 뒤여야 합니다.');
+    problems.push('마감 일시는 지금보다 뒤여야 합니다.');
   if (survey.questions.length === 0)
     problems.push('문항을 하나 이상 넣으세요.');
   survey.questions.forEach((question, index) => {

@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { useBasePath, useIsCouncil } from '../../app/mode.ts';
 import { Badge, Button, ProgressBar } from '../../dimi-ui-kit/index.ts';
 import { ButtonLink, Card, ConfirmDialog } from '../../components/ui/index.ts';
-import { formatShortDate } from '../../lib/date.ts';
+import { formatDateTime } from '../../lib/date.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { ddayOf, percent, unpublishSurvey, type Survey } from './api.ts';
 import * as S from './styles.ts';
@@ -30,7 +30,7 @@ export function SurveyCard({ survey }: { survey: Survey }) {
         <h3>{survey.title}</h3>
         <p>
           {scheduled && survey.opensAt
-            ? `${formatShortDate(survey.opensAt)}에 시작해요.`
+            ? `${formatDateTime(survey.opensAt)}에 시작해요.`
             : survey.intro}
         </p>
         {!scheduled && <Participation survey={survey} />}

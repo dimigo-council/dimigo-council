@@ -26,6 +26,14 @@ export function toDay(value: DateValue) {
   return seoul(value).toISOString().slice(0, 10);
 }
 
+/** YYYY-MM-DDTHH:MM (서울). 날짜·시간 입력칸의 값이다. */
+export const toDateTime = (value: DateValue) =>
+  seoul(value).toISOString().slice(0, 16);
+
+/** 날짜·시간 입력칸의 값이 가리키는 시각 (ISO) */
+export const fromDateTime = (value: string) =>
+  new Date(`${value}:00+09:00`).toISOString();
+
 export const today = () => toDay(Date.now());
 
 export function addDays(day: string, days: number) {

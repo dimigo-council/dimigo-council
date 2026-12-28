@@ -17,7 +17,7 @@ import {
   Note,
   useToast,
 } from '../../components/ui/index.ts';
-import { formatShortDate } from '../../lib/date.ts';
+import { formatDateTime } from '../../lib/date.ts';
 import { useAction } from '../../lib/useAction.ts';
 import { useMobile } from '../../lib/useMobile.ts';
 import {
@@ -64,7 +64,7 @@ function blockedText(survey: Survey): { title: string; text: string } | null {
       return {
         title: '아직 시작하지 않은 설문이에요',
         text: survey.opensAt
-          ? `${formatShortDate(survey.opensAt)}부터 응답할 수 있어요.`
+          ? `${formatDateTime(survey.opensAt)}부터 응답할 수 있어요.`
           : '문항만 볼 수 있어요.',
       };
     case '마감':
@@ -204,7 +204,7 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
           <PageHeader title={survey.title} />
           <Note>
             {questions.length}문항
-            {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
+            {survey.closesAt && ` · ${formatDateTime(survey.closesAt)} 마감`}
           </Note>
           {page === 0 && survey.intro && <Note>{survey.intro}</Note>}
         </S.QuestionTitle>
@@ -228,7 +228,7 @@ function SurveyForm({ survey }: { survey: SurveyDetail }) {
         <S.Sheet aria-labelledby="survey-title">
           <Note>
             {survey.status} · {questions.length}문항
-            {survey.closesAt && ` · ${formatShortDate(survey.closesAt)} 마감`}
+            {survey.closesAt && ` · ${formatDateTime(survey.closesAt)} 마감`}
           </Note>
           <CardTitle id="survey-title">{survey.title}</CardTitle>
           {survey.intro && <Note>{survey.intro}</Note>}

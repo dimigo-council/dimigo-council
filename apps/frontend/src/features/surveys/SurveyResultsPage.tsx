@@ -27,7 +27,7 @@ import {
   Note,
   statusTone,
 } from '../../components/ui/index.ts';
-import { formatShortDate } from '../../lib/date.ts';
+import { formatDateTime } from '../../lib/date.ts';
 import { useRealtime } from '../../lib/realtime.ts';
 import { numberOf } from '../../lib/types.ts';
 import { useAction } from '../../lib/useAction.ts';
@@ -139,7 +139,7 @@ function Results() {
           <Note>
             {survey.opensAt &&
               survey.closesAt &&
-              `응답 기간 ${formatShortDate(survey.opensAt)}–${formatShortDate(survey.closesAt)} · `}
+              `응답 기간 ${formatDateTime(survey.opensAt)} – ${formatDateTime(survey.closesAt)} · `}
             총 {results.questionCount}문항
           </Note>
         </S.QuestionTitle>
