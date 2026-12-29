@@ -6,6 +6,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { TabTitle } from '../../app/PageHeader.tsx';
+import { useNext, withNext } from '../../app/next.ts';
 import { pathAfterLogin } from '../../app/session.ts';
 import { errorMessage } from '../../lib/api.ts';
 import { useMobile } from '../../lib/useMobile.ts';
@@ -59,6 +60,7 @@ export function SignupPage() {
 export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const next = useNext();
   const [error, setError] = useState('');
   const started = useRef(false);
 
@@ -78,7 +80,7 @@ export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
       return;
     }
     finishGoogle(flow, { code, state, iss })
-      .then(() => navigate(pathAfterLogin(), { replace: true }))
+      .then(() => navigate(pathAfterLogin(next), { replace: true }))
       .catch((caught: unknown) =>
         setError(
           errorMessage(
@@ -87,7 +89,7 @@ export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
           ),
         ),
       );
-  }, [flow, navigate, params]);
+  }, [flow, navigate, next, params]);
 
   return (
     <>
@@ -101,7 +103,7 @@ export function GoogleCallbackPage({ flow }: { flow: AuthFlow }) {
           <>
             <S.AuthError role="alert">{error}</S.AuthError>
             <S.Inset>
-              <TextButtonLink theme="accent" to={`/${flow}`}>
+              <TextButtonLink theme="accent" to={withNext(`/${flow}`, next)}>
                 {flowLabel[flow]} 화면으로
               </TextButtonLink>
             </S.Inset>
@@ -121,20 +123,23 @@ const flowLabel: Record<AuthFlow, string> = {
 export function CodePage({ flow }: { flow: AuthFlow }) {
   const email = usePassedEmail();
   const navigate = useNavigate();
-  if (!email) return <Navigate to={`/${flow}`} replace />;
+  const next = useNext();
+  if (!email) return <Navigate to={withNext(`/${flow}`, next)} replace />;
   return (
     <>
       <TabTitle>{`${flowLabel[flow]} 인증 코드`}</TabTitle>
       <Breadcrumbs
         items={[
-          { label: flowLabel[flow], to: `/${flow}` },
+          { label: flowLabel[flow], to: withNext(`/${flow}`, next) },
           { label: '인증 코드' },
         ]}
       />
       <CodeStep
         flow={flow}
         email={email}
-        onVerified={() => void navigate(pathAfterLogin(), { replace: true })}
+        onVerified={() =>
+          void navigate(pathAfterLogin(next), { replace: true })
+        }
       />
     </>
   );
@@ -145,6 +150,7 @@ const NICKNAME_MAX = 80;
 /** 회원가입 / 정보 입력 */
 export function SignupInfoPage() {
   const navigate = useNavigate();
+  const next = useNext();
   const isMobile = useMobile();
   const Submit = isMobile ? ActionBar : S.Inset;
   const [nickname, setNickname] = useState('');
@@ -186,7 +192,7 @@ export function SignupInfoPage() {
           gender,
         }),
       });
-      await navigate(pathAfterLogin(), { replace: true });
+      await navigate(pathAfterLogin(next), { replace: true });
     } catch (caught) {
       setError(
         errorMessage(caught, '가입하지 못했어요. 잠시 후 다시 시도해 주세요.'),
@@ -200,7 +206,10 @@ export function SignupInfoPage() {
     <>
       <TabTitle>회원가입 정보 입력</TabTitle>
       <Breadcrumbs
-        items={[{ label: '회원가입', to: '/signup' }, { label: '정보 입력' }]}
+        items={[
+          { label: '회원가입', to: withNext('/signup', next) },
+          { label: '정보 입력' },
+        ]}
       />
       <S.AuthCard aria-labelledby="auth-title">
         <S.AuthHeading>

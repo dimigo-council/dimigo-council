@@ -172,10 +172,14 @@ describe('authentication routes (e2e)', () => {
     await request(app.getHttpServer()).get('/auth/signup/google').expect(400);
     const start = await request(app.getHttpServer())
       .get('/auth/signup/google')
-      .query({ redirectUri })
+      .query({ redirectUri, next: '/surveys/1' })
       .expect(200);
     expect(start.body).toEqual({ url: 'https://accounts.google.com/example' });
-    expect(auth.startGoogle).toHaveBeenCalledWith('signup', redirectUri);
+    expect(auth.startGoogle).toHaveBeenCalledWith(
+      'signup',
+      redirectUri,
+      '/surveys/1',
+    );
     expect(start.headers['set-cookie'][0]).toMatch(/^oauth_state=/);
     const callback = await request(app.getHttpServer())
       .post('/auth/signup/google/callback')

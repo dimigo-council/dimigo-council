@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { redirect } from 'react-router';
 import { savedMode, saveMode } from './mode.ts';
+import { nextOf, withNext } from './next.ts';
 import {
   api,
   getAccessToken,
@@ -229,14 +230,10 @@ export function useSession(): Session {
 
 type GuardArgs = { request: Request };
 
-const NEXT = 'dimigo-council:next';
-
 /** 로그인한 뒤 갈 곳: 정보 입력이 남았으면 정보 입력, 로그인 전에 열려던 화면, 아니면 홈 */
-export function pathAfterLogin() {
-  if (!current) return '/login';
-  if (!current.onboarded) return '/signup/info';
-  const next = sessionStorage.getItem(NEXT);
-  sessionStorage.removeItem(NEXT);
+export function pathAfterLogin(next: string | null) {
+  if (!current) return withNext('/login', next);
+  if (!current.onboarded) return withNext('/signup/info', next);
   return next ?? homePath();
 }
 
@@ -250,10 +247,14 @@ export function requireMember({ request }: GuardArgs) {
   const { pathname, search } = new URL(request.url);
   if (!current) {
     if (pathname === '/') return redirect('/landing');
-    sessionStorage.setItem(NEXT, pathname + search);
-    return redirect('/login');
+    return redirect(withNext('/login', pathname + search));
   }
-  if (!current.onboarded) return redirect('/signup/info');
+  if (!current.onboarded) {
+    // 가입을 마치지 않은 사람도 정보를 입력하면 열려던 화면으로 간다.
+    return redirect(
+      withNext('/signup/info', pathname === '/' ? null : pathname + search),
+    );
+  }
   // 서비스 주소만 열면 마지막으로 쓴 모드의 홈으로 간다.
   return pathname === '/' && homePath() !== '/' ? redirect(homePath()) : null;
 }
@@ -271,13 +272,16 @@ export function requireRosterAdmin(args: GuardArgs) {
   );
 }
 
-/** 로그인·회원가입 첫 화면: 이미 로그인했으면 홈으로 */
-export function redirectSignedIn() {
-  return current ? redirect(pathAfterLogin()) : null;
+/** 로그인·회원가입 첫 화면: 이미 로그인했으면 돌아갈 화면이나 홈으로 */
+export function redirectSignedIn({ request }: GuardArgs) {
+  return current
+    ? redirect(pathAfterLogin(nextOf(new URL(request.url))))
+    : null;
 }
 
 /** 회원가입 정보 입력: 가입 인증을 마치고 정보 입력이 남은 사람만 */
-export function requirePending() {
-  if (!current) return redirect('/signup');
-  return current.onboarded ? redirect(homePath()) : null;
+export function requirePending({ request }: GuardArgs) {
+  const next = nextOf(new URL(request.url));
+  if (!current) return redirect(withNext('/signup', next));
+  return current.onboarded ? redirect(pathAfterLogin(next)) : null;
 }

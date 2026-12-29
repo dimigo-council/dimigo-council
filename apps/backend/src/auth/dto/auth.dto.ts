@@ -12,6 +12,8 @@ export type EmailCodeDto = z.infer<typeof emailCodeDtoSchema>;
 
 export const googleStartDtoSchema = z.object({
   redirectUri: z.url(),
+  /** The frontend path to return to after sign-in. */
+  next: z.string().startsWith('/').max(1024).optional(),
 });
 export type GoogleStartDto = z.infer<typeof googleStartDtoSchema>;
 

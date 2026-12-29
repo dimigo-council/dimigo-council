@@ -201,9 +201,14 @@ export class AuthService {
   async startGoogle(
     purpose: AuthPurpose,
     redirectUri: string,
+    next?: string,
   ): Promise<{ url: string; state: string }> {
     const config = await this.configuration();
-    const state = oidc.randomState();
+    // Google returns the state unchanged, so it can carry the frontend path. The
+    // redirect URI cannot: it must equal a registered one exactly.
+    const state =
+      oidc.randomState() +
+      (next ? `.${Buffer.from(next).toString('base64url')}` : '');
     const nonce = oidc.randomNonce();
     const codeVerifier = oidc.randomPKCECodeVerifier();
     const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
@@ -289,7 +294,9 @@ export class AuthService {
       .from(users)
       .where(eq(users.email, email))
       .limit(1);
-    if (!user || user.googleSub)
+    // Logging in without an account starts sign-up: onboarding comes next.
+    if (!user) return this.createGoogleUser(email, googleSub);
+    if (user.googleSub)
       throw new UnauthorizedException('Account is not registered');
     const [linked] = await this.db
       .update(users)
@@ -301,7 +308,9 @@ export class AuthService {
   }
 
   /**
-   * Starts sending a code and returns without waiting for it. Waiting would make
+   * Starts sending a code and returns without waiting for it. A login code goes
+   * to any school address, because logging in without an account starts sign-up.
+   * A sign-up code goes only to addresses without an account. Waiting would make
    * the response slower when a code is sent, which tells anyone who asks whether
    * the address has an account. Failures are only logged for the same reason.
    */
@@ -316,13 +325,14 @@ export class AuthService {
     email: string,
     purpose: AuthPurpose,
   ): Promise<void> {
-    const [user] = await this.db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
-    if ((purpose === 'signup' && user) || (purpose === 'login' && !user))
-      return;
+    if (purpose === 'signup') {
+      const [user] = await this.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      if (user) return;
+    }
     await this.emailCodes.send(email, purpose);
   }
 
@@ -333,15 +343,15 @@ export class AuthService {
   ) {
     const email = schoolEmail(emailInput);
     await this.emailCodes.consume(email, purpose, code);
-    if (purpose === 'signup') {
-      const [user] = await this.db
-        .insert(users)
-        .values({ email })
-        .onConflictDoNothing({ target: users.email })
-        .returning({ id: users.id });
-      if (!user) throw new ConflictException('Account already exists');
-      return this.issueTokens(user.id);
-    }
+    const [created] = await this.db
+      .insert(users)
+      .values({ email })
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+    // A new account, from either flow, still has to complete onboarding.
+    if (created) return this.issueTokens(created.id);
+    if (purpose === 'signup')
+      throw new ConflictException('Account already exists');
     const [user] = await this.db
       .select({ id: users.id })
       .from(users)

@@ -119,6 +119,7 @@ export class AuthController {
     const { url, state } = await this.auth.startGoogle(
       purpose,
       query.redirectUri,
+      query.next,
     );
     response.cookie('oauth_state', state, {
       ...OAUTH_STATE_COOKIE_OPTIONS,

@@ -6,6 +6,7 @@ import {
   InputField,
   TextButton,
 } from '../../dimi-ui-kit/index.ts';
+import { useNext, withNext } from '../../app/next.ts';
 import { TextButtonLink } from '../../components/ui/index.ts';
 import { GoogleLogo } from './GoogleLogo.tsx';
 import { errorMessage } from '../../lib/api.ts';
@@ -31,7 +32,7 @@ const copy = {
     switchText: '아직 계정이 없나요?',
     switchLabel: '회원가입',
     switchTo: '/signup',
-    codeNote: '가입된 계정이면 메일이 도착해요.',
+    codeNote: '아직 가입하지 않았다면 가입으로 이어져요.',
     submit: '로그인',
   },
   signup: {
@@ -52,6 +53,7 @@ export function EmailStep({ flow }: { flow: AuthFlow }) {
   const text = copy[flow];
   const isMobile = useMobile();
   const navigate = useNavigate();
+  const next = useNext();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [googleError, setGoogleError] = useState('');
@@ -69,7 +71,9 @@ export function EmailStep({ flow }: { flow: AuthFlow }) {
     try {
       await requestCode(flow, value);
       // 이메일은 주소창에 남기지 않고 화면 상태로 넘긴다.
-      await navigate(`/${flow}/code`, { state: { email: value } });
+      await navigate(withNext(`/${flow}/code`, next), {
+        state: { email: value },
+      });
     } catch (caught) {
       setError(
         errorMessage(
@@ -85,7 +89,7 @@ export function EmailStep({ flow }: { flow: AuthFlow }) {
   const onGoogle = async () => {
     setGoogleError('');
     try {
-      await startGoogle(flow);
+      await startGoogle(flow, next);
     } catch (caught) {
       setGoogleError(
         errorMessage(
@@ -147,7 +151,7 @@ export function EmailStep({ flow }: { flow: AuthFlow }) {
       </S.AuthForm>
       <S.AuthSwitch>
         {text.switchText}
-        <TextButtonLink theme="accent" to={text.switchTo}>
+        <TextButtonLink theme="accent" to={withNext(text.switchTo, next)}>
           {text.switchLabel}
         </TextButtonLink>
       </S.AuthSwitch>
@@ -176,6 +180,7 @@ export function CodeStep({
   onVerified: () => void;
 }) {
   const text = copy[flow];
+  const next = useNext();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -261,7 +266,9 @@ export function CodeStep({
         </S.Inset>
       </S.AuthForm>
       <S.AuthLinks>
-        <TextButtonLink to={`/${flow}`}>이메일 변경</TextButtonLink>
+        <TextButtonLink to={withNext(`/${flow}`, next)}>
+          이메일 변경
+        </TextButtonLink>
         <TextButton disabled={left > 0} onClick={() => void onResend()}>
           {left > 0 ? `${left}초 후 다시 받기` : '코드 다시 받기'}
         </TextButton>

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { KitGlobalStyle, KitThemeProvider } from './dimi-ui-kit/index.ts';
+import { withNext } from './app/next.ts';
 import { onSessionEnd, restoreSession } from './app/session.ts';
 import { AppGlobalStyle } from './app/shell.ts';
 import { reloadOnStaleAssets } from './app/staleAssets.ts';
@@ -21,11 +22,13 @@ await restoreSession();
 const { router } = await import('./app/router.tsx');
 reloadOnStaleAssets(() => router.state.navigation.location);
 
-// 리프레시 토큰이 만료되거나 취소되면 로그인 화면으로 보낸다.
+// 리프레시 토큰이 만료되거나 취소되면 로그인 화면으로 보내고, 다시 로그인하면 보던 화면으로 돌아온다.
 onSessionEnd(() => {
-  const { pathname } = router.state.location;
+  const { pathname, search } = router.state.location;
   if (!/^\/(login|signup|landing|terms|privacy|google)/.test(pathname)) {
-    void router.navigate('/login', { replace: true });
+    void router.navigate(withNext('/login', pathname + search), {
+      replace: true,
+    });
   }
 });
 

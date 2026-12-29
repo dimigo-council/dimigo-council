@@ -40,11 +40,11 @@ export async function verifyCode(flow: AuthFlow, email: string, code: string) {
   return startSession(tokens);
 }
 
-/** Google 로그인 주소로 이동한다. 서버가 OAuth state 쿠키를 함께 심는다. */
-export async function startGoogle(flow: AuthFlow) {
+/** Google 로그인 주소로 이동한다. 돌아갈 화면(next)은 state에 실려 돌아온다. 서버가 OAuth state 쿠키를 함께 심는다. */
+export async function startGoogle(flow: AuthFlow, next: string | null) {
   const redirectUri = `${window.location.origin}/google/${flow}/callback`;
   const { url } = await api<{ url: string }>(`/auth/${flow}/google`, {
-    query: { redirectUri },
+    query: { redirectUri, next },
     auth: false,
   });
   window.location.assign(url);

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { decodeJwt } from 'jose';
+import * as oidc from 'openid-client';
 import { vi } from 'vitest';
 import { DatabaseService } from '#/db/database.service';
 import { EmailCodeService } from './email-code.service.ts';
@@ -66,6 +67,23 @@ describe('AuthService Google account lookup', () => {
     expect(dialect.sqlToQuery(updateWhere.mock.calls[0][0]).sql).toContain(
       '"google_sub" is null',
     );
+  });
+
+  it('creates an account when the email has none', async () => {
+    const { service, db } = mockGoogleLookup([[], []]);
+    const returning = vi.fn().mockResolvedValue([{ id: 'new-id' }]);
+    const values = vi.fn().mockReturnValue({
+      onConflictDoNothing: () => ({ returning }),
+    });
+    Object.assign(db, { insert: () => ({ values }) });
+
+    await expect(
+      service['findGoogleUser']('student@dimigo.hs.kr', 'google-user-123'),
+    ).resolves.toEqual({ id: 'new-id' });
+    expect(values).toHaveBeenCalledWith({
+      email: 'student@dimigo.hs.kr',
+      googleSub: 'google-user-123',
+    });
   });
 
   it('rejects an email account linked to another subject', async () => {
@@ -290,15 +308,32 @@ describe('AuthService email code requests', () => {
   }
 
   it('returns before the code is sent', async () => {
+    // Never settles, so waiting for it would never return.
     const send = vi.fn(() => new Promise<void>(() => {}));
     const service = withUsers([{ id: 'student-id' }], send);
     expect(
       service.requestEmailCode('Student@dimigo.hs.kr', 'login'),
     ).toBeUndefined();
-    expect(send).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(send).toHaveBeenCalledWith('student@dimigo.hs.kr', 'login'),
     );
+  });
+
+  it('sends a login code to an address without an account', async () => {
+    const send = vi.fn(() => Promise.resolve());
+    withUsers([], send).requestEmailCode('student@dimigo.hs.kr', 'login');
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith('student@dimigo.hs.kr', 'login'),
+    );
+  });
+
+  it('sends no sign-up code to an address with an account', async () => {
+    const send = vi.fn(() => Promise.resolve());
+    await withUsers([{ id: 'student-id' }], send)['sendEmailCode'](
+      'student@dimigo.hs.kr',
+      'signup',
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('logs a failure to send instead of reporting it', async () => {
@@ -313,5 +348,94 @@ describe('AuthService email code requests', () => {
     await vi.waitFor(() =>
       expect(log).toHaveBeenCalledWith('Failed to send a login code', error),
     );
+  });
+});
+
+describe('AuthService email code sign-in', () => {
+  function withAccounts(created: unknown[], found: unknown[]) {
+    const db = {
+      insert: () => ({
+        values: () => ({
+          onConflictDoNothing: () => ({
+            returning: () => Promise.resolve(created),
+          }),
+        }),
+      }),
+      select: () => ({
+        from: () => ({
+          where: () => ({ limit: () => Promise.resolve(found) }),
+        }),
+      }),
+    };
+    const service = new AuthService(
+      { db } as unknown as DatabaseService,
+      {} as ConfigService,
+      { consume: () => Promise.resolve() } as unknown as EmailCodeService,
+    );
+    const issueTokens = vi.fn().mockResolvedValue({});
+    Object.assign(service, { issueTokens });
+    return { service, issueTokens };
+  }
+  const email = 'student@dimigo.hs.kr';
+
+  it('creates an account when logging in without one', async () => {
+    const { service, issueTokens } = withAccounts([{ id: 'new-id' }], []);
+    await service.finishEmailCode(email, 'login', '123456');
+    expect(issueTokens).toHaveBeenCalledWith('new-id');
+  });
+
+  it('logs in to an existing account', async () => {
+    const { service, issueTokens } = withAccounts([], [{ id: 'student-id' }]);
+    await service.finishEmailCode(email, 'login', '123456');
+    expect(issueTokens).toHaveBeenCalledWith('student-id');
+  });
+
+  it('does not sign up an existing account again', async () => {
+    const { service, issueTokens } = withAccounts([], [{ id: 'student-id' }]);
+    await expect(
+      service.finishEmailCode(email, 'signup', '123456'),
+    ).rejects.toThrow('Account already exists');
+    expect(issueTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService Google start', () => {
+  async function start(next?: string) {
+    const values = vi.fn().mockResolvedValue(undefined);
+    const service = new AuthService(
+      { db: { insert: () => ({ values }) } } as unknown as DatabaseService,
+      {} as ConfigService,
+      {} as EmailCodeService,
+    );
+    service['googleConfig'] = new oidc.Configuration(
+      {
+        issuer: 'https://accounts.google.com',
+        authorization_endpoint: 'https://accounts.google.com/auth',
+      },
+      'client-id',
+    );
+    const redirectUri = 'https://app.example.com/google/login/callback';
+    const { url, state } = await service.startGoogle(
+      'login',
+      redirectUri,
+      next,
+    );
+    const { searchParams } = new URL(url);
+    expect(searchParams.get('redirect_uri')).toBe(redirectUri);
+    expect(searchParams.get('state')).toBe(state);
+    expect(values.mock.calls[0][0].stateHash).toBe(
+      createHash('sha256').update(state).digest('hex'),
+    );
+    return state.split('.');
+  }
+
+  it('carries the path to return to in the state', async () => {
+    const [random, next] = await start('/surveys/1?q=설문');
+    expect(random.length).toBeGreaterThanOrEqual(43);
+    expect(Buffer.from(next, 'base64url').toString()).toBe('/surveys/1?q=설문');
+  });
+
+  it('uses only a random state without a path', async () => {
+    expect(await start()).toHaveLength(1);
   });
 });

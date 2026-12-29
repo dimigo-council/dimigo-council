@@ -27,6 +27,7 @@ import {
 import { NotificationLink } from '../features/notifications/NotificationBell.tsx';
 import { BrandSymbol } from './BrandMark.tsx';
 import type { Mode } from './mode.ts';
+import { useNext, withNext } from './next.ts';
 
 /* ---------- 어느 화면인지 ---------- */
 
@@ -132,13 +133,17 @@ export function MobileNavigationBar({
   setSlot: (slot: HTMLElement | null) => void;
 }) {
   const { pathname, key } = useLocation();
+  const next = useNext();
   const navigate = useNavigate();
   const base = mode === 'council' ? '/work' : '';
   const tab = !onBack && signedIn && isTabScreen(pathname, mode);
   const goBack = () => {
     if (onBack) onBack();
     else if (key !== 'default') void navigate(-1);
-    else void navigate(parentOf(pathname, mode, signedIn), { replace: true });
+    else
+      void navigate(withNext(parentOf(pathname, mode, signedIn), next), {
+        replace: true,
+      });
   };
   // 전체에서 여는 목록 화면에는 검색만 있다.
   const searchable =

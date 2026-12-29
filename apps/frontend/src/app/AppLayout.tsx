@@ -26,6 +26,7 @@ import {
   MobileNavigationBar,
 } from './MobileShell.tsx';
 import { savedMode, saveMode, type Mode } from './mode.ts';
+import { useNext, withNext } from './next.ts';
 import { ProfileMenu } from './ProfileMenu.tsx';
 import { useOptionalSession, useSession } from './session.ts';
 import { contentColumn, koreanWrap, SkipLink } from './shell.ts';
@@ -276,6 +277,7 @@ function Layout({ mode, signedIn }: { mode: Mode; signedIn: boolean }) {
   // 좁은 화면에서는 메뉴가 옆으로 밀려 있어, 현재 메뉴가 보이게 옮긴다.
   const navRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  const next = useNext();
   const isMobile = useMobile();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [back, setBackState] = useState<{ go: () => void } | null>(null);
@@ -339,8 +341,14 @@ function Layout({ mode, signedIn }: { mode: Mode; signedIn: boolean }) {
                     </>
                   ) : (
                     <>
-                      <ButtonLink to="/login">로그인</ButtonLink>
-                      <ButtonLink theme="accent" variant="primary" to="/signup">
+                      <ButtonLink to={withNext('/login', next)}>
+                        로그인
+                      </ButtonLink>
+                      <ButtonLink
+                        theme="accent"
+                        variant="primary"
+                        to={withNext('/signup', next)}
+                      >
                         회원가입
                       </ButtonLink>
                     </>
