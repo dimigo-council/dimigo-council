@@ -168,11 +168,11 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.ACCEPTED)
   @Post('/signup/email')
-  async requestSignupCode(
+  requestSignupCode(
     @Body(validated(emailDtoSchema))
     body: EmailDto,
-  ): Promise<void> {
-    await this.auth.requestEmailCode(body.email, 'signup');
+  ): void {
+    this.auth.requestEmailCode(body.email, 'signup');
   }
 
   @Public()
@@ -189,11 +189,11 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.ACCEPTED)
   @Post('/login/email')
-  async requestLoginCode(
+  requestLoginCode(
     @Body(validated(emailDtoSchema))
     body: EmailDto,
-  ): Promise<void> {
-    await this.auth.requestEmailCode(body.email, 'login');
+  ): void {
+    this.auth.requestEmailCode(body.email, 'login');
   }
 
   @Public()

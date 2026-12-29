@@ -26,10 +26,14 @@ const user = {
 
 function context(authorization?: string): ExecutionContext {
   const request = { headers: { authorization } };
+  const response = { setHeader: vi.fn() };
   return {
     getHandler: () => function handler() {},
     getClass: () => class Controller {},
-    switchToHttp: () => ({ getRequest: () => request }),
+    switchToHttp: () => ({
+      getRequest: () => request,
+      getResponse: () => response,
+    }),
   } as unknown as ExecutionContext;
 }
 
@@ -140,5 +144,32 @@ describe('SessionGuard', () => {
     );
     if (allowed) await expect(result).resolves.toBe(true);
     else await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('limits each user, counting refused requests', async () => {
+    const guard = new SessionGuard(reflector('adminOnly'), config());
+    const token = await tokenFor();
+    for (let count = 0; count < 300; count += 1)
+      await expect(
+        guard.canActivate(context(`Bearer ${token}`)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+    const limited = context(`Bearer ${token}`);
+    await expect(guard.canActivate(limited)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(limited.switchToHttp().getResponse().setHeader).toHaveBeenCalledWith(
+      'Retry-After',
+      expect.any(Number),
+    );
+
+    const other = await tokenFor({
+      ...user,
+      id: '00000000-0000-0000-0000-000000000002',
+      permissions: Permission.isAdmin,
+    });
+    await expect(guard.canActivate(context(`Bearer ${other}`))).resolves.toBe(
+      true,
+    );
   });
 });

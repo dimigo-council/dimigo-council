@@ -29,9 +29,10 @@ export class GmailService {
       });
       if (!result.accepted.includes(to))
         throw new Error('Recipient was not accepted');
-    } catch {
+    } catch (error) {
       throw new InternalServerErrorException(
         'Could not send verification code',
+        { cause: error },
       );
     }
   }

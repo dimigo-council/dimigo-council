@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -46,6 +47,7 @@ export interface IssuedTokens {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private googleConfig?: oidc.Configuration;
 
   constructor(
@@ -298,11 +300,22 @@ export class AuthService {
     return user;
   }
 
-  async requestEmailCode(
-    emailInput: string,
+  /**
+   * Starts sending a code and returns without waiting for it. Waiting would make
+   * the response slower when a code is sent, which tells anyone who asks whether
+   * the address has an account. Failures are only logged for the same reason.
+   */
+  requestEmailCode(emailInput: string, purpose: AuthPurpose): void {
+    const email = schoolEmail(emailInput);
+    this.sendEmailCode(email, purpose).catch((error: unknown) =>
+      this.logger.error(`Failed to send a ${purpose} code`, error),
+    );
+  }
+
+  private async sendEmailCode(
+    email: string,
     purpose: AuthPurpose,
   ): Promise<void> {
-    const email = schoolEmail(emailInput);
     const [user] = await this.db
       .select({ id: users.id })
       .from(users)

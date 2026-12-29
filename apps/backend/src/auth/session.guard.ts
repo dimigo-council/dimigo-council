@@ -2,17 +2,22 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { jwtVerify } from 'jose';
+import { RateLimiter } from '#/common/rate-limiter';
 import { isAdmin, isCouncil, isRosterAdmin } from '#/common/viewer';
 import { accessTokenKey, TOKEN_ISSUER } from './helpers/access-token.ts';
 import { authUserSchema, type AuthUser } from './auth-user.ts';
+
+const MAX_REQUESTS_PER_MINUTE = 300;
 
 export const Public = () => SetMetadata('public', true);
 /** 서비스 관리자 only. */
@@ -34,6 +39,11 @@ export type ProbablyAuthenticatedRequest = Request &
 
 @Injectable()
 export class SessionGuard implements CanActivate {
+  private readonly userRequests = new RateLimiter(
+    MAX_REQUESTS_PER_MINUTE,
+    60 * 1000,
+  );
+
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
@@ -78,6 +88,22 @@ export class SessionGuard implements CanActivate {
     }
   }
 
+  /** Limits accounts, not IP addresses: the whole school shares one address. */
+  private limitRequests(context: ExecutionContext, userId: string): void {
+    const retryAfterMs = this.userRequests.retryAfter(userId);
+    if (retryAfterMs > 0) {
+      context
+        .switchToHttp()
+        .getResponse<Response>()
+        .setHeader('Retry-After', Math.ceil(retryAfterMs / 1000));
+      throw new HttpException(
+        'Too many requests',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    this.userRequests.record(userId);
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (this.hasMetadata(context, 'public')) return true;
 
@@ -94,6 +120,8 @@ export class SessionGuard implements CanActivate {
     const session = await this.readToken(token);
     if (!session) throw new UnauthorizedException();
     request.authSession = session;
+    // Before the permission check, so refused requests count too.
+    this.limitRequests(context, session.user.id);
 
     // permission check
     if (this.hasMetadata(context, 'adminOnly') && !isAdmin(session.user))

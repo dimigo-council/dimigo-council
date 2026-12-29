@@ -25,9 +25,13 @@ Start the API with `npm --workspace @dimigo-council/backend run dev`. The API ap
 
 The API writes Dimion-style request logs to the console and a `requests` database table. Each completed request records the client address, user agent, method, path, HTTP version, response status, authenticated user, and duration. Query strings, request bodies, cookies, and authorization headers are not logged. A database logging failure is reported without changing the HTTP response.
 
+## Rate limits
+
+Each signed-in user can make 300 requests a minute, counting refused ones. Further requests return 429 with a `Retry-After` header in seconds. Nothing is limited by IP address, because the whole school shares one. The counts are kept in memory, so they reset on restart and are not shared between instances.
+
 ## Authentication API
 
-All routes are under `/auth`. Email sign-up and login use a school email address and a six-digit code sent through Gmail. Codes expire after 10 minutes, allow five attempts, and have a one-minute resend cooldown per address and purpose.
+All routes are under `/auth`. Email sign-up and login use a school email address and a six-digit code sent through Gmail. Codes expire after 10 minutes, allow five attempts, and have a one-minute resend cooldown and a limit of five codes an hour per address and purpose. Code requests always return 202 right away and the code is sent afterwards, so the response does not show whether the address has an account; failures to send appear only in the server log.
 
 | Route | Purpose |
 | --- | --- |

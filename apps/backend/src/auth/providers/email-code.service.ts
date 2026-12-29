@@ -2,6 +2,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { RateLimiter } from '#/common/rate-limiter';
 import { DatabaseService } from '#/db/database.service';
 import { emailCodes } from '#/db/schema/index';
 import type { AuthPurpose } from '../helpers/auth-flow.ts';
@@ -10,9 +11,16 @@ import { GmailService } from './gmail.service.ts';
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
 const SEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
+/** Each code allows new guesses, so this also limits guessing. */
+const MAX_CODES_PER_HOUR = 5;
 
 @Injectable()
 export class EmailCodeService {
+  private readonly sentCodes = new RateLimiter(
+    MAX_CODES_PER_HOUR,
+    60 * 60 * 1000,
+  );
+
   constructor(
     private readonly database: DatabaseService,
     private readonly config: ConfigService,
@@ -33,6 +41,8 @@ export class EmailCodeService {
   }
 
   async send(email: string, purpose: AuthPurpose): Promise<void> {
+    const limitKey = `${purpose}:${email}`;
+    if (this.sentCodes.retryAfter(limitKey) > 0) return;
     const code = randomInt(1_000_000).toString().padStart(6, '0');
     const codeHash = this.hash(email, purpose, code);
     const now = new Date();
@@ -61,6 +71,7 @@ export class EmailCodeService {
       .returning({ codeHash: emailCodes.codeHash });
     // Keep request responses identical whether the account exists or not.
     if (!saved) return;
+    this.sentCodes.record(limitKey);
     try {
       await this.gmail.sendCode(email, code);
     } catch (error) {

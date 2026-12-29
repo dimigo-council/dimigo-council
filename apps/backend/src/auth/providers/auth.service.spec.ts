@@ -275,3 +275,43 @@ describe('AuthService tokens', () => {
     });
   });
 });
+
+describe('AuthService email code requests', () => {
+  function withUsers(found: Array<{ id: string }>, send: () => Promise<void>) {
+    const limit = vi.fn().mockResolvedValue(found);
+    const db = {
+      select: () => ({ from: () => ({ where: () => ({ limit }) }) }),
+    };
+    return new AuthService(
+      { db } as unknown as DatabaseService,
+      {} as ConfigService,
+      { send } as unknown as EmailCodeService,
+    );
+  }
+
+  it('returns before the code is sent', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const service = withUsers([{ id: 'student-id' }], send);
+    expect(
+      service.requestEmailCode('Student@dimigo.hs.kr', 'login'),
+    ).toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith('student@dimigo.hs.kr', 'login'),
+    );
+  });
+
+  it('logs a failure to send instead of reporting it', async () => {
+    const error = new Error('Gmail is down');
+    const service = withUsers([{ id: 'student-id' }], () =>
+      Promise.reject(error),
+    );
+    const log = vi
+      .spyOn(service['logger'], 'error')
+      .mockImplementation(() => undefined);
+    service.requestEmailCode('student@dimigo.hs.kr', 'login');
+    await vi.waitFor(() =>
+      expect(log).toHaveBeenCalledWith('Failed to send a login code', error),
+    );
+  });
+});
