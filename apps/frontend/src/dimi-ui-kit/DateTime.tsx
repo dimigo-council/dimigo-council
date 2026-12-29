@@ -22,14 +22,19 @@ import { inputBoxStyles } from './Input';
 import { interactive, resetButton } from './styles';
 
 /*
- * Dates are local calendar days written 'YYYY-MM-DD', times 'HH:MM' (24h).
+ * Dates are calendar days written 'YYYY-MM-DD', times 'HH:MM' (24h).
  * Both are the values native date and time inputs use.
+ * "Today" is always the day in Seoul (KST), whatever the device's time zone is.
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const toDay = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/** Today in Seoul. KST is UTC+9 all year. */
+const todayInSeoul = () =>
+  new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const toDate = (day: string) => {
   const [year, month, date] = day.split('-').map(Number);
@@ -260,7 +265,7 @@ export type CalendarProps = CalendarBaseProps &
 /** DIMI UI KIT "Calendar". The title opens the month view, then the year view. */
 export function Calendar(props: CalendarProps) {
   const { min, max, autoFocus = false, children, className } = props;
-  const today = toDay(new Date());
+  const today = todayInSeoul();
   const start = props.range ? props.value.start : props.value;
   const end = props.range ? props.value.end : '';
   const [view, setView] = useState<'day' | 'month' | 'year'>('day');
@@ -1121,7 +1126,7 @@ export function DateTimeInput({
                   hour12={timePicker?.hour12}
                   value={time}
                   onChange={(next) =>
-                    onChange(`${day || toDay(new Date())}T${next}`)
+                    onChange(`${day || todayInSeoul()}T${next}`)
                   }
                 />
               )}
